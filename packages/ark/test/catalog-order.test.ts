@@ -19,6 +19,7 @@ describe('方舟目录顺序', () => {
       'deepseek-v4-pro-ga-260813',
       'deepseek-v4-1-flash-261017',
       'deepseek-v4-1-flash-economy-261017',
+      'glm-5-4-261123',
       'glm-5-3-flash-260828',
       'kimi-k3-1-pro-261024',
       'custom-chat',
