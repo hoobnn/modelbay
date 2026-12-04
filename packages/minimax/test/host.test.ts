@@ -41,31 +41,35 @@ describe('对话', () => {
     })
   })
 
-  it('M3.1 Flash 把 AssetRef 经 files.read 转 data URI', async () => {
-    const { ctx, body } = hostContext([{ choices: [{ message: { content: '一只猫' } }] }])
-    await submit(
-      {
-        capability: 'text.chat',
-        model: 'MiniMax-M3.1-Flash',
-        input: {
-          messages: [
-            {
-              role: 'user',
-              content: [
-                { type: 'text', text: '描述图片' },
-                { type: 'image', image: frame },
-              ],
-            },
-          ],
+  it.each(['MiniMax-M3.1-Flash', 'MiniMax-M4'])(
+    '%s 把 AssetRef 经 files.read 转 data URI',
+    async (model) => {
+      const { ctx, body } = hostContext([{ choices: [{ message: { content: '一只猫' } }] }])
+      await submit(
+        {
+          capability: 'text.chat',
+          model,
+          input: {
+            messages: [
+              {
+                role: 'user',
+                content: [
+                  { type: 'text', text: '描述图片' },
+                  { type: 'image', image: frame },
+                ],
+              },
+            ],
+          },
         },
-      },
-      ctx,
-    )
-    expect(body().messages[0].content).toEqual([
-      { type: 'text', text: '描述图片' },
-      { type: 'image_url', image_url: { url: 'data:image/png;base64,AQID' } },
-    ])
-  })
+        ctx,
+      )
+      expect(body().model).toBe(model)
+      expect(body().messages[0].content).toEqual([
+        { type: 'text', text: '描述图片' },
+        { type: 'image_url', image_url: { url: 'data:image/png;base64,AQID' } },
+      ])
+    },
+  )
 
   it('M2.7 拒绝图片，在计费请求前失败', async () => {
     const { ctx, fetch } = hostContext()
@@ -82,10 +86,10 @@ describe('对话', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('声明 vision 的对话模型只有 M3 与 M3.1 Flash', () => {
+  it('M4、M3 与 M3.1 Flash 声明 vision', () => {
     const vision = adapter.models.filter((m) => m.features?.includes('vision')).map((m) => m.id)
-    expect(vision.sort()).toEqual(['MiniMax-M3', 'MiniMax-M3.1-Flash'])
-    for (const id of ['MiniMax-M3', 'MiniMax-M3.1-Flash', 'MiniMax-M2.7'])
+    expect(vision.sort()).toEqual(['MiniMax-M3', 'MiniMax-M3.1-Flash', 'MiniMax-M4'])
+    for (const id of ['MiniMax-M4', 'MiniMax-M3', 'MiniMax-M3.1-Flash', 'MiniMax-M2.7'])
       expect(adapter.models.find((m) => m.id === id)?.features).toContain('structured')
   })
 
