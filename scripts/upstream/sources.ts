@@ -119,6 +119,8 @@ export const SOURCES: PlatformSources[] = [
       'doubao-seed3d-2-0-260328',
       'hyper3d-gen2-260112',
       'hitem3d-2-0-251223',
+      // 方舟同步音频生成、分轨和翻配使用独立 API，当前未接入。
+      'doubao-seed-audio-1-5-261128',
       // 第三方模型的旧快照：deepseek-v4-1-flash-260910 已有更新的 261017；deepseek-v4-pro-260425 在第十批下线公告里
       // （2026-11-24 下线，按量渠道已声明 deepseek-v4-pro-ga-260813）；glm-5-2-260617 已有 glm-5.3 系列
       'deepseek-v4-1-flash-260910',
