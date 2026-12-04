@@ -34,12 +34,11 @@ export default {
     },
   ],
   aliases: { official: [], short: [] },
+  // 官方原文（2026-12-03）：| 5 | cosyvoice-v3-plus | qwen-audio-3.1-tts-flash |
   lifecycle: {
-    status: 'active',
-    source: {
-      url: 'https://help.aliyun.com/zh/model-studio/tts-model',
-      checkedAt: '2026-11-05',
-    },
+    status: 'sunsetting',
+    sunsetOn: '2027-03-01',
+    source: { url: 'https://www.aliyun.com/notice/118917', checkedAt: '2026-12-03' },
   },
   source: { url: 'https://help.aliyun.com/zh/model-studio/tts-model', checkedAt: '2026-11-05' },
 } satisfies ModelDeclaration

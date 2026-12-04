@@ -17,9 +17,11 @@ export default {
   native: ['digital-human-lipsync'],
   channels: [{ channel: 'bailian', id: 'wan2.2-s2v' }],
   aliases: { official: [], short: [] },
+  // 官方原文（2026-12-03）：| 134 | wan2.2-s2v | wan3.0-video |
   lifecycle: {
-    status: 'active',
-    source: { url: 'https://help.aliyun.com/zh/model-studio/wan2-2-s2v', checkedAt: '2026-11-05' },
+    status: 'sunsetting',
+    sunsetOn: '2027-03-01',
+    source: { url: 'https://www.aliyun.com/notice/118917', checkedAt: '2026-12-03' },
   },
   source: { url: 'https://help.aliyun.com/zh/model-studio/wan2-2-s2v', checkedAt: '2026-11-05' },
 } satisfies ModelDeclaration

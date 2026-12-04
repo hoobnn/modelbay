@@ -99,7 +99,11 @@ describe('digitalHumanLipsync (recorded fixture)', () => {
     const f = fixture('portrait')
     const { ctx, calls } = fakeContext([f.response.body])
     const result = await digitalHumanLipsync(
-      { image_url: 'https://example.com/face.png', audio_url: 'https://example.com/voice.wav' },
+      {
+        model: 'wan2.2-s2v',
+        image_url: 'https://example.com/face.png',
+        audio_url: 'https://example.com/voice.wav',
+      },
       ctx,
       models,
     )
@@ -137,6 +141,17 @@ describe('digitalHumanLipsync (recorded fixture)', () => {
       ),
     ).rejects.toMatchObject({ code: 'invalid_input' })
   })
+  it('没有默认模型时在联网前提示显式指定', async () => {
+    const { ctx, calls } = fakeContext([])
+    await expect(
+      digitalHumanLipsync(
+        { image_url: 'https://x/f.png', audio_url: 'https://x/a.wav' },
+        ctx,
+        models,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringContaining('model') })
+    expect(calls()).toHaveLength(0)
+  })
 })
 
 describe('runBailianNative dispatch (TTS / ASR / voice / embedding)', () => {
@@ -164,7 +179,13 @@ describe('runBailianNative dispatch (TTS / ASR / voice / embedding)', () => {
     const { ctx, calls } = fakeContext([f.response.body])
     const result = await runBailianNative(
       'asr',
-      { audio: 'https://example.com/a.wav', context: '会议录音', language: 'zh', itn: true },
+      {
+        audio: 'https://example.com/a.wav',
+        model: 'qwen3-asr-flash',
+        context: '会议录音',
+        language: 'zh',
+        itn: true,
+      },
       ctx,
       models,
     )
@@ -232,7 +253,7 @@ describe('runBailianNative dispatch (TTS / ASR / voice / embedding)', () => {
     await expect(
       runBailianNative(
         'digital-human-lipsync',
-        { image_url: 'https://x/f.png', audio_url: 'https://x/a.wav' },
+        { model: 'wan2.2-s2v', image_url: 'https://x/f.png', audio_url: 'https://x/a.wav' },
         p.ctx,
         models,
       ),
@@ -268,6 +289,7 @@ describe('editVideo（happyhorse-1.0-video-edit）', () => {
     const { ctx, calls } = fakeContext([reply])
     const result = await editVideo(
       {
+        model: 'happyhorse-1.0-video-edit',
         video,
         prompt: '把背景换成雪山',
         reference_images: ['https://example.com/r.png', 'data:image/png;base64,AAAA'],
@@ -297,7 +319,7 @@ describe('editVideo（happyhorse-1.0-video-edit）', () => {
   })
   it('分辨率默认取声明里的 1080P，且不带 ratio / duration / audio', async () => {
     const { ctx, calls } = fakeContext([reply])
-    await editVideo({ video, prompt: 'p' }, ctx, models)
+    await editVideo({ model: 'happyhorse-1.0-video-edit', video, prompt: 'p' }, ctx, models)
     expect(calls()[0]?.body).toEqual({
       model: 'happyhorse-1.0-video-edit',
       input: { prompt: 'p', media: [{ type: 'video', url: video }] },
@@ -307,9 +329,14 @@ describe('editVideo（happyhorse-1.0-video-edit）', () => {
   it('联网前拒绝：缺视频 / 本地路径 / 超 5 张参考图 / 非法取值 / 非编辑模型', async () => {
     const { ctx, calls } = fakeContext([])
     const bad = async (params: Record<string, unknown>) =>
-      expect(editVideo({ video, prompt: 'p', ...params }, ctx, models)).rejects.toMatchObject({
-        code: 'invalid_input',
-      })
+      expect(
+        editVideo(
+          { model: 'happyhorse-1.0-video-edit', video, prompt: 'p', ...params },
+          ctx,
+          models,
+        ),
+      ).rejects.toMatchObject({ code: 'invalid_input' })
+    await bad({ model: undefined })
     await bad({ video: '/tmp/in.mp4' })
     await bad({ video: 'data:video/mp4;base64,AAAA' })
     await bad({ prompt: ' ' })
@@ -323,14 +350,19 @@ describe('editVideo（happyhorse-1.0-video-edit）', () => {
   })
   it('缺 task_id 时报 unknown，提醒不要重提', async () => {
     const { ctx } = fakeContext([{ output: {} }])
-    await expect(editVideo({ video, prompt: 'p' }, ctx, models)).rejects.toMatchObject({
-      code: 'unknown',
-    })
+    await expect(
+      editVideo({ model: 'happyhorse-1.0-video-edit', video, prompt: 'p' }, ctx, models),
+    ).rejects.toMatchObject({ code: 'unknown' })
   })
   it('runBailianNative 分发 edit-video', async () => {
     const { ctx } = fakeContext([reply])
     await expect(
-      runBailianNative('edit-video', { video, prompt: 'p' }, ctx, models),
+      runBailianNative(
+        'edit-video',
+        { model: 'happyhorse-1.0-video-edit', video, prompt: 'p' },
+        ctx,
+        models,
+      ),
     ).resolves.toMatchObject({ task_id: 'edit-1' })
   })
 })

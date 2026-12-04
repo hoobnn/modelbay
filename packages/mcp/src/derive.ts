@@ -154,7 +154,7 @@ export function deriveModelParameterPart(
   // native 操作（重排序、数字人、视频编辑……）用声明里 native 字段标记的专用模型。
   const selected = nativeOp
     ? (selectNativeModel(models, nativeOp as never, channel) ??
-      selectDefaultModel(models, cap, channel))
+      selectDefaultModel(scoped, cap, channel))
     : selectDefaultModel(models, cap, channel)
   const defaultModel = selected ? `${selected.channel.channel}:${selected.channel.id}` : null
 

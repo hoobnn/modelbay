@@ -25,6 +25,7 @@ export default {
     },
   ],
   aliases: { official: [], short: [] },
+  default: true,
   lifecycle: {
     status: 'active',
     source: { url: 'https://help.aliyun.com/zh/model-studio/asr-model', checkedAt: '2026-11-11' },

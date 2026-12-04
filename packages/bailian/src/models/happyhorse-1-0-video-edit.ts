@@ -70,12 +70,11 @@ export default {
   },
   channels: [{ channel: 'bailian', id: 'happyhorse-1.0-video-edit' }],
   aliases: { official: [], short: [] },
+  // 官方原文（2026-12-03）：| 18 | happyhorse-1.0-video-edit | wan3.0-video |
   lifecycle: {
-    status: 'active',
-    source: {
-      url: 'https://help.aliyun.com/en/model-studio/happyhorse-video-edit-api-reference',
-      checkedAt: '2026-11-06',
-    },
+    status: 'sunsetting',
+    sunsetOn: '2027-03-01',
+    source: { url: 'https://www.aliyun.com/notice/118917', checkedAt: '2026-12-03' },
   },
   source: {
     url: 'https://help.aliyun.com/en/model-studio/happyhorse-video-edit-api-reference',

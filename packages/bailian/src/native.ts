@@ -415,11 +415,12 @@ export async function digitalHumanLipsync(
     throw new ProviderError('invalid_input', '须提供 image_url、audio_url 以及 480P 或 720P 分辨率')
   if ([imageUrl, audioUrl].some((src) => src.startsWith('data:')))
     throw new ProviderError('invalid_input', '数字人输入须为公网 URL，不能是 Data URI')
+  const model =
+    asString(params.model) ||
+    selectNativeModel(models, 'digital-human-lipsync', 'bailian')?.channel.id
+  if (!model) throw new ProviderError('invalid_input', '数字人对口型须显式指定 model')
   const body: Json = {
-    model:
-      asString(params.model) ||
-      selectNativeModel(models, 'digital-human-lipsync', 'bailian')?.channel.id ||
-      '',
+    model,
     input: { image_url: imageUrl, audio_url: audioUrl },
     parameters: { resolution, ...asRecord(params.parameters) },
   }
@@ -445,6 +446,9 @@ export async function editVideo(
   models: readonly ModelDeclaration[],
 ): Promise<Json> {
   const requested = asString(params.model)
+  const defaultModel = requested ? null : selectNativeModel(models, 'edit-video', 'bailian')
+  if (!requested && !defaultModel)
+    throw new ProviderError('invalid_input', '视频编辑须显式指定 model')
   const declaration = requested
     ? models.find(
         (item) =>
@@ -453,7 +457,7 @@ export async function editVideo(
             (channel) => channel.channel === 'bailian' && channel.id === requested,
           ),
       )
-    : selectNativeModel(models, 'edit-video', 'bailian')?.declaration
+    : defaultModel?.declaration
   const channel = declaration?.channels.find((item) => item.channel === 'bailian')
   if (!declaration || !channel)
     throw new ProviderError('invalid_input', `${requested || 'edit-video'} 不是视频编辑模型`)

@@ -13,11 +13,11 @@ import { fakeContext, fixture } from './helpers'
 import { all } from '../src/models/index'
 
 const models = asrModels(all)
-const ASR_MODEL = models.default
+const COMPATIBLE_ASR_MODEL = 'qwen3-asr-flash'
 
 describe('checkAsrModel', () => {
   it('accepts the current model', () => {
-    expect(checkAsrModel(ASR_MODEL, models)).toBeNull()
+    expect(checkAsrModel(models.default, models)).toBeNull()
   })
   it('rejects retired date snapshots', () => {
     expect(checkAsrModel('qwen3-asr-flash-2026-10-01', models)).toMatch(/已下线/)
@@ -31,13 +31,19 @@ describe('checkAsrModel', () => {
 describe('buildAsrRequest', () => {
   it('builds context, input_audio and asr_options', () => {
     const { path, body } = buildAsrRequest(
-      { audio: 'https://example.com/a.wav', context: '会议录音', language: 'zh', itn: true },
+      {
+        audio: 'https://example.com/a.wav',
+        model: COMPATIBLE_ASR_MODEL,
+        context: '会议录音',
+        language: 'zh',
+        itn: true,
+      },
       'https://example.com/a.wav',
       models,
     )
     expect(path).toBe(ASR_PATH)
     expect(body).toEqual({
-      model: ASR_MODEL,
+      model: COMPATIBLE_ASR_MODEL,
       messages: [
         { role: 'system', content: [{ type: 'text', text: '会议录音' }] },
         {
@@ -50,13 +56,17 @@ describe('buildAsrRequest', () => {
   })
   it('merges extra parameters but rejects protected keys', () => {
     const { body } = buildAsrRequest(
-      { audio: 'https://x', parameters: { top_p: 0.9 } },
+      { audio: 'https://x', model: COMPATIBLE_ASR_MODEL, parameters: { top_p: 0.9 } },
       'https://x',
       models,
     )
     expect(body.top_p).toBe(0.9)
     expect(() =>
-      buildAsrRequest({ audio: 'https://x', parameters: { model: 'x' } }, 'https://x', models),
+      buildAsrRequest(
+        { audio: 'https://x', model: COMPATIBLE_ASR_MODEL, parameters: { model: 'x' } },
+        'https://x',
+        models,
+      ),
     ).toThrow(ProviderError)
   })
   it('rejects a non-supported model', () => {
@@ -129,6 +139,7 @@ describe('transcribeAudio (recorded fixture)', () => {
       ctx,
       {
         audio: 'https://example.com/a.wav',
+        model: COMPATIBLE_ASR_MODEL,
         context: '会议录音',
         language: 'zh',
         itn: true,
