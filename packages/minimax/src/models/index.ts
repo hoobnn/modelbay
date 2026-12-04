@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import minimaxM4 from './minimax-m4'
 import minimaxM3 from './minimax-m3'
 import minimaxM31Flash from './minimax-m3-1-flash'
 import minimaxM27 from './minimax-m2-7'
@@ -16,6 +17,7 @@ import music30 from './music-3-0'
 import music26 from './music-2-6'
 
 export {
+  minimaxM4,
   minimaxM3,
   minimaxM31Flash,
   minimaxM27,
@@ -36,6 +38,7 @@ export {
 export const all: ModelDeclaration[] = [
   minimaxM3,
   minimaxM31Flash,
+  minimaxM4,
   minimaxM27,
   image01,
   image01Live,
