@@ -170,7 +170,7 @@ export function mapDesignArguments(args: Args): Args {
  */
 export function mapPortraitArguments(args: Args): Args {
   const { image, audio, ...rest } = args
-  return { ...rest, image_url: image, audio_url: audio }
+  return withModel({ ...rest, image_url: image, audio_url: audio })
 }
 
 /**

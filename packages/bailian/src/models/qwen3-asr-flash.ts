@@ -17,7 +17,6 @@ export default {
     { channel: 'bailian', id: 'qwen3-asr-flash', endpoint: '/compatible-mode/v1/chat/completions' },
   ],
   aliases: { official: [], short: [] },
-  default: true,
   // 官方原文（2026-12-03）：| 48 | qwen3-asr-flash | qwen-audio-3.1-asr-flash |
   lifecycle: {
     status: 'sunsetting',

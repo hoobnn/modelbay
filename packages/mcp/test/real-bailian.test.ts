@@ -164,6 +164,7 @@ describe('bailian 重路由到 native', () => {
   it('speech_to_text：URL 原样，context / language / itn / parameters 生效', async () => {
     const { captured } = await call('speech_to_text', {
       audio: 'https://example.com/a.wav',
+      model: 'bailian:qwen3-asr-flash',
       context: '术语',
       language: 'zh',
       itn: true,
@@ -184,13 +185,14 @@ describe('bailian 重路由到 native', () => {
     )
   })
 
-  it('speech_to_text：本地文件读成 Data URI，itn 缺省为 false', async () => {
+  it('speech_to_text：默认模型走原生接口，本地文件读成 Data URI', async () => {
     const { captured, error } = await call('speech_to_text', { audio: wav })
     expect(error).toBeUndefined()
-    expect(captured[0]!.body.messages[0].content[0].input_audio.data).toMatch(
+    expect(captured[0]!.body.model).toBe('qwen-audio-3.1-asr-flash')
+    expect(captured[0]!.body.input.messages[0].content[0].input_audio.data).toMatch(
       /^data:audio\/wav;base64,/,
     )
-    expect(captured[0]!.body.asr_options.enable_itn).toBe(false)
+    expect(captured[0]!.body.parameters.format).toBe('wav')
   })
 
   it('clone_voice：audio / url 别名、target_model、prefix、language、降噪与时长', async () => {
@@ -239,6 +241,7 @@ describe('bailian 重路由到 native', () => {
 
   it('animate_portrait：image / audio 换成 image_url / audio_url，resolution 与 parameters 生效', async () => {
     const { captured } = await call('animate_portrait', {
+      model: 'bailian:wan2.2-s2v',
       image: 'https://example.com/a.png',
       audio: 'https://example.com/a.wav',
       resolution: '480P',
@@ -246,6 +249,7 @@ describe('bailian 重路由到 native', () => {
     })
     expect(captured[0]!.url).toContain('/video-synthesis')
     expect(captured[0]!.body).toMatchObject({
+      model: 'wan2.2-s2v',
       input: { image_url: 'https://example.com/a.png', audio_url: 'https://example.com/a.wav' },
       parameters: { resolution: '480P', style: 'speech' },
     })
@@ -253,6 +257,7 @@ describe('bailian 重路由到 native', () => {
 
   it('edit_video：video / reference_images 进 input.media，音频、水印、种子、分辨率生效', async () => {
     const { captured } = await call('edit_video', {
+      model: 'bailian:happyhorse-1.0-video-edit',
       video: 'https://example.com/in.mp4',
       prompt: '换成水彩风格',
       reference_images: ['https://example.com/r.png'],

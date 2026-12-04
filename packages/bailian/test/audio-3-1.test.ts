@@ -28,7 +28,6 @@ describe('Qwen-Audio-ASR 3.1 同步识别', () => {
       'asr',
       {
         audio: 'https://example.com/a.wav',
-        model: 'qwen-audio-3.1-asr-flash',
         context: 'Kubernetes',
         language: 'zh',
         itn: false,
