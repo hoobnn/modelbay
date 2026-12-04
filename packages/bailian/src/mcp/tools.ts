@@ -30,6 +30,7 @@ export const bailianTools: ToolSpec[] = [
   {
     name: 'animate_portrait',
     native: 'digital-human-lipsync',
+    capability: 'video.generate',
     mapArguments: mapPortraitArguments,
     description:
       '数字人对口型：图片+人声驱动人物口型、表情、动作。image、audio须为公网URL，不上传本地文件。\n' +
@@ -41,13 +42,14 @@ export const bailianTools: ToolSpec[] = [
       properties: {
         image: { type: 'string' },
         audio: { type: 'string' },
+        model: { type: 'string' },
         resolution: { type: 'string' },
         parameters: {
           anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
           default: null,
         },
       },
-      required: ['image', 'audio'],
+      required: ['image', 'audio', 'model'],
     },
   },
   {
@@ -322,7 +324,7 @@ export const bailianTools: ToolSpec[] = [
           default: null,
         },
       },
-      required: ['video', 'prompt'],
+      required: ['video', 'prompt', 'model'],
     },
   },
   {
