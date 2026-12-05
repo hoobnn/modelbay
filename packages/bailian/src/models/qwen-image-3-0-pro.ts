@@ -42,9 +42,10 @@ export default {
   default: true,
   channels: [{ channel: 'bailian', id: 'qwen-image-3.0-pro' }],
   aliases: { official: [], short: ['qwen'] },
+  // 官方原文（2026-12-05）：- qwen语音系列快照：qwen-tts-latest、qwen-tts-2025-05-22、qwen-tts-2025-04-10、qwen-tts-realtime-latest、qwen-tts-realtime-2025-07-15
   lifecycle: {
-    status: 'active',
-    source: { url: 'https://help.aliyun.com/zh/model-studio/image-model', checkedAt: '2026-11-05' },
+    status: 'retired',
+    source: { url: 'https://www.aliyun.com/notice/118420', checkedAt: '2026-12-05' },
   },
   source: { url: 'https://help.aliyun.com/zh/model-studio/image-model', checkedAt: '2026-11-05' },
 } satisfies ModelDeclaration

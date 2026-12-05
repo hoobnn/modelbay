@@ -29,13 +29,12 @@ export default {
   ],
   // 「qwen4-max-preview 的别名为 qwen4.0-max-preview，两个 ID 均可调用」：Token Plan 个人版概览，2026-11-11 核对
   aliases: { official: ['qwen4.0-max-preview'], short: [] },
+  // 官方原文（2026-12-05）：| 2026年11月25日 10:00 (UTC+8)（以实际变更时间为准） | qwen4-max-preview（Token Plan 中使用原模型 ID 的请求自动路由至 qwen4-max） | 模型升级通知 |
   lifecycle: {
-    // 「预览期为 2026 年 11 月 11 日 10:00 至 11 月 25 日 24:00（UTC+8），期间不做变更，预览结束后下线」
-    status: 'sunsetting',
-    sunsetOn: '2026-11-25',
+    status: 'retired',
     source: {
-      url: 'https://help.aliyun.com/zh/model-studio/qwen4-max-preview',
-      checkedAt: '2026-11-11',
+      url: 'https://help.aliyun.com/zh/model-studio/model-depreciation',
+      checkedAt: '2026-12-05',
     },
   },
   source: {
