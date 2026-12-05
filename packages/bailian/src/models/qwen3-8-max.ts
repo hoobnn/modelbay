@@ -26,11 +26,12 @@ export default {
     },
   ],
   aliases: { official: [], short: ['max'] },
+  // 官方原文（2026-12-05）：| 2026年8月5日 | qwen3.8-max-preview（原模型 ID 的请求自动路由至 qwen3.8-max） | 模型升级通知 |
   lifecycle: {
-    status: 'active',
+    status: 'retired',
     source: {
-      url: 'https://help.aliyun.com/zh/model-studio/text-generation-model',
-      checkedAt: '2026-11-11',
+      url: 'https://help.aliyun.com/zh/model-studio/model-depreciation',
+      checkedAt: '2026-12-05',
     },
   },
   source: {
