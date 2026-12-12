@@ -67,22 +67,21 @@ describe('百炼 MCP 按渠道路由', () => {
     expect(captured[0]!.url.startsWith(PLAN)).toBe(true)
   })
 
-  it('两个 key 都配：套餐独有模型与 bailian-plan: 前缀走套餐，其余走按量', async () => {
-    const preview = handlersWith(BOTH)
-    await preview.handlers.callTool('chat', { prompt: '你好', model: 'qwen4-max-preview' })
-    expect(preview.captured[0]!.url.startsWith(PLAN)).toBe(true)
+  it('已下线的套餐预览版及别名均不发请求', async () => {
+    const { handlers, captured } = handlersWith(BOTH)
+    for (const model of ['qwen4-max-preview', 'qwen4.0-max-preview']) {
+      expect((await handlers.callTool('chat', { prompt: '你好', model })).isError).toBe(true)
+    }
+    expect(captured).toHaveLength(0)
+  })
 
-    // 官方别名同样按声明找渠道
-    const alias = handlersWith(BOTH)
-    await alias.handlers.callTool('chat', { prompt: '你好', model: 'qwen4.0-max-preview' })
-    expect(alias.captured[0]).toMatchObject({ auth: 'Bearer plan-key', model: 'qwen4-max-preview' })
-
+  it('两个 key 都配：显式指定套餐走套餐，其他共享模型走按量', async () => {
     const prefixed = handlersWith(BOTH)
-    await prefixed.handlers.callTool('chat', { prompt: '你好', model: 'bailian-plan:qwen3.8-max' })
-    expect(prefixed.captured[0]).toMatchObject({ auth: 'Bearer plan-key', model: 'qwen3.8-max' })
+    await prefixed.handlers.callTool('chat', { prompt: '你好', model: 'bailian-plan:qwen4-max' })
+    expect(prefixed.captured[0]).toMatchObject({ auth: 'Bearer plan-key', model: 'qwen4-max' })
 
     const api = handlersWith(BOTH)
-    await api.handlers.callTool('chat', { prompt: '你好', model: 'qwen3.8-max' })
+    await api.handlers.callTool('chat', { prompt: '你好', model: 'qwen4-max' })
     expect(api.captured[0]!.url.startsWith(PLAN)).toBe(false)
     expect(api.captured[0]!.auth).toBe('Bearer api-key')
   })

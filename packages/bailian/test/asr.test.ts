@@ -152,3 +152,41 @@ describe('transcribeAudio (recorded fixture)', () => {
     expect(result.language).toBe('zh')
   })
 })
+
+it('音频理解将提示词和音频放在一起，解析多段文本', () => {
+  const audio = 'https://example.org/record'
+  const model = 'qwen-audio-3.1-understanding'
+  const opts = {
+    model,
+    audio,
+    context: '描述背景音',
+    parameters: { format: 'wav', sample_rate: 16000 },
+  }
+  expect(buildAsrRequest(opts, audio, models).body).toEqual({
+    model,
+    input: {
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: opts.context },
+            { type: 'input_audio', input_audio: { data: audio, format: 'wav' } },
+          ],
+        },
+      ],
+    },
+    parameters: { sample_rate: 16000 },
+  })
+  expect(buildAsrRequest({ model, audio }, audio + '.wav', models).body).toMatchObject({
+    input: {
+      messages: [{ content: [{ text: expect.any(String) }, { input_audio: { format: 'wav' } }] }],
+    },
+  })
+  expect(() => buildAsrRequest({ ...opts, language: 'en' }, audio, models)).toThrow(/context/)
+  expect(
+    parseAsrResponse({
+      output: { choices: [{ message: { content: [{ text: '风声' }, { text: '和雨声' }] } }] },
+      usage: { total_tokens: 7 },
+    }),
+  ).toEqual({ text: '风声和雨声', usage: { total_tokens: 7 } })
+})

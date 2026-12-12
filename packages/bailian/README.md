@@ -25,8 +25,8 @@ no `console.*` is emitted.
 
 `createBailianPlanAdapter` (channel `bailian-plan`) handles `text.chat` for the Token Plan:
 it reads `BAILIAN_TOKEN_PLAN_API_KEY` and sends to
-`https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`. Models offered only in
-the plan (such as `qwen4-max-preview`) are rejected by the pay-as-you-go adapter. Plan models
+`https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`. Use `bailian-plan:qwen4-max` or
+`bailian-plan:glm-5.4` to select the plan explicitly. The preview ID `qwen4-max-preview` is retired. Plan models
 are declared `agentOnly`: the Token Plan terms limit them to interactive use inside coding and
 agent tools.
 
@@ -40,15 +40,20 @@ multimodal-generation contracts). `image.edit` / `image.process` are Node-only â
 
 ## Speech, ASR and voice capabilities
 
-All four are plain HTTP through `ctx.fetch`; there is no WebSocket. They are exported as
+These operations use plain HTTP through `ctx.fetch`; there is no WebSocket. They are exported as
 functions and are also callable as native operations:
 
-| Capability                                     | Module     | Endpoint                                                    | Native op                                   |
-| ---------------------------------------------- | ---------- | ----------------------------------------------------------- | ------------------------------------------- |
-| Qwen-Audio-TTS / CosyVoice (SpeechSynthesizer) | `tts.ts`   | `POST /api/v1/services/audio/tts/SpeechSynthesizer`         | `qwen-audio-tts`                            |
-| ASR (`qwen3-asr-flash`)                        | `asr.ts`   | `POST /compatible-mode/v1/chat/completions` (non-streaming) | `asr`                                       |
-| Voice cloning (`voice-enrollment`)             | `voice.ts` | `POST /api/v1/services/audio/tts/customization`             | `voice-clone`                               |
-| Voice design / list / query                    | `voice.ts` | same customization endpoint                                 | `voice-design`, `voice-list`, `voice-query` |
+| Capability                                     | Module     | Endpoint                                                      | Native op                                   |
+| ---------------------------------------------- | ---------- | ------------------------------------------------------------- | ------------------------------------------- |
+| Qwen-Audio-TTS / CosyVoice (SpeechSynthesizer) | `tts.ts`   | `POST /api/v1/services/audio/tts/SpeechSynthesizer`           | `qwen-audio-tts`                            |
+| ASR (`qwen3-asr-flash`)                        | `asr.ts`   | `POST /compatible-mode/v1/chat/completions` (non-streaming)   | `asr`                                       |
+| Qwen Audio 3.1 ASR and Understanding           | `asr.ts`   | `POST /api/v1/services/aigc/multimodal-generation/generation` | `asr`                                       |
+| Voice cloning (`voice-enrollment`)             | `voice.ts` | `POST /api/v1/services/audio/tts/customization`               | `voice-clone`                               |
+| Voice design / list / query                    | `voice.ts` | same customization endpoint                                   | `voice-design`, `voice-list`, `voice-query` |
+
+For `qwen-audio-3.1-understanding`, use `context` as the task prompt, including any language
+instructions. Omit it for transcription. Supply an HTTP(S) URL or audio data URI and set
+`parameters.format` if the audio format cannot be inferred.
 
 `synthesizeQwenAudioTts` handles a single chunk (<= 250 characters); `splitText` is exported
 for hosts that need chunking. The SDK never auto-retries an ambiguous submission.

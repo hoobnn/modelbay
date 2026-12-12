@@ -5,11 +5,12 @@
  * 套餐条款限定在 AI 编程 / 智能体工具里交互式使用，套餐模型在声明里标了 agentOnly，由宿主把关。
  * 2026-11-11 核对：https://help.aliyun.com/zh/model-studio/more-tools （OpenAI 兼容地址
  * `https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`）、
- * https://help.aliyun.com/zh/model-studio/qwen4-max-preview
+ * https://help.aliyun.com/zh/model-studio/token-plan-personal-overview
  */
 import {
   defineAdapter,
   ProviderError,
+  isSelectable,
   resolveModel,
   type AdapterContext,
   type ModelDeclaration,
@@ -70,7 +71,7 @@ export function createBailianPlanAdapter(
         ? request.model.slice(PLAN_CHANNEL.length + 1)
         : request.model
       const resolved = resolveModel(planModels, `${PLAN_CHANNEL}:${bare}`)
-      if (!resolved)
+      if (!resolved || !isSelectable(resolved.declaration))
         throw new ProviderError('invalid_input', `${request.model} 不在百炼 Token Plan 套餐内`)
       return inner.submit({ ...request, model: resolved.channel.id }, planContext(ctx))
     },
