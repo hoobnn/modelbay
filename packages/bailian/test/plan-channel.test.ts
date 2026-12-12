@@ -15,8 +15,8 @@ const chat = (model: string) => ({
 })
 
 describe('百炼 Token Plan 渠道', () => {
-  it('走套餐域名与套餐 Key；官方别名与渠道前缀解析成渠道 ID', async () => {
-    for (const model of ['qwen4-max-preview', 'qwen4.0-max-preview', 'bailian-plan:qwen3.8-max']) {
+  it('走套餐域名与套餐 Key；渠道前缀解析成渠道 ID', async () => {
+    for (const model of ['qwen4-max', 'glm-5.4', 'bailian-plan:qwen3.8-max']) {
       const { ctx, calls } = fakeContext([DONE.clone()], {
         secrets: { BAILIAN_API_KEY: 'api-key', [PLAN_API_KEY]: 'plan-key' },
       })
@@ -27,13 +27,13 @@ describe('百炼 Token Plan 渠道', () => {
         'https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1/chat/completions',
       )
       expect(new Headers(call.headers).get('authorization')).toBe('Bearer plan-key')
-      expect(call.body.model).toBe(model.endsWith('3.8-max') ? 'qwen3.8-max' : 'qwen4-max-preview')
+      expect(call.body.model).toBe(model.replace('bailian-plan:', ''))
     }
   })
 
   it('没配套餐 Key 报 auth；非对话能力和套餐外模型在发请求前拒绝', async () => {
     const { ctx, fetch } = fakeContext([], { secrets: { BAILIAN_API_KEY: 'api-key' } })
-    await expect(plan.submit(chat('qwen4-max-preview'), ctx)).rejects.toMatchObject({
+    await expect(plan.submit(chat('qwen4-max'), ctx)).rejects.toMatchObject({
       code: 'auth',
     })
     const keyed = fakeContext([], { secrets: { [PLAN_API_KEY]: 'plan-key' } })
@@ -72,7 +72,7 @@ describe('百炼 Token Plan 渠道', () => {
     expect(new Headers(calls()[0]?.headers).get('authorization')).toBe('Bearer api-key')
 
     const keyed = fakeContext([], { secrets: { [PLAN_API_KEY]: 'plan-key' } })
-    await expect(plan.submit(chat('qwen4-max'), keyed.ctx)).rejects.toMatchObject({
+    await expect(plan.submit(chat('qwen4-max-preview'), keyed.ctx)).rejects.toMatchObject({
       code: 'invalid_input',
     })
     expect(keyed.fetch).not.toHaveBeenCalled()
@@ -91,20 +91,20 @@ describe('百炼 Token Plan 渠道', () => {
     const tools = [{ name: 'weather', parameters: { type: 'object', properties: {} } }]
     const one = fakeContext([first], keys)
     const out = await plan.submit(
-      { ...chat('qwen4-max-preview'), input: { ...chat('').input, tools } } as never,
+      { ...chat('qwen4-max'), input: { ...chat('').input, tools } } as never,
       one.ctx,
     )
     const call =
       out.state === 'succeeded' ? out.outputs.find((o) => o.type === 'tool_calls') : undefined
     expect(call).toMatchObject({
       calls: [{ id: 'c1', name: 'weather' }],
-      continuation: { model: 'qwen4-max-preview', reasoningContent: '先查天气' },
+      continuation: { model: 'qwen4-max', reasoningContent: '先查天气' },
     })
 
     const two = fakeContext([DONE.clone()], keys)
     await plan.submit(
       {
-        ...chat('qwen4-max-preview'),
+        ...chat('qwen4-max'),
         input: {
           tools,
           messages: [

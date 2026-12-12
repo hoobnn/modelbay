@@ -27,8 +27,7 @@ Ark has two billing channels. Prefix the model with `ark-plan:` to use the Agent
 without a prefix goes to the channel it is declared in, preferring pay-per-use when both keys are
 set; with only the plan key configured, calls without a model use the plan.
 
-Bailian works the same way for text chat: `bailian-plan:` (or a model only offered in the Token
-Plan, such as `qwen4-max-preview`) uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
+For Bailian chat, `bailian-plan:qwen4-max` uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
 Token Plan keys are for interactive use inside coding and agent tools only, so plan models are
 marked `agentOnly`.
 

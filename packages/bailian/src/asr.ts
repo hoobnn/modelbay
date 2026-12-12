@@ -1,8 +1,9 @@
 /**
- * 千问非实时语音识别（HTTP）。协议由声明里渠道的 endpoint 决定：
+ * 千问非实时语音识别（HTTP）。协议由声明里渠道的 endpoint 和 protocol 决定：
  * - `/compatible-mode/v1/chat/completions`：Qwen3-ASR-Flash（OpenAI 兼容，asr_options）；
  * - `/api/v1/services/aigc/multimodal-generation/generation`：Qwen-Audio-ASR 3.1（DashScope 原生，
  *   parameters.format 必填，上下文写成音频前面的 input_text 消息）；
+ *   同一路径的 understanding 协议将提示词和音频放入同一条消息。
  * - `/api/v1/services/audio/asr/transcription`：文件转写（异步任务），走 native `asr-filetrans`。
  */
 import { ProviderError, selectDefaultModel, toBase64, type AssetRef } from '@modelbay/core'
@@ -14,7 +15,7 @@ export const ASR_NATIVE_PATH = '/api/v1/services/aigc/multimodal-generation/gene
 export const FILETRANS_PATH = '/api/v1/services/audio/asr/transcription'
 
 /** 同步识别的协议：chat 走 OpenAI 兼容接口，native 走 DashScope 多模态生成接口。 */
-export type AsrProtocol = 'chat' | 'native'
+export type AsrProtocol = 'chat' | 'native' | 'understanding'
 
 const ASR_ENDPOINTS: Record<string, AsrProtocol> = {
   [ASR_PATH]: 'chat',
@@ -70,6 +71,8 @@ export function asrModels(declarations: readonly ModelDeclaration[]): AsrModels 
     const id = channel?.id ?? declaration.id
     const endpoint = channel?.endpoint ?? ''
     if (endpoint === FILETRANS_PATH) filetrans.push(id)
+    else if (endpoint === ASR_NATIVE_PATH && channel?.protocol === 'understanding')
+      protocols[id] = 'understanding'
     else if (ASR_ENDPOINTS[endpoint]) protocols[id] = ASR_ENDPOINTS[endpoint]
   }
   const allowed = Object.keys(protocols)
@@ -108,7 +111,9 @@ export function buildAsrRequest(
   const model = opts.model ?? models.default
   const problem = checkAsrModel(model, models)
   if (problem) throw new ProviderError('invalid_input', problem)
-  if (models.protocols[model] === 'native') return nativeAsrRequest(model, opts, audioData)
+  const protocol = models.protocols[model]
+  if (protocol === 'native' || protocol === 'understanding')
+    return nativeAsrRequest(model, opts, audioData, protocol)
   const messages: Json[] = []
   if (opts.context)
     messages.push({ role: 'system', content: [{ type: 'text', text: opts.context }] })
@@ -132,9 +137,13 @@ export function buildAsrRequest(
  * 「format（必选）」「language_hints」「上下文消息…包含 input_audio 的 user 消息必须放在 messages 数组的最后」；
  * 该接口没有 itn 开关（「支持原生文本润色」）。
  */
-function nativeAsrRequest(model: string, opts: AsrOptions, audioData: string): AsrRequest {
-  if (opts.itn)
-    throw new ProviderError('invalid_input', `${model} 没有 itn 开关（模型自带文本润色）`)
+function nativeAsrRequest(
+  model: string,
+  opts: AsrOptions,
+  audioData: string,
+  protocol: AsrProtocol,
+): AsrRequest {
+  if (opts.itn) throw new ProviderError('invalid_input', `${model} 没有 itn 开关`)
   const extra = { ...opts.parameters }
   const format = (typeof extra.format === 'string' && extra.format) || audioFormat(audioData)
   if (!format)
@@ -142,6 +151,24 @@ function nativeAsrRequest(model: string, opts: AsrOptions, audioData: string): A
       'invalid_input',
       `${model} 需要音频格式：请在 parameters.format 里填写（wav、mp3、opus 等）`,
     )
+  // https://help.aliyun.com/zh/model-studio/qwen-audio-understanding-http-api（2026-12-12）
+  // 提示词和音频同属一条消息，格式随音频传入。
+  if (protocol === 'understanding') {
+    if (opts.language || !/^(?:https?:\/\/|data:audio\/)/i.test(audioData))
+      throw new ProviderError(
+        'invalid_input',
+        `${model} 仅支持公网 URL 或 Data URI，语种要求请写入 context`,
+      )
+    delete extra.format
+    const content = [
+      { type: 'text', text: opts.context?.trim() || '请准确转写这段音频中的说话内容。' },
+      { type: 'input_audio', input_audio: { data: audioData, format } },
+    ]
+    return {
+      path: ASR_NATIVE_PATH,
+      body: { model, input: { messages: [{ role: 'user', content }] }, parameters: extra },
+    }
+  }
   const messages: Json[] = []
   if (opts.context)
     messages.push({ role: 'user', content: [{ type: 'input_text', text: opts.context }] })
@@ -173,6 +200,14 @@ export interface AsrResult {
 export function parseAsrResponse(data: Json): AsrResult {
   if (data.output !== undefined && data.choices === undefined) {
     const output = asJson(data.output)
+    if (Array.isArray(output.choices)) {
+      const message = asJson(asJson(output.choices[0]).message)
+      const text = arr(message.content)
+        .map((part) => asJson(part).text)
+        .filter((part) => typeof part === 'string')
+        .join('')
+      return { text, ...(data.usage !== undefined ? { usage: asJson(data.usage) } : {}) }
+    }
     const inner = asJson(output.output)
     const text = typeof output.text === 'string' ? output.text : inner.text
     const sentences = arr(output.sentences ?? inner.sentences).length

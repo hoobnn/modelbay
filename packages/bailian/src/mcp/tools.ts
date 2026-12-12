@@ -467,14 +467,14 @@ export const bailianTools: ToolSpec[] = [
       '用千问 ASR 把一段音频转成文字（同步返回）。超过 10MB / 5 分钟的录音用 transcribe_file（文件转写，最长 12 小时）。\n' +
       '\n- audio：本地绝对路径或 URL。本地文件支持 mp3、wav、m4a、aac、flac、ogg、opus、amr、webm，不超过 10MB，时长不超过 5 分钟。\n' +
       '- model：qwen3-asr-flash 走 OpenAI 兼容接口，返回语种和情绪；qwen-audio-3.1-asr-flash 走原生接口，返回带时间戳的句子（sentences），' +
-      '自带文本润色。可选模型见下面的清单。\n' +
+      '自带文本润色。qwen-audio-3.1-understanding 支持多人转写、环境声和音乐理解，context 作为任务提示词，语种要求也写入提示词，不传 language。\n' +
       '- context：背景文字，提高专有名词、人名、术语的识别准确率，如「这是一段关于 Kubernetes 和 Istio 的技术分享」。\n' +
       '- language：已知语种时指定（zh、en、ja、ko、yue 等），能提高准确率；不传自动识别。\n' +
       '- itn：是否把口语数字转成阿拉伯数字（仅 qwen3-asr-flash），默认不转。\n' +
       '- parameters：官方请求体里本工具没单独列出的字段。qwen3-asr-flash 合并到 OpenAI 兼容接口顶层，不能覆盖 model/messages/stream；' +
       'qwen-audio-3.1-asr-flash 合并到官方 parameters（如 format、sample_rate、keep_dialect、speaker_diarization_enabled、vocabulary），' +
       'format 不传时从文件类型推断。\n' +
-      '\n按音频时长计费。返回 ok、model、text、language、emotion、sentences、usage、error。\n',
+      '\n返回 ok、model、text、language、emotion、sentences、usage、error。\n',
     native: 'asr',
     mapArguments: mapTranscribeArguments,
     inputSchema: {
