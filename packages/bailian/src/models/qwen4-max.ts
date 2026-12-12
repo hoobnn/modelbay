@@ -11,7 +11,18 @@ export default {
   contextWindow: 1000000,
   maxOutputTokens: 262144,
   // 默认选型依据（2026-11-19）：https://help.aliyun.com/zh/model-studio/text-generation-model
-  channels: [{ channel: 'bailian', id: 'qwen4-max', default: true }],
+  channels: [
+    { channel: 'bailian', id: 'qwen4-max', default: true },
+    {
+      channel: 'bailian-plan',
+      id: 'qwen4-max',
+      agentOnly: true,
+      source: {
+        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
+        checkedAt: '2026-12-12',
+      },
+    },
+  ],
   aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',

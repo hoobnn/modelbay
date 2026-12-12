@@ -1,6 +1,7 @@
 import type { ModelDeclaration } from '@modelbay/core'
 import qwen38Max from './qwen3-8-max'
 import qwen4Max from './qwen4-max'
+import qwen4_35bA3b from './qwen4-35b-a3b'
 import qwen4MaxPreview from './qwen4-max-preview'
 import qwen37Plus from './qwen3-7-plus'
 import qwen38Flash from './qwen3-8-flash'
@@ -30,6 +31,7 @@ import qwen37TextRerank from './qwen3-7-text-rerank'
 import qwen3VlRerank from './qwen3-vl-rerank'
 import qwen3AsrFlash from './qwen3-asr-flash'
 import qwenAudio31AsrFlash from './qwen-audio-3-1-asr-flash'
+import qwenAudio31Understanding from './qwen-audio-3-1-understanding'
 import qwenAudio31AsrFlashFiletrans from './qwen-audio-3-1-asr-flash-filetrans'
 import qwenAudio31TtsNext from './qwen-audio-3-1-tts-next'
 import qwen3VlEmbedding from './qwen3-vl-embedding'
@@ -42,9 +44,14 @@ import deepseekV4Pro from './deepseek-v4-pro'
 import deepseekV41Flash from './deepseek-v4-1-flash'
 import kimiK3 from './kimi-k3'
 import kimiK31Pro from './kimi-k3-1-pro'
+import glm54 from './glm-5-4'
+import zhipuGlm54 from './glm-5-4-by-zhipu'
 import glm53 from './glm-5-3'
+import minimaxM4 from './minimax-m4'
 import minimaxM31Flash from './minimax-m3-1-flash'
 import mimoV26ProUltraspeed from './mimo-v2-6-pro-ultraspeed'
+import step5 from './step-5'
+import ling31Flash from './ling-3-1-flash-by-antdigital'
 import step5Preview from './step-5-preview'
 import minimaxSpeech28Hd from './minimax-speech-2-8-hd'
 import minimaxSpeech28Turbo from './minimax-speech-2-8-turbo'
@@ -54,6 +61,7 @@ import minimaxSpeech02Turbo from './minimax-speech-02-turbo'
 export {
   qwen38Max,
   qwen4Max,
+  qwen4_35bA3b,
   qwen4MaxPreview,
   qwen37Plus,
   qwen38Flash,
@@ -84,6 +92,7 @@ export {
   qwen3VlRerank,
   qwen3AsrFlash,
   qwenAudio31AsrFlash,
+  qwenAudio31Understanding,
   qwenAudio31AsrFlashFiletrans,
   qwen3VlEmbedding,
   textEmbeddingV4,
@@ -95,15 +104,21 @@ export {
   deepseekV41Flash,
   kimiK3,
   kimiK31Pro,
+  glm54,
+  zhipuGlm54,
   glm53,
+  minimaxM4,
   minimaxM31Flash,
   mimoV26ProUltraspeed,
+  step5,
+  ling31Flash,
   step5Preview,
 }
 
 export const all: ModelDeclaration[] = [
   qwen38Max,
   qwen4Max,
+  qwen4_35bA3b,
   qwen4MaxPreview,
   qwen37Plus,
   qwen38Flash,
@@ -134,6 +149,7 @@ export const all: ModelDeclaration[] = [
   qwen3VlRerank,
   qwen3AsrFlash,
   qwenAudio31AsrFlash,
+  qwenAudio31Understanding,
   qwenAudio31AsrFlashFiletrans,
   qwen3VlEmbedding,
   textEmbeddingV4,
@@ -145,9 +161,14 @@ export const all: ModelDeclaration[] = [
   deepseekV41Flash,
   kimiK3,
   kimiK31Pro,
+  glm54,
+  zhipuGlm54,
   glm53,
+  minimaxM4,
   minimaxM31Flash,
   mimoV26ProUltraspeed,
+  step5,
+  ling31Flash,
   step5Preview,
   minimaxSpeech28Hd,
   minimaxSpeech28Turbo,
