@@ -11,7 +11,7 @@ import {
   type LifecycleGap,
   type Snapshot,
 } from './audit'
-import { patchLifecycle, skeleton } from './declarations'
+import { patchLifecycle, skeleton, toDeclared, loadDeclarations } from './declarations'
 import { dates, normalizeSnapshot, parseRows, plainText, tokens } from './markdown'
 import { needsAttention, renderReport } from './report'
 import { SOURCES } from './sources'
@@ -726,4 +726,28 @@ describe('来源页抓取失败时不误报缺失', () => {
     const gaps = run([list], [declared], { failedUrls: ['https://x/ref'] })
     expect(gaps.some((gap) => gap.kind === 'unlisted')).toBe(false)
   })
+})
+
+it('升级公告只归档旧 ID，路由目标和系列简称不能触发下线', () => {
+  const declared = loadDeclarations('bailian')
+    .filter((m) => ['qwen4-max', 'qwen-image-3.0-pro'].includes(m.id))
+    .map(toDeclared)
+  expect(declared).toHaveLength(2)
+  const gaps = run(
+    [
+      {
+        role: 'deprecation',
+        url: 'notice',
+        markdown: [
+          '2026年8月5日 qwen4-max-preview（请求自动路由至 qwen4-max）',
+          '2026年8月5日 Qwen4-Max-Preview统一路由至Qwen4-Max正式版，您也可切换至Qwen4-Max正式版。',
+          '2026年8月5日 qwen语音系列快照下线',
+        ].join('\n'),
+      },
+    ],
+    [...declared, model('qwen4-max-preview')],
+  )
+  expect(gaps.map((gap) => gap.kind === 'lifecycle' && gap.canonicalId)).toEqual([
+    'v/qwen4-max-preview',
+  ])
 })

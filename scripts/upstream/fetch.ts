@@ -35,10 +35,29 @@ interface RawResponse {
 
 async function get(url: string, accept: string, timeoutMs: number): Promise<RawResponse> {
   if (!isOfficialUrl(url)) throw new Error(`不是白名单里的官方 https 地址：${url}`)
-  const response = await fetch(url, {
-    headers: { 'user-agent': USER_AGENT, accept },
-    redirect: 'follow',
-    signal: AbortSignal.timeout(timeoutMs),
+  const request = () =>
+    fetch(url, {
+      headers: { 'user-agent': USER_AGENT, accept },
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  // 只重试文档 GET 的瞬时连接错误。HTTP 状态码仍由下方的分档和退避规则处理。
+  const response = await request().catch(async (error: unknown) => {
+    const cause = error instanceof TypeError ? error.cause : undefined
+    if (
+      !(cause instanceof Error) ||
+      !('code' in cause) ||
+      ![
+        'ECONNRESET',
+        'ETIMEDOUT',
+        'EAI_AGAIN',
+        'UND_ERR_SOCKET',
+        'UND_ERR_CONNECT_TIMEOUT',
+      ].includes(String(cause.code))
+    )
+      throw error
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    return request()
   })
   if (!isOfficialUrl(response.url)) throw new Error(`跳转到了白名单外的地址：${response.url}`)
   const buffer = await response.arrayBuffer()
@@ -86,10 +105,16 @@ async function getRenderer(): Promise<Renderer> {
       async render(url, timeoutMs) {
         const page = await browser.newPage()
         try {
-          await page.goto(url, { waitUntil: 'networkidle', timeout: timeoutMs })
+          await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
           if (!isOfficialUrl(page.url())) throw new Error(`跳转到了白名单外的地址：${page.url()}`)
           const selector = RENDER_SELECTORS[new URL(url).hostname]!
-          await page.waitForSelector(selector, { timeout: timeoutMs })
+          await page.waitForFunction(
+            (target) =>
+              (document.querySelector<HTMLElement>(target)?.innerText.trim().length ?? 0) >= 100,
+            selector,
+            { timeout: timeoutMs },
+          )
+          if (!isOfficialUrl(page.url())) throw new Error(`跳转到了白名单外的地址：${page.url()}`)
           return await page.$eval(selector, domToMarkdown)
         } finally {
           await page.close()
@@ -166,6 +191,14 @@ export async function fetchPage(
 ): Promise<FetchedPage> {
   const timeoutMs = options.timeoutMs ?? 30_000
   const url = fetchUrl(original)
+  // 公告站只提供动态正文，直接渲染，避免每个详情页都等待 Markdown 的两轮退避。
+  const selector = RENDER_SELECTORS[new URL(url).hostname]
+  if (selector) {
+    if (!isOfficialUrl(url)) throw new Error(`不是白名单里的官方 https 地址：${url}`)
+    const markdown = await (await getRenderer()).render(url, timeoutMs)
+    if (markdown.trim().length < 100) throw new Error(`渲染后的正文过短，疑似错误页：${original}`)
+    return { url: original, method: 'rendered', markdown }
+  }
   // 阿里云帮助中心连续请求一多会回滑块校验页（HTTP 200 的 HTML），过一阵自己解除，隔开再重试
   let page: FetchedPage | null = null
   for (const delay of options.retryDelaysMs ?? [0, 20_000, 60_000]) {
@@ -174,14 +207,7 @@ export async function fetchPage(
     if (page) break
   }
   if (page) return { ...page, url: original }
-  // 只有登记了正文容器的域名才渲染：其他站点拿不到 Markdown 多半是被限流，渲染出来的是
-  // 导航和校验页，会造成误报，宁可算抓取失败
-  if (!(new URL(url).hostname in RENDER_SELECTORS)) {
-    throw new Error(`没拿到 Markdown 版本，且该域名不在 RENDER_SELECTORS 里：${original}`)
-  }
-  const markdown = await (await getRenderer()).render(url, timeoutMs)
-  if (markdown.trim().length < 100) throw new Error(`渲染后的正文过短，疑似错误页：${original}`)
-  return { url: original, method: 'rendered', markdown }
+  throw new Error(`没拿到 Markdown 版本，且该域名不在 RENDER_SELECTORS 里：${original}`)
 }
 
 /** 只认 `.md` 的站点：先抓 `.md`，省掉一次 HTML 请求（阿里云帮助中心请求一多就回滑块校验页）。 */
@@ -215,10 +241,7 @@ async function fetchMarkdown(url: string, timeoutMs: number): Promise<FetchedPag
     }
   }
 
-  // 登记了正文容器的域名（阿里云公告页）对境外 runner 会直接回 404，浏览器渲染能拿到正文，
-  // 所以这些域名的 4xx 交给渲染兜底；其余域名的 4xx 仍算抓取失败
-  const renderable = new URL(url).hostname in RENDER_SELECTORS
-  if (direct.status >= 400 && direct.status !== 403 && !renderable) {
+  if (direct.status >= 400 && direct.status !== 403) {
     throw new Error(`官方文档返回 HTTP ${direct.status}：${url}`)
   }
   return null
