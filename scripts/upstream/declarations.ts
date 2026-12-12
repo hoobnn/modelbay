@@ -39,7 +39,7 @@ export function toDeclared(declaration: ModelDeclaration): DeclaredModel {
     title: declaration.title,
     capabilities: [...declaration.capabilities],
     channels: declaration.channels.map((ref) => ({ channel: ref.channel, id: ref.id })),
-    aliases: [...(declaration.aliases.official ?? []), ...(declaration.aliases.short ?? [])],
+    aliases: [...(declaration.aliases.official ?? [])],
     status: declaration.lifecycle.status,
     ...(declaration.lifecycle.sunsetOn ? { sunsetOn: declaration.lifecycle.sunsetOn } : {}),
     lifecycleSource: declaration.lifecycle.source.url,

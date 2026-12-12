@@ -90,6 +90,16 @@ describe('fetchPage 分档抓取', () => {
     expect(calls).toEqual([markdown, markdown])
   })
 
+  it('瞬时断连只补一次文档 GET，持续失败仍抛错', async () => {
+    const error = new TypeError('fetch failed', {
+      cause: Object.assign(new Error('reset'), { code: 'ECONNRESET' }),
+    })
+    const fetch = vi.fn().mockRejectedValue(error)
+    vi.stubGlobal('fetch', fetch)
+    await expect(fetchPage('https://developers.openai.com/m')).rejects.toThrow('fetch failed')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('非白名单地址和 4xx 直接失败', async () => {
     stubFetch({ 'https://help.aliyun.com/gone': { status: 404, type: 'text/html', body: 'x' } })
     await expect(fetchPage('https://example.com/x')).rejects.toThrow('白名单')

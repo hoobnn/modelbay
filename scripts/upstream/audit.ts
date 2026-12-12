@@ -39,7 +39,7 @@ export interface DeclaredModel {
   title: string
   capabilities: string[]
   channels: { channel: string; id: string }[]
-  /** 官方别名与简称。 */
+  /** 官方别名。调用方使用的简称不作为官方文档证据。 */
   aliases: string[]
   status: LifecycleStatus
   sunsetOn?: string
@@ -401,7 +401,7 @@ export function audit(input: AuditInput): Gap[] {
 
   const parsed = input.snapshots.map((snapshot) => ({
     snapshot,
-    rows: parseRows(snapshot.markdown),
+    rows: snapshot.role === 'reference' ? [] : parseRows(snapshot.markdown),
   }))
 
   const isModelId = (token: string) =>
@@ -429,7 +429,12 @@ export function audit(input: AuditInput): Gap[] {
         !retired &&
         !SERVICE_END.test(plainText(text)) &&
         eomEmbeddingSections.has(pathKey(row, row.path.length))
-      for (const token of tokens(text)) {
+      // 同一格或正文中的路由目标是承接流量的模型。保留原文用于日期和引用。
+      const subjects = plainText(text).replace(
+        /(?:路由|切换|迁移)(?:至|到)\s*[a-z0-9][a-z0-9._/-]*/gi,
+        ' ',
+      )
+      for (const token of tokens(subjects)) {
         const model = byName.get(lower(token))
         if (!model) continue
         if (
@@ -558,20 +563,23 @@ export function audit(input: AuditInput): Gap[] {
 
   // 声明引用的来源页上出现的名字（含代码块里的 API 规格）：列表页漏列、但自己的 API 文档
   // 写明了的模型不算缺失
+  const documents = new Map(input.snapshots.map(({ url, markdown }) => [url, markdown]))
   const namesByUrl = new Map<string, Set<string>>()
-  for (const { snapshot } of parsed) {
-    const names = new Set<string>()
-    for (const token of documentIds(snapshot.markdown)) {
-      names.add(lower(token))
+  function sourceContains(url: string, names: string[]): boolean {
+    const markdown = documents.get(url)
+    if (!markdown) return false
+    let ids = namesByUrl.get(url)
+    if (!ids) {
+      ids = new Set(documentIds(markdown).map(lower))
+      namesByUrl.set(url, ids)
     }
-    namesByUrl.set(snapshot.url, names)
+    return names.some((name) => ids.has(name))
   }
 
   for (const model of input.declared) {
     if (model.status === 'retired') continue
     // 来源页没抓到时判断不了它在不在官方文档里，别当成缺失
     if (model.sources.some((url) => failedUrls.has(url))) continue
-    const ownNames = new Set(model.sources.flatMap((url) => [...(namesByUrl.get(url) ?? [])]))
     for (const ref of model.channels) {
       const listed = listedByChannel.get(ref.channel)
       if (!listed || unlisted.has(lower(ref.id))) continue
@@ -580,8 +588,9 @@ export function audit(input: AuditInput): Gap[] {
       // 词干只和表头里的产品名比，不拿普通 ID 的后半段去撞（qwen4-max 与 qwen5-max 不是同一个）
       const stems = names.map(stem)
       const found =
-        names.some((name) => listed.names.has(name) || ownNames.has(name)) ||
-        stems.some((item) => listed.products.has(item))
+        names.some((name) => listed.names.has(name)) ||
+        stems.some((item) => listed.products.has(item)) ||
+        model.sources.some((url) => sourceContains(url, names))
       if (found) continue
       gaps.push({
         kind: 'unlisted',
