@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import gpt63Astra from './gpt-6-3-astra'
 import gpt62Astra from './gpt-6-2-astra'
 import gpt62Sol from './gpt-6-2-sol'
 import gpt61Sol from './gpt-6-1-sol'
@@ -12,6 +13,7 @@ import gptImage26Sunburst from './gpt-image-2-6-sunburst'
 import gptImage26Flare from './gpt-image-2-6-flare'
 
 export {
+  gpt63Astra,
   gpt62Astra,
   gpt62Sol,
   gpt61Sol,
@@ -25,6 +27,7 @@ export {
 }
 
 export const all: ModelDeclaration[] = [
+  gpt63Astra,
   gpt62Astra,
   gpt62Sol,
   gpt61Sol,
