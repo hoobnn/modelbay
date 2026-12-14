@@ -56,12 +56,11 @@ export default {
   },
   channels: [{ channel: 'openai', id: 'gpt-6.2-sol' }],
   aliases: { official: [], short: [] },
+  // 官方原文（2026-12-15）：- For gpt-6.2-sol, check the API and model parameters.
   lifecycle: {
-    status: 'active',
-    source: {
-      url: 'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
-      checkedAt: '2026-11-19',
-    },
+    status: 'sunsetting',
+    sunsetOn: '2027-02-26',
+    source: { url: 'https://developers.openai.com/api/docs/deprecations', checkedAt: '2026-12-15' },
   },
   source: {
     url: 'https://developers.openai.com/api/docs/models/gpt-6.2-sol',

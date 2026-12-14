@@ -55,12 +55,11 @@ export default {
   },
   channels: [{ channel: 'openai', id: 'gpt-6-luna' }],
   aliases: { official: [], short: [] },
+  // 官方原文（2026-12-15）：- For gpt-6.1-terra or gpt-6-luna, follow the migration quickstart.
   lifecycle: {
-    status: 'active',
-    source: {
-      url: 'https://developers.openai.com/api/docs/models/gpt-6-luna',
-      checkedAt: '2026-11-05',
-    },
+    status: 'sunsetting',
+    sunsetOn: '2027-02-26',
+    source: { url: 'https://developers.openai.com/api/docs/deprecations', checkedAt: '2026-12-15' },
   },
   source: {
     url: 'https://developers.openai.com/api/docs/models/gpt-6-luna',
