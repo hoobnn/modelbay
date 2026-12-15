@@ -20,19 +20,26 @@ import { createModelbay } from 'modelbay'
 const mb = createModelbay({ secrets: { ARK_API_KEY: process.env.ARK_API_KEY ?? '' } })
 const { outputs } = await mb.generate({
   capability: 'image.generate',
+  model: 'ark:doubao-seedream-5-5-261028',
   input: { prompt: 'a cat wearing a hat' },
 })
 // outputs[0] 是 URL 或字节，下载和保存由调用方负责
 ```
 
-把 `capability` 换成 `video.generate` 或 `audio.speech`（`input: { text: ... }`）即可生视频和配音。省略 `model` 时，默认模型只从状态为 `active` 的声明里选。
+模型引用写成 `渠道:模型 ID`。上例走方舟按量渠道，套餐用户改用 `ark-plan:doubao-seedream-5.5` 和 `ARK_AGENT_PLAN_API_KEY`。省略 `model` 时，SDK 和 CLI 只从 `active` 声明中选默认模型，不会按当前配好的密钥切换渠道。视频生成用 `video.generate` 和 `input.prompt`，配音用 `audio.speech` 和 `input.text`，并提供对应渠道的密钥。
+
+## 命令行
+
+直接运行 `npx -y @modelbay/cli models ark` 可以查看方舟按量模型。安装 `npm i -D @modelbay/cli zod` 后，在项目中运行以下命令。
 
 ```sh
-modelbay models [platform]   # 列出模型及其生命周期状态
-modelbay capabilities        # 列出能力
-modelbay doctor              # 检查密钥配置（不会打印密钥）
-modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream
+npx modelbay models ark
+npx modelbay capabilities
+npx modelbay doctor
+npx modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream-5-5-261028
 ```
+
+前三条只读取本地目录和配置。`doctor` 检查密钥是否配置，不发起鉴权请求。`generate` 会调用上游服务。
 
 ## Skills over MCP
 
@@ -48,7 +55,7 @@ modelbay generate --capability image.generate --prompt "a cat" --model ark:douba
 
 **收费吗？什么许可证？** 免费开源，MIT 许可证。模型调用费用由各平台按你自己的账号计费。
 
-**API 密钥放哪里？** 由宿主通过 `createModelbay({ secrets })` 或环境变量传入，如 `ARK_API_KEY`、`BAILIAN_API_KEY`（别名 `DASHSCOPE_API_KEY`）、`MINIMAX_API_KEY`、`DOUBAO_API_KEY`、`OPENAI_API_KEY`。SDK 不保存也不打印密钥。
+**API 密钥放哪里？** 由宿主通过 `createModelbay({ secrets })` 或环境变量传入，如 `ARK_API_KEY`、`BAILIAN_API_KEY`（别名 `DASHSCOPE_API_KEY`）、`MINIMAX_API_KEY`、`DOUBAO_API_KEY`、`OPENAI_API_KEY`、`DEEPSEEK_API_KEY`。SDK 不保存也不打印密钥。
 
 **能在 Node 以外使用吗？** `modelbay` 根入口只用 Node、Bun、Deno 和浏览器都有的 API；Node 专属能力放在 `modelbay/node` 子路径。
 

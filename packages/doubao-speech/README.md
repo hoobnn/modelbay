@@ -17,13 +17,15 @@ const result = await doubaoAdapter.submit(
 )
 ```
 
-Only `ctx.fetch` and `ctx.secret` are used. Canonical credential names (injected by the
+For transcription, supply audio through `ctx.files` or `ctx.assets`.
+Canonical credential names (injected by the
 `modelbay` entry / CLI) are `DOUBAO_APP_ID` + `DOUBAO_ACCESS_TOKEN` for the legacy
 `X-Api-App-Key` / `X-Api-Access-Key` pair, or `DOUBAO_API_KEY` for the modern
 `X-Api-Key`. The upstream aliases `VOLC_SPEECH_API_KEY`, `VOLC_SPEECH_APP_ID`,
 `VOLC_SPEECH_ACCESS_TOKEN` and `VOLC_SPEECH_ACCESS_KEY` are also accepted so existing
-hosts keep working. Host-managed configuration may be supplied as `VOLC_SPEECH_VOICE`,
-`VOLC_SPEECH_FORMAT` and `VOLC_SPEECH_SAMPLE_RATE` (defaults are in `speechSettings`).
+hosts keep working. Hosts can supply `voice`, `format` and `sampleRate` through
+`ctx.settings`. When using a custom secret provider, the fallback names are
+`VOLC_SPEECH_VOICE`, `VOLC_SPEECH_FORMAT` and `VOLC_SPEECH_SAMPLE_RATE`.
 No key is stored and no `console.*` is emitted.
 
 ## Cross-adapter API (ark -> doubao-speech)
@@ -40,8 +42,8 @@ This is the only allowed cross-adapter dependency. The root entry exports:
 
 `submit` handles `audio.speech` (unidirectional HTTP), `audio.music` / `audio.sfx`
 (Seed Audio `/api/v3/tts/create`), and `audio.transcribe` (flash `/api/v3/auc/bigmodel/recognize/flash`
-with `X-Api-Sequence: -1`). Responses are chunked JSON streams: adjacent or
-newline-delimited objects carrying base64 audio, decoded without `Buffer`. Speech
+with `X-Api-Sequence: -1`). Synthesis decodes base64 audio from adjacent or
+newline-delimited JSON objects. Flash ASR returns text and timestamped segments. Speech
 synthesis is synchronous, so `poll` is intentionally not implemented (no pending tasks).
 
 ## Native operations
@@ -50,11 +52,9 @@ Declared in `DOUBAO_NATIVE_OPERATIONS`; each op's input JSON Schema is declared 
 adapter in `nativeOperationSchemas` (for the MCP generator). Supported operations:
 
 - `podcast` — `POST /api/v3/podcast/sse` (validated request + SSE event parsing)
-- `simultaneous-interpretation` — **request plan only**: the official protocol is
-  WSS + protobuf (`wss://openspeech.bytedance.com/api/v4/ast/v2/translate`), which
-  `ctx.fetch` cannot carry. The op returns the connection headers, the protobuf event
-  numbers, the `TranslateRequest` start body and the 80 ms audio chunking rule, so the
-  host only has to supply a binary WebSocket and a protobuf codec.
+- `simultaneous-interpretation` — the base adapter prepares a request plan.
+  Inject the Node implementation to open the WSS session, send audio and collect
+  results. The MCP server loads this option when starting the platform.
 
 Also implemented: `translation` (`matx_translate`), `meeting-notes` (lark submit/query),
 `hotword-table` (`/api/proxy/invoke`), `voice-clone` / `voice-design` / `voice-query`,
@@ -81,7 +81,7 @@ tests and for hosts without a socket.
 
 ## Node-only subpath
 
-`@modelbay/doubao-speech/node` exports the streaming ASR client: the `node:zlib`-based
+`modelbay/doubao-speech/node` exports the streaming ASR client: the `node:zlib`-based
 frame codec (`encodeAsrFrame` / `decodeAsrFrame`) and `transcribeStream()`, which opens
 the WSS session, sends the full client request, streams the PCM in 200 ms chunks and
 collects the recognition results. `runAsrStream()` is the entry point the MCP injects
@@ -96,7 +96,7 @@ stream). The resource id is `volc.seedasr.sauc.duration`. The three modes share 
 implementation — only the endpoint and the request parameters differ — and an explicit
 `mode` wins over the product default.
 
-`@modelbay/doubao-speech/node` exports the simultaneous-interpretation
+`modelbay/doubao-speech/node` exports the simultaneous-interpretation
 client: the minimal protobuf codec for the official `data.speech.ast` messages
 (`encodeTranslateRequest` / `decodeTranslateResponse`) and `interpretAudio()`, which
 opens the WSS session, uploads the PCM in 80 ms chunks and collects the subtitles,

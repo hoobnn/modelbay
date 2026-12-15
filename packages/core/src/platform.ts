@@ -81,7 +81,7 @@ export interface PlatformDescriptor<Options extends object = object> {
   channelSecrets?: Record<string, readonly string[]>
   /**
    * 创建本平台的全部适配器（一个平台可以有多个渠道 / 适配器）。
-   * `options` 是 `@modelbay/<平台>/node` 导出的 `nodeOptions`，注入 Node 专属能力；
+   * `options` 是 `modelbay/<平台>/node` 导出的 `nodeOptions`，注入 Node 专属能力；
    * 不传时得到运行时无关的适配器。
    */
   createAdapters(options?: Options): PlatformAdapter[]

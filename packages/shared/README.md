@@ -15,8 +15,8 @@ here instead of copying it; types come from `@modelbay/core`.
 | Size math        | `ratioOf`, `sizeByArea`, `sizeByLongEdge`, `tierEdge`                                                         |
 
 This package is an internal dependency of the adapters. Application code should
-depend on `modelbay` or a specific `@modelbay/<platform>` package; the API here
-may change in any `0.x` release without notice.
+import the public SDK from `modelbay` or an adapter from `modelbay/<platform>`.
+The shared helpers can change independently of the public SDK.
 
 Like `@modelbay/core`, it only uses APIs available in every runtime and has a
 single root export.
