@@ -7,7 +7,7 @@
  *
  * 官方渠道的 text.chat 走 `/responses`（加密思考续传），兼容渠道走流式
  * `/chat/completions`（SSE 必须以 `[DONE]` 结束）。The root entry is runtime-agnostic;
- * sharp-based mask inversion lives in the optional `@modelbay/openai/node`
+ * sharp-based mask inversion lives in the optional `modelbay/openai/node`
  * subpath.
  */
 import {
@@ -261,7 +261,7 @@ function makeAdapter(
  * OpenAI 官方渠道适配器工厂。
  *
  * `image.edit` 的蒙版 alpha 转换是 Node 专属能力，由宿主从
- * `@modelbay/openai/node` 注入 `editMask`。
+ * `modelbay/openai/node` 注入 `editMask`。
  */
 export function createOpenAIAdapter(
   models: ModelDeclaration[],
