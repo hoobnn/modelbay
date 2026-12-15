@@ -292,7 +292,7 @@ async function submit(
     if (!options.transcribePlan)
       throw new ProviderError(
         'unavailable',
-        'Agent Plan 流式语音识别需要 Node 子路径：用 createArkPlanAdapter(models, nodeOptions) 注入（@modelbay/ark/node，需要 ws）',
+        'Agent Plan 流式语音识别需要 Node 子路径：用 createArkPlanAdapter(models, nodeOptions) 注入（modelbay/ark/node，需要 ws）',
       )
     return options.transcribePlan(req.input as CapabilityInput<'audio.transcribe'>, ctx)
   }
@@ -368,7 +368,7 @@ function makeAdapter(
         if (!options.listPlanModels)
           throw new ProviderError(
             'unavailable',
-            '套餐模型目录请用 @modelbay/ark/node 的 listPlanModels（经 createArkPlanAdapter 的 listPlanModels 选项注入）',
+            '套餐模型目录请用 modelbay/ark/node 的 listPlanModels（经 createArkPlanAdapter 的 listPlanModels 选项注入）',
           )
         return planRemoteModels(await options.listPlanModels(ctx), models)
       }

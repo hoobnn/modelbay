@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import {
   ModelRegistry,
+  PLATFORMS,
   createModelbay,
   defineAdapter,
   type Capability,
@@ -101,6 +102,17 @@ describe('createModelbay 汇总入口', () => {
     expect(mb.registry).toBeInstanceOf(ModelRegistry)
     expect(mb.registry.all()).toHaveLength(3)
     expect(mb.adapters).toHaveLength(1)
+  })
+
+  it('按量和套餐适配器共享声明，模型目录只列一次，两个渠道都可解析', () => {
+    const { registry } = createModelbay({ secrets: {} })
+    const catalog = PLATFORMS.flatMap((platform) => platform.models ?? [])
+    expect(registry.all().map((m) => m.canonicalId)).toEqual(catalog.map((m) => m.canonicalId))
+    const api = registry.resolve('ark:doubao-seedream-5-5-261028')
+    const plan = registry.resolve('ark-plan:doubao-seedream-5.5')
+    expect(api?.channel.channel).toBe('ark')
+    expect(plan?.channel.channel).toBe('ark-plan')
+    expect(plan?.declaration).toBe(api?.declaration)
   })
 
   it('十行调用路径：不传 model 时由 defaultFor 选 active 默认模型，结果只返回 URL', async () => {
