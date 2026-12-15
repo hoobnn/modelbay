@@ -1,5 +1,16 @@
 # modelbay
 
+## 0.8.2
+
+### Patch Changes
+
+- 1e550a8: MiniMax 新增按量版 `MiniMax-M4-Highspeed` 和 `DeepSeek-Flash`，MCP 提供 `chat` 工具。对话请求按模型校验思考模式、图片和输出上限，固定的采样参数不再发送。
+
+  百炼按量和 Token Plan 支持分别指定 DeepSeek V4.1 Flash 的 `1017` 和 `1214` 快照。DeepSeek 官方渠道的 `deepseek-flash` 更新为 1214 版。方舟 Agent Plan 新增 `minimax-m4` 和 `deepseek-v4.1-flash-1214`，更新看图能力与 Kimi K2.8 Preview 的输出上限，已下线的 `ark-plan:kimi-k3` 请迁移到 `ark-plan:kimi-k3.1-pro`。默认模型不变。
+
+- a57f6c8: OpenAI 的 GPT Image 2.6 Sunburst 和 Flare 新增 `xhigh`、`max` 画质，按官方限制校验自定义尺寸，可用静态参考图生成 SVG 和 GIF。GIF 不支持蒙版。GPT-6.2 Astra 和 Sol 会在发请求前拒绝不支持的 `none` 推理强度。默认模型不变。
+- ef1a4b7: SDK 注册表和 CLI 的 `models` 清单只列一次多渠道共享的声明，保留各渠道的模型 ID 和默认选择。方舟、百炼和豆包语音缺少 Node 扩展时，错误信息会提示可从公开的 `modelbay/<平台>/node` 子路径导入相应实现。
+
 ## 0.8.1
 
 ### Patch Changes
