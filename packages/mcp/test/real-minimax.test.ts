@@ -54,6 +54,67 @@ const bodyOf = (captured: Captured[], path: string) =>
   captured.find((c) => c.url.includes(path))?.body
 
 describe('MCP MiniMax 参数进上游请求', () => {
+  it('chat：M4 Highspeed 按原 ID 发送历史、图片与思考参数，保留字段不可覆盖', async () => {
+    const { handlers, captured } = setup(() =>
+      json({ choices: [{ message: { content: '小猫' } }] }),
+    )
+    const image = 'data:image/png;base64,AQID'
+    const result = await handlers.callTool('chat', {
+      model: 'minimax:MiniMax-M4-Highspeed',
+      system: '简答',
+      history: [
+        { role: 'user', content: '你好' },
+        { role: 'assistant', content: '好' },
+      ],
+      prompt: '这是什么？',
+      images: [image],
+      max_tokens: 128,
+      thinking: { type: 'adaptive' },
+      reasoning_effort: 'low',
+      parameters: { reasoning_effort: 'high', model: 'other', stream: true, user: 'id' },
+    })
+    expect(result.isError).toBeFalsy()
+    expect(JSON.stringify(result.content)).toContain('小猫')
+    expect(bodyOf(captured, '/v1/chat/completions')).toMatchObject({
+      model: 'MiniMax-M4-Highspeed',
+      user: 'id',
+      stream: false,
+      messages: [
+        { role: 'system', content: '简答' },
+        { role: 'user', content: '你好' },
+        { role: 'assistant', content: '好' },
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: '这是什么？' },
+            { type: 'image_url', image_url: { url: image } },
+          ],
+        },
+      ],
+      max_completion_tokens: 128,
+      thinking: { type: 'adaptive' },
+      reasoning_effort: 'low',
+    })
+  })
+
+  it('chat：按模型校验思考模式，DeepSeek-Flash 可以关思考', async () => {
+    const { handlers, captured } = setup(() => json({ choices: [{ message: { content: '好' } }] }))
+    const args = { prompt: '你好', thinking: { type: 'disabled' }, temperature: 0.4 }
+    await expect(
+      handlers.callTool('chat', { model: 'MiniMax-M4-Highspeed', ...args }),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    const archived = await handlers.callTool('chat', { model: 'MiniMax-M2.7', ...args })
+    expect(archived.isError).toBe(true)
+    expect(captured).toHaveLength(0)
+    const result = await handlers.callTool('chat', { model: 'DeepSeek-Flash', ...args })
+    expect(result.isError).toBeFalsy()
+    expect(bodyOf(captured, '/v1/chat/completions')).toMatchObject({
+      model: 'DeepSeek-Flash',
+      temperature: 0.4,
+      thinking: { type: 'disabled' },
+    })
+  })
+
   it('text_to_speech：音色与音频参数写入 voice_setting / audio_setting', async () => {
     const { handlers, captured } = setup(() => json({ ...ok, data: { audio: '0102' } }))
     const result = await handlers.callTool('text_to_speech', {

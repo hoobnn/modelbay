@@ -98,16 +98,17 @@ describe('submit (recorded fixtures)', () => {
           jsonSchema: { type: 'object' },
           temperature: 0.3,
           maxTokens: 50,
-          extra: { top_p: 0.8 },
+          extra: { top_p: 0.8, thinking: { type: 'disabled' } },
         },
       },
       ctx,
     )
     expect(calls()[0]?.body).toMatchObject({
-      temperature: 0.3,
       max_completion_tokens: 50,
-      top_p: 0.8,
+      thinking: { type: 'disabled' },
     })
+    expect(calls()[0]?.body).not.toHaveProperty('temperature')
+    expect(calls()[0]?.body).not.toHaveProperty('top_p')
     expect((calls()[0]!.body as { messages: unknown[] }).messages).toHaveLength(2)
     expect(result.state === 'succeeded' && result.outputs[0]).toEqual({
       type: 'json',

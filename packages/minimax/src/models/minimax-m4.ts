@@ -6,6 +6,34 @@ export default {
   title: 'MiniMax M4',
   capabilities: ['text.chat'],
   features: ['vision', 'structured'],
+  // https://platform.minimax.cn/docs/api-reference/text-openai-api （2026-12-15）
+  // Chat Completions 的 messages 含历史最多 200 张图，单张最大 10 MB。
+  limits: {
+    temperature: false,
+    references: { max: 200 },
+    media: {
+      image: { mime: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], maxMB: 10 },
+    },
+  },
+  // https://platform.minimax.cn/docs/guides/text-models-matrix （2026-12-15）
+  optionsSchema: {
+    type: 'object',
+    properties: {
+      thinking: {
+        title: '思考模式',
+        type: 'object',
+        properties: { type: { type: 'string', enum: ['adaptive'] } },
+        required: ['type'],
+      },
+      reasoning_effort: {
+        title: '思考强度',
+        type: 'string',
+        enum: ['low', 'medium', 'high', 'xhigh', 'max'],
+        default: 'max',
+      },
+    },
+    additionalProperties: true,
+  },
   // 模型调用指南的「支持模型」表列出 1,000,000 token 上下文，2026-12-04 核对。
   contextWindow: 1000000,
   // https://platform.minimax.cn/docs/api-reference/text-chat-openai 的 max_completion_tokens
@@ -17,17 +45,17 @@ export default {
       id: 'MiniMax-M4',
       source: {
         url: 'https://platform.minimax.cn/docs/api-reference/text-chat-openai',
-        checkedAt: '2026-12-04',
+        checkedAt: '2026-12-15',
       },
     },
   ],
   aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',
-    source: { url: 'https://platform.minimax.cn/docs/faq/models', checkedAt: '2026-12-04' },
+    source: { url: 'https://platform.minimax.cn/docs/faq/models', checkedAt: '2026-12-15' },
   },
   source: {
     url: 'https://platform.minimax.cn/docs/guides/text-generation',
-    checkedAt: '2026-12-04',
+    checkedAt: '2026-12-15',
   },
 } satisfies ModelDeclaration
