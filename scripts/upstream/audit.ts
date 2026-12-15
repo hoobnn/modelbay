@@ -121,6 +121,10 @@ const CONFIRMED_RETIREMENT =
   /已(?:经)?(?:下线|停止服务|停服|停用)|\b(?:already|(?:has|have) been|is|are|was|were)\s+(?:retired|shut ?down|removed from the api|discontinued)\b/i
 const PURCHASE_END = /\bEOM\b|停止新购|停止新增接入点/i
 const SERVICE_END = /\bEOS\b|服务下线|停止服务|停服|关停/i
+const SHUTDOWN_COLUMN = /^(?:shutdown date|下线日期|下线时间|停止服务时间)$/i
+const FEATURE_COLUMN = /^affected (?:feature|endpoint)\b/i
+const MIGRATION_GUIDE = /^(?:migration (?:guidance|guide)|迁移指南|迁移建议)$/i
+const SCHEDULE = /下线|停止服务|停服|关停|\b(?:EOS|shut ?down|discontinued|retirement)\b/i
 const EMBEDDING_PURCHASE_ONLY = /\bembedding\b|向量模型|嵌入模型/i
 const EXPLICIT_NO_EOS = /(?:只|仅)(?:有|涉及)\s*EOM\b|不涉及\s*EOS\b/i
 
@@ -154,40 +158,41 @@ function quoteOf(row: Row, label?: string): string {
   return text.length > 240 ? `${text.slice(0, 237)}…` : text
 }
 
-const pathKey = (row: Row, depth: number) =>
-  row.path
-    .slice(0, depth)
-    .map((heading) => `${heading.level}:${heading.text}`)
-    .join('\n')
-
 function purchaseOnly(row: Row): boolean {
   const text = plainText(`${row.header.join(' ')} ${relevantText(row)}`)
   return PURCHASE_END.test(text) && !SERVICE_END.test(text)
 }
 
 /**
- * 行本身没有日期时，从所在小节往外找：先找最近一层标题下所有行里出现的日期，
- * 找不到再往外一层（火山的下线公告把 EOM / EOS 日期写在同一批次的「下线计划」表里）。
+ * 只借用同一小节明确的停服时间。火山将同一批次的「下线计划」和「下线模型」分开，
+ * 允许模型清单读取同一父标题下的计划。parseRows 保留标题对象，重名小节不会串用日期。
  *
  * 点名了某个模型的片段（按换行和 `<br>` 切分）里的日期只属于那个模型，不算批次日期：
  * 火山第十批在 EOS 格里用「注意」单列了 doubao-seed-2-0-pro-260215 的 2027-01-22，
  * 其他模型仍是批次的 2026-11-24。
  */
 function scopeDates(rows: Row[], row: Row, isModelId: (token: string) => boolean): string[] {
-  for (let depth = row.path.length; depth >= 1; depth -= 1) {
-    const key = pathKey(row, depth)
-    const found = new Set<string>()
-    for (const other of rows) {
-      if (other.path.length >= depth && pathKey(other, depth) === key && !purchaseOnly(other)) {
-        for (const segment of other.raw.split(/<br\s*\/?>|\n/i)) {
-          if (tokens(segment).some(isModelId)) continue
-          for (const value of dates(segment)) found.add(value)
-        }
-      }
+  const section = row.path.at(-1)
+  if (!section) return []
+  const batch = section.text === '下线模型' ? row.path.at(-2) : undefined
+  const local = new Set<string>()
+  const plan = new Set<string>()
+  for (const other of rows) {
+    const heading = other.path.at(-1)
+    const sameSection = heading === section
+    if (!sameSection && !(batch && other.path.at(-2) === batch && heading?.text === '下线计划'))
+      continue
+    // 有独立停服日期列的表格只对本行有效，不能把某个接口或未知型号的日期借给其他行。
+    if (other.header.some((name) => SHUTDOWN_COLUMN.test(name)) || purchaseOnly(other)) continue
+    const text = relevantText(other)
+    if (!SCHEDULE.test(plainText(text))) continue
+    for (const segment of text.split(/<br\s*\/?>|\n/i)) {
+      if (tokens(segment).some(isModelId)) continue
+      for (const value of dates(segment)) (sameSection ? local : plan).add(value)
     }
-    if (found.size > 0) return [...found].sort()
   }
-  return []
+  const found = local.size > 0 ? local : plan
+  return found.size === 1 ? [...found] : []
 }
 
 /**
@@ -418,17 +423,17 @@ export function audit(input: AuditInput): Gap[] {
             EMBEDDING_PURCHASE_ONLY.test(relevantText(row)) &&
             EXPLICIT_NO_EOS.test(relevantText(row)),
         )
-        .map((row) => pathKey(row, row.path.length)),
+        .map((row) => row.path.at(-1)),
     )
     for (const row of rows) {
-      if (purchaseOnly(row)) continue
+      if (purchaseOnly(row) || row.header.some((name) => FEATURE_COLUMN.test(name))) continue
+      if (!row.header.length && row.path.some((heading) => MIGRATION_GUIDE.test(heading.text)))
+        continue
       const text = relevantText(row)
       const named = new Map<DeclaredModel, Set<string>>()
       const retired = explicitlyRetired(row)
       const embeddingPurchaseOnly =
-        !retired &&
-        !SERVICE_END.test(plainText(text)) &&
-        eomEmbeddingSections.has(pathKey(row, row.path.length))
+        !retired && !SERVICE_END.test(plainText(text)) && eomEmbeddingSections.has(row.path.at(-1))
       // 同一格或正文中的路由目标是承接流量的模型。保留原文用于日期和引用。
       const subjects = plainText(text).replace(
         /(?:路由|切换|迁移)(?:至|到)\s*[a-z0-9][a-z0-9._/-]*/gi,
@@ -447,9 +452,10 @@ export function audit(input: AuditInput): Gap[] {
         named.set(model, ids)
       }
       if (named.size === 0) continue
-      let found = dates(text)
-      // 行里没有日期时，往外找跟进时带来的上下文日期和所在小节的日期
-      if (found.length === 0) {
+      // 明列停服日期时只认该列。待定或空白不能用通知日期或其他行的时间补齐。
+      const shutdown = row.header.findIndex((name) => SHUTDOWN_COLUMN.test(name))
+      let found = dates(shutdown < 0 ? text : (row.cells[shutdown] ?? ''))
+      if (found.length === 0 && shutdown < 0 && !retired) {
         found = snapshot.contextDates ?? []
         if (found.length === 0) found = scopeDates(rows, row, isModelId)
       }
