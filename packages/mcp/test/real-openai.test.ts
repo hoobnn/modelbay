@@ -162,6 +162,33 @@ describe('MCP OpenAI 工具经真实适配器', () => {
     })
   })
 
+  it.each([
+    ['gpt-image-2.6-sunburst', 'svg', 'max', { svg: { model: 'gpt-6.1-sol' } }],
+    ['gpt-image-2.6-flare', 'gif', 'xhigh', { frame_count: 4, frame_duration_ms: 250 }],
+  ] as const)('generate_image：%s 使用参考图生成 %s', async (model, format, quality, options) => {
+    const { handlers, captured } = handlersWith(imageJson)
+    const image = `data:image/png;base64,${PNG}`
+    const result = await handlers.callTool('generate_image', {
+      model: `openai:${model}`,
+      prompt: '复用图里的小猫',
+      images: [image],
+      output_format: format,
+      quality,
+      size: '1024x1024',
+      ...options,
+    })
+    expect(result.isError).toBeFalsy()
+    expect(captured).toHaveLength(1)
+    expect(captured[0]?.url).toBe('https://api.openai.com/v1/images/edits')
+    expect(captured[0]?.body).toMatchObject({
+      model,
+      output_format: format,
+      quality,
+      images: [{ image_url: image }],
+      ...options,
+    })
+  })
+
   it('generate_image：size 优先于 aspect_ratio；带 images 走 /images/edits', async () => {
     const { handlers, captured } = handlersWith(imageJson)
     await handlers.callTool('generate_image', {

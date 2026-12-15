@@ -226,6 +226,7 @@ describe('imageDataUrl 与 terminalResponse', () => {
 
 describe('当前模型与 Responses 原生参数', () => {
   it.each([
+    ['gpt-6.2-astra', 'medium'],
     ['gpt-6.1-sol', 'max'],
     ['gpt-6-astra', 'xhigh'],
     ['gpt-6.1-terra', 'none'],
@@ -242,6 +243,24 @@ describe('当前模型与 Responses 原生参数', () => {
     })
     expect(body().reasoning).toMatchObject({ effort })
     expect(body()).not.toHaveProperty('reasoning_effort')
+  })
+
+  it.each([
+    ['gpt-6.2-astra', { reasoning_effort: 'none' }],
+    ['gpt-6.2-sol', { reasoning_effort: 'medium', reasoning: { effort: 'none' } }],
+  ] as const)('%s 在发请求前拒绝不支持的 none', async (model, extra) => {
+    const { ctx, fetch } = fakeContext()
+    await expect(
+      responsesChat({
+        ctx,
+        model,
+        apiKey: 'k',
+        label: 'OpenAI',
+        messages: transport,
+        input: { ...input, extra },
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('原生参数保留，归一化模型、消息、工具与结构化输出不能被 extra 覆盖', async () => {
