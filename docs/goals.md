@@ -24,14 +24,14 @@
 - **不自动合并声明改动。** 对账工具会生成生命周期补丁和新模型骨架，但都附官方原文引用、走草稿 PR，由人核对原文后合并。
 - **不做其他语言的 SDK。**
 - **不管计费、配额和密钥。** SDK 只上报用量，key 由宿主传入，SDK 不存储。
-- **不负责结果入库。** SDK 只返回 URL 或字节；MCP 按 `out_dir` 或 `MODELBAY_MCP_OUT_DIR` 落到本地目录，此外不做存储。
+- **不负责结果入库。** SDK 返回文本、JSON、工具调用或媒体结果。文件下载和存储由宿主负责，MCP 可按 `out_dir` 或 `MODELBAY_MCP_OUT_DIR` 将文件写入本地。
 
 ## 现状
 
 已完成：
 
 - `@modelbay/core`：能力、声明格式与校验、默认模型选择、异步任务运行、平台描述类型。
-- 六个平台包（方舟按量与套餐、百炼、MiniMax、豆包语音、OpenAI 与 OpenAI 兼容渠道、DeepSeek）。
+- 六个平台包（方舟按量与 Agent Plan、百炼按量与 Token Plan、MiniMax、豆包语音、OpenAI 与 OpenAI 兼容渠道、DeepSeek）。
 - `modelbay` 汇总入口与平台注册表，`modelbay/node` 注入 Node 专属能力，`modelbay/<平台>` 提供平台特有导出。对外只发 `modelbay`、`@modelbay/mcp`、`@modelbay/cli` 三个包。
 - `@modelbay/mcp` 提供 `modelbay-mcp <平台>`。六个平台根据工具目录和模型声明发布工具，并通过 [Skills over MCP](mcp.md#skills-over-mcp) 提供按需加载的工作流。
 - `@modelbay/cli`：`modelbay models / capabilities / doctor / generate`。
@@ -39,7 +39,7 @@
 
 接下来：
 
-- **夜间真实冒烟。** `.github/workflows/smoke.yml` 已就绪，每家用最便宜的一档跑一次真实调用，目前只能手动触发。把各家 key 配进 `smoke` 环境、定好预算后再加定时触发。
+- **夜间真实冒烟。** [现有工作流](../.github/workflows/smoke.yml)只支持手动触发，现有矩阵覆盖五个平台，缺密钥时跳过。下一步是补齐 DeepSeek 的用例，确认密钥和预算后再考虑定时运行。
 - **补回首发前删掉的未实现功能。** 补回时附官方来源，并加 `real-<平台>.test.ts`：豆包语音的实时会话工具、`upgrade_voice`、异步任务 `poll`。
 - **SDK 遗留问题。**
   - 方舟：联网搜索、续接响应（Responses API）和多模态 `embed` 只按官方文档实现，还没有真实调用过；Responses 这条路不流式输出。

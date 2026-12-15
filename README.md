@@ -35,11 +35,9 @@ packages stay separate private workspace packages that keep the layering honest;
 `modelbay` bundles them at build time. All packages are ESM-only, MIT licensed,
 and share one version number (changesets fixed group).
 
-## Quick start (10 lines)
+## Quick start
 
-External TypeScript projects only install `modelbay` and supply a key. Async
-polling is handled by the SDK (core's `runJob()`), so there is no polling loop
-to write.
+Set `ARK_API_KEY` for this Ark example. The SDK polls asynchronous jobs for you.
 
 ```ts
 import { createModelbay } from 'modelbay'
@@ -47,18 +45,20 @@ import { createModelbay } from 'modelbay'
 const mb = createModelbay({ secrets: { ARK_API_KEY: process.env.ARK_API_KEY ?? '' } })
 const { outputs } = await mb.generate({
   capability: 'image.generate',
+  model: 'ark:doubao-seedream-5-5-261028',
   input: { prompt: 'a cat wearing a hat' },
 })
 // outputs[0] is a URL or bytes; the host downloads and persists it
 ```
 
-Swap the `capability` to `video.generate` or `audio.speech` (with
-`input: { text: ... }`) for video and dubbing. When `model` is omitted, the
-default is chosen from `active` declarations only, by
-`ModelRegistry.defaultFor()` — consumers never hardcode a default. Results are
-URLs or bytes; keys are supplied by the host and are never stored or printed by
-the SDK. `createModelbay()` also reads keys from `process.env` when `secrets`
-is omitted.
+Use `channel:model-id` to select a billing channel. For Ark Agent Plan, set
+`ARK_AGENT_PLAN_API_KEY` and use `ark-plan:doubao-seedream-5.5`. If you omit
+`model`, the SDK and CLI choose an active default from the registry independently
+of the keys you have configured. Supply the key for the selected channel.
+
+Video generation takes `input.prompt` with `video.generate`. For speech, use
+`audio.speech` with `input.text` and a speech model such as
+`doubao-speech:seed-tts-2.0`.
 
 See [`packages/modelbay/README.md`](packages/modelbay/README.md) for the full
 API and key names.
@@ -69,11 +69,16 @@ Each Modelbay MCP connection publishes workflows for its available tools. A clie
 
 ## CLI
 
+Run `npx -y @modelbay/cli models ark` without installing the CLI, or install it
+in your project with `npm i -D @modelbay/cli zod` and run the examples below.
+The first three commands read the local catalog and configuration. Only
+`generate` calls a provider.
+
 ```sh
-modelbay models [platform]   # list models and their lifecycle status
-modelbay capabilities        # list capabilities
-modelbay doctor              # check key configuration (never prints keys)
-modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream
+npx modelbay models ark
+npx modelbay capabilities
+npx modelbay doctor
+npx modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream-5-5-261028
 ```
 
 ## FAQ
@@ -86,7 +91,7 @@ modelbay generate --capability image.generate --prompt "a cat" --model ark:douba
 
 **Is it free? Which license?** Free and open source under the MIT license. Model usage is billed by each platform on your own account.
 
-**Where do API keys go?** The host supplies them through `createModelbay({ secrets })` or environment variables such as `ARK_API_KEY`, `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), `MINIMAX_API_KEY`, `DOUBAO_API_KEY` and `OPENAI_API_KEY`. The SDK never stores or prints them.
+**Where do API keys go?** The host supplies them through `createModelbay({ secrets })` or environment variables such as `ARK_API_KEY`, `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), `MINIMAX_API_KEY`, `DOUBAO_API_KEY`, `OPENAI_API_KEY` and `DEEPSEEK_API_KEY`. The SDK never stores or prints them.
 
 **Does it run outside Node?** The root `modelbay` entry only uses APIs available in Node, Bun, Deno and browsers; Node-only helpers are under the `modelbay/node` subpath.
 

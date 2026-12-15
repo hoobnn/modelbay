@@ -11,41 +11,42 @@ This package exposes **two** `PlatformAdapter`s, one per Ark data plane:
 | `arkAdapter`     | `volc/ark`      | `ark`      | `https://ark.cn-beijing.volces.com/api/v3`      | `ARK_API_KEY`            |
 | `arkPlanAdapter` | `volc/ark-plan` | `ark-plan` | `https://ark.cn-beijing.volces.com/api/plan/v3` | `ARK_AGENT_PLAN_API_KEY` |
 
-`models` (re-exported from `src/models/index`'s `all`) and `channels`
-(`['ark', 'ark-plan']`) are exported from the root entry. The two channels use
-different model ids for the same model, and the translation is derived from the
-declarations: the `ark` channel id and the `ark-plan` channel id of one
-declaration are the mapping (e.g. `doubao-seedream-5-0-pro-260628` →
-`doubao-seedream-5.0-pro`). Callers may pass either id — `ark-plan:<按量 ID>`
-and `ark-plan:<套餐 ID>` resolve to the same declaration and both send the plan
-id. A model that has no entry for the channel is rejected before the request is
-sent; custom Endpoint IDs without a declaration pass through unchanged.
+The root exports `models` and `channels`. A shared declaration maps each
+pay-per-use ID to its plan ID, for example `doubao-seedream-5-0-pro-260628`
+to `doubao-seedream-5.0-pro`. Use `ark-plan:doubao-seedream-5.0-pro` to select
+the plan explicitly. The plan adapter also translates the pay-per-use ID on
+a shared declaration. It rejects known models that lack a plan entry and
+passes through custom endpoint IDs.
+
+For plan-only chat models, use `ark-plan:minimax-m4` or
+`ark-plan:deepseek-v4.1-flash-1214` with an eligible subscription. Check the
+[Agent Plan catalog](https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview)
+for tier and input support. The [retirement notice](https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh)
+gives a shutdown date for `ark-plan:kimi-k3`. Migrate to `ark-plan:kimi-k3.1-pro`.
 
 ## Capabilities and endpoints
 
-| Capability             | Endpoint                                        | Result                                |
-| ---------------------- | ----------------------------------------------- | ------------------------------------- |
-| `text.chat`            | `POST /chat/completions`                        | synchronous text / tool calls / JSON  |
-| `image.generate`       | `POST /images/generations`                      | `b64_json` or URL file outputs        |
-| `image.process`        | `POST /images/generations`                      | Seedream layer decomposition (cutout) |
-| `video.generate`       | `POST /contents/generations/tasks`              | asynchronous task (`remoteId`)        |
-| `poll` / `cancel`      | `GET`/`DELETE /contents/generations/tasks/{id}` | task lifecycle                        |
-| `native('listModels')` | `GET /models`                                   | OpenAI-compatible model list          |
+| Capability                 | Endpoint                                               | Result                                |
+| -------------------------- | ------------------------------------------------------ | ------------------------------------- |
+| `text.chat`                | `POST /chat/completions`                               | streamed text / tool calls / JSON     |
+| `text.chat` (pay-per-use)  | `POST /responses`                                      | search or continuation, non-streaming |
+| `text.embed` (pay-per-use) | `POST /embeddings/multimodal`                          | JSON vectors and usage                |
+| `image.generate`           | `POST /images/generations`                             | `b64_json` or URL file outputs        |
+| `image.process`            | `POST /images/generations`                             | Seedream layer decomposition (cutout) |
+| `video.generate`           | `POST /contents/generations/tasks`                     | asynchronous task (`remoteId`)        |
+| `poll` / `cancel`          | `GET`/`DELETE /contents/generations/tasks/{id}`        | task lifecycle                        |
+| `native('listModels')`     | `GET /models` on `ark`, signed directory on `ark-plan` | remote catalog                        |
+| `native('listTasks')`      | `GET /contents/generations/tasks?page_size=1`          | task list for connection checks       |
 
-Video tasks are polled by the host via `runJob()` (`@modelbay/core`); the adapter
+The SDK polls video tasks with `runJob()` from `modelbay`. The adapter
 returns `{ state: 'pending', remoteId, pollAfterMs: 5000 }` and parses
 `queued` / `running` / `succeeded` / `failed` / `cancelled` / `expired`.
 
-`audio.speech` on the plan channel delegates to
-`@modelbay/doubao-speech` — the only cross-adapter dependency allowed by the
-contract. `src/speech.ts` imports `synthesizeSpeech` statically and calls
-`synthesizeSpeech('seed-tts-2.0', input, ctx, true)`; `plan = true` selects the
-`/api/v3/plan/tts/unidirectional` endpoint and restricts the channel to preset
-2.0 voices. `speechSettings` / `TTS_VOICES` are consumed by the declarations.
-Upstream failures propagate as the original `ProviderError` (no re-wrapping);
-no key or signature is logged. Tests replay a recorded chunked audio stream and
-assert both the plan endpoint and the error path, so the reuse is verified
-rather than falling back to a stub.
+On `ark-plan`, `audio.speech` uses `doubao-seed-tts-2.0` and the plan key.
+It delegates synthesis to the Doubao Speech implementation, selecting
+`/api/v3/plan/tts/unidirectional`. Streaming `audio.transcribe` requires
+the Node helpers below. For multimodal embeddings, explicitly select
+`ark:doubao-embedding-vision-251215`. Embeddings require the pay-per-use channel.
 
 ## Seedream 5.5
 
@@ -57,28 +58,22 @@ Use `image.process` with `operation: 'cutout'` and optional
 `extra.layer_decomposition_options: { max_images: 100, text_recognition: true }`
 for up to 99 layers plus the base image. OCR data is preserved in the JSON layer
 metadata. `extra.size` may select the decomposition resolution, including `auto`.
-The model is available on the pay-as-you-go channel; no plan alias is assumed.
+Agent Plan lists `ark-plan:doubao-seedream-5.5` for image generation.
 
-## Text chat: platform field passthrough
+## Text chat and routing
 
-Chat uses the OpenAI-compatible `/chat/completions` endpoint (non-streaming).
-The adapter controls only `model`, `messages`, `stream`, `tools`, `tool_choice`,
-`response_format`, `temperature`, `max_tokens`, `n` and `baseURL` (the reserved
-set). **Every other key in `input.extra` is forwarded verbatim** into the JSON
-body — nothing is stripped, renamed or validated. Verified fields:
+Chat Completions streams through `/chat/completions`. The adapter accepts
+`thinking`, `top_p`, `frequency_penalty`, `presence_penalty` and
+`prompt_cache_key` in `input.extra`. It rejects unknown keys before submission.
+Pass `input.jsonSchema` for locally validated JSON. For Agent Plan tool calls,
+retain `ChatMessage.continuation` on assistant messages to replay reasoning and
+encrypted content when continuing with the same model.
 
-| Field                                            | How it travels                                       | Notes                                                                                                                                                                  |
-| ------------------------------------------------ | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `thinking`                                       | `input.extra.thinking` → body `thinking`             | Ark reasoning switch, e.g. `{ "type": "enabled" }`                                                                                                                     |
-| 联网搜索 / `web_search`                          | `input.extra.web_search` → body `web_search`         | forward unchanged; honouring it is up to the endpoint                                                                                                                  |
-| `previous_response_id`                           | `input.extra.previous_response_id` → body            | forwarded unchanged; it is an OpenAI Responses-API field, so a Chat Completions endpoint may ignore it                                                                 |
-| `top_p`, `frequency_penalty`, `presence_penalty` | `input.extra.*`                                      | forwarded unchanged                                                                                                                                                    |
-| `continuation` / `thinking` continuation         | `ChatMessage.continuation` on an `assistant` message | converted back to `reasoning_content` and `encrypted_content` on the wire message; received `reasoning_content` / `encrypted_content` become `tool_calls.continuation` |
-
-`ChatMessage.continuation` is deliberately kept out of the assistant's visible
-text. Structured output (`input.jsonSchema`) uses
-`response_format: { type: 'json_schema', ... }` (or `json_object` for compatible
-channels) and parses the reply into a `{ type: 'json' }` output.
+On supported pay-per-use models, setting `web_search`, `previous_response_id`
+or `max_tool_calls` in `input.extra` selects `/responses`. This path returns a
+completed response and JSON metadata with the response ID. It accepts
+`thinking`, `top_p` and `prompt_cache_key`, and rejects custom tools, structured
+output, frequency and presence penalties. See [the request builder](src/responses.ts).
 
 ## HTTP, errors and secrets
 
@@ -96,8 +91,7 @@ channels) and parses the reply into a `{ type: 'json' }` output.
 
 ## Node-only subpath
 
-`@modelbay/ark/node` (mapped to `dist/node/index.mjs`) contains the parts that
-require Node and must not be loaded from the root entry:
+Import the following helpers from `modelbay/ark/node`. The root entry stays runtime-neutral.
 
 - `s3Target()` / `referenceStorageHost()` / `presignS3()` / `objectKey()` — S3
   SigV4 presigning for reference-video uploads (`node:crypto`).
@@ -132,8 +126,8 @@ goes through the host's `ctx.fetch`, so permissions, cancellation and the networ
 proxy stay with the host. The bucket, region and the `ARK_TOS_ACCESS_KEY` /
 `ARK_TOS_SECRET_KEY` pair are required; a failed upload is reported before the
 generation is submitted, and neither the signed URL nor the keys reach the logs
-or the error cause. `native('listModels')` on the plan channel directs callers to
-`listPlanModels` in this subpath.
+or the error cause. The plan directory uses a separate pair of credentials,
+`ARK_PLAN_ACCESS_KEY` and `ARK_PLAN_SECRET_KEY`, for `listPlanModels`.
 
 **Injecting the uploader.** The root entry stays runtime-agnostic, so the
 adapter asks for the uploader instead of importing the SDK:

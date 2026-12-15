@@ -63,22 +63,23 @@
 
 `MODELBAY_MCP_GROUPS`（逗号分隔）决定当前连接启用的组，默认只有 `core`。工具清单、帮助、能力查询、Skill 引用和实际调用均使用同一个连接目录。调用其他组的工具时会返回所属组及当前启用状态。
 
-| 组           | 默认   | 放什么                                                      |
-| ------------ | ------ | ----------------------------------------------------------- |
-| `core`       | 启用   | 生成、查询、本地只读工具                                    |
-| `realtime`   | 不启用 | 实时会话（目前没有工具：豆包语音的实时会话适配器未实现）    |
-| `management` | 不启用 | 删除任务、控制台、热词表、原始请求、2K 再生成等管理操作     |
-| `node`       | 不启用 | 需要本地文件 I/O 的工具；适配器 `nodeOnly` 里的操作强制归入 |
+| 组           | 默认   | 放什么                                                                 |
+| ------------ | ------ | ---------------------------------------------------------------------- |
+| `core`       | 启用   | 生成、查询、本地只读工具                                               |
+| `realtime`   | 不启用 | 为实时会话预留，当前没有对应的 MCP 工具                                |
+| `management` | 不启用 | 删除任务、控制台、热词表、原始请求、2K 再生成、DeepSeek 文件上传和删除 |
+| `node`       | 不启用 | 需要本地文件 I/O 的工具；适配器 `nodeOnly` 里的操作强制归入            |
 
 ## 统一工具名与额外工具
 
-- 同一个归一化能力在所有平台用同一个工具名：`generate_image`、`generate_video`、`text_to_speech`、`clone_voice`、`design_voice`、`get_job`……每个能力只注册一个工具，不提供同义名。
+- 同类工具优先沿用 `chat`、`generate_image`、`generate_video`、`get_job` 等通用名。平台原生接口可能使用不同名称，例如 DeepSeek 的 `synthesize_speech`。当前连接能调用哪些工具以 `tools/list` 为准。
+- MiniMax 的 `chat` 支持系统提示、历史消息和本轮图片。工具层将 `max_tokens` 映射到 `maxTokens`，适配器发送 `max_completion_tokens`。思考和采样参数由选中的型号校验，显式顶层参数优先于 `parameters` 中的同名项。
 - 每个平台额外有一个 `list_declared_models`：列出声明里的模型、能力、生命周期提示和各渠道的上下文窗口 / 最大输出 / 最大输入（官方公布了才有），客户端不用硬编码模型清单。它不叫 `list_models`，因为百炼的 `list_models` 是官方模型目录查询，语义不同。工具名要符合 `^[a-zA-Z0-9_-]{1,64}$`，所以不用带冒号的名字。
 - `resources/list` 列出当前连接的 Skill 文件。`resources/templates/list` 和 `prompts/list` 返回空集合。
 
-## `voice.list` 的命名
+## 音色查询
 
-`voice.list` 是归一化能力，三家都支持，但工具名不统一：MiniMax 和百炼有 `list_voices`（百炼另有 `get_voice`），豆包语音只有按 `speaker_id` 查单个音色的 `get_voice`。这里没有给豆包伪造 `list_voices`。要不要三家同名还没定。
+`voice.list` 是归一化能力。MiniMax 和百炼提供 `list_voices`，百炼还提供 `get_voice`。豆包语音通过 `get_voice` 按 `speaker_id` 查单个音色。各平台按已有接口发布工具，调用前可用 `tools/list` 确认。
 
 ## Skills over MCP
 
@@ -96,6 +97,6 @@
 
 `packages/mcp/test/baselines/<平台>.json` 是工具清单快照（2026-11-04 冻结，2026-11-06 删去适配器没有实现的工具和参数后为方舟 8、MiniMax 17、百炼 18、豆包语音 16，共 59 个）。`test/tools.test.ts` 打开全部工具组后逐个对照：快照里的工具名都在，`inputSchema` 的关键字段和 `required` 都保留，四个 hint 齐全，防止重构时工具或字段悄悄丢失。新增平台不需要快照。删工具或参数时同步改快照，并在 PR 里说明原因。
 
-2026-11-06 删掉的工具：方舟 `embed`（适配器不支持 `text.embed`）、百炼 `edit_video`（需要新的 native 操作）、MiniMax `query_video_generation`（由 `get_job` 代替）、豆包语音的实时会话四件套、`upgrade_voice` 和 `get_job` / `recover_job` / `list_jobs`（适配器没有对应实现或 `poll`）。
+这份快照用于检查向后兼容，不能用来统计当前工具数。方舟已提供 `embed`，百炼已提供 `edit_video`，MiniMax 已提供 `chat`。MiniMax 的视频进度通过 `get_job` 查询。豆包语音没有统一的 `poll`，不提供 `get_job`、`recover_job`、`list_jobs`，也未发布实时会话四件套和 `upgrade_voice`。
 
 2026-11-11 放宽的字段：百炼 `rerank.query` 从字符串放宽为字符串或 `{text|image}` 对象（qwen3-vl-rerank 多模态重排），原来的字符串调用不受影响。

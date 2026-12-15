@@ -1,6 +1,6 @@
 # @modelbay/cli
 
-Command-line interface for [Modelbay](https://github.com/hoobnn/modelbay#readme). The command name is
+Command-line interface for [Modelbay](https://github.com/hoobnn/modelbay). The command name is
 `modelbay`.
 
 MIT licensed.
@@ -8,13 +8,15 @@ MIT licensed.
 ## Install
 
 ```sh
-pnpm add -D @modelbay/cli
+pnpm add -D @modelbay/cli zod
 # or run without installing globally:
-pnpm dlx modelbay models
+pnpm dlx @modelbay/cli models
 ```
 
-Set the platform keys in the environment first (see the `modelbay` package
-README). The CLI reads them through `createModelbay()`.
+Use `pnpm exec modelbay` after a local installation. Listing models and
+capabilities works offline without credentials. Set the selected channel's key
+before using `generate`. The [SDK key table](https://github.com/hoobnn/modelbay/blob/main/packages/modelbay/README.md#keys)
+lists the environment variables.
 
 ## Commands
 
@@ -26,18 +28,24 @@ README). The CLI reads them through `createModelbay()`.
 | `modelbay generate --capability <cap> --prompt <text> [--model <ref>]` | Run a generation through the aggregation entry       |
 | `modelbay help`                                                        | Show usage                                           |
 
-`generate` supports the capabilities that take a single text prompt. For
-`audio.speech` the prompt is sent as the `text` field; for image/video/music
-capabilities it is sent as `prompt`. `--model` accepts `channel:model-id` as
-well as canonical IDs, official aliases and short names.
+`models` prints the canonical ID, lifecycle and capabilities. Filter by channel
+(e.g. `ark-plan`) or the canonical vendor prefix. The list includes archived
+declarations for reference. `doctor` checks for configured variables locally
+without validating a key against the provider.
 
-Examples:
+`generate` turns `--prompt` into one user message for `text.chat`, a `text`
+field for `audio.speech`, or a `prompt` for `image.generate`, `video.generate`,
+`audio.music` and `audio.sfx`. Choose `channel:model-id` to target a billing
+channel explicitly. Canonical IDs and aliases are also accepted. Without
+`--model`, the SDK selects the registry default independently of available keys.
 
 ```sh
-modelbay models ark
-modelbay doctor
-modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream
-modelbay generate --capability audio.speech --prompt "你好，世界"
+pnpm exec modelbay models ark
+pnpm exec modelbay doctor
+# ARK_API_KEY
+pnpm exec modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream-5-5-261028
+# DOUBAO_API_KEY
+pnpm exec modelbay generate --capability audio.speech --prompt "你好，世界" --model doubao-speech:seed-tts-2.0
 ```
 
 ## Exit codes
@@ -56,5 +64,4 @@ modelbay generate --capability audio.speech --prompt "你好，世界"
   needs; `src/main.ts` wires argv, output channels and exit codes together.
 - `src/bin/modelbay.ts` is the bin entry and is the only module that touches
   `process.stdout` / `process.stderr` / `process.argv`.
-- Results are printed as URLs or byte counts; the CLI never downloads or stores
-  generated files, and never prints keys.
+- The CLI prints text, JSON, media URLs or byte counts. It does not save generated files.
