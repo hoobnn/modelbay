@@ -4,10 +4,11 @@ export default {
   canonicalId: 'deepseek/deepseek-flash',
   id: 'deepseek-flash',
   title: 'DeepSeek V4.1 Flash',
-  version: 'DeepSeek-V4.1-Flash-1017',
+  // https://api-docs.deepseek.com/quick_start/pricing/ （2026-12-15）确认只更新后端版本，调用 ID 不变。
+  version: 'DeepSeek-V4.1-Flash-1214',
   capabilities: ['text.chat'],
   features: ['tools', 'structured', 'vision'],
-  // https://api-docs.deepseek.com/api/list-models/ 示例 context_window=1048576、max_output_tokens=393216；2026-11-13 核对。
+  // https://api-docs.deepseek.com/api/list-models/ 示例 context_window=1048576、max_output_tokens=393216；2026-12-15 核对。
   contextWindow: 1048576,
   maxOutputTokens: 393216,
   channels: [
@@ -24,12 +25,12 @@ export default {
     status: 'active',
     source: {
       url: 'https://api-docs.deepseek.com/quick_start/pricing/',
-      checkedAt: '2026-11-13',
+      checkedAt: '2026-12-15',
     },
   },
   source: {
     url: 'https://api-docs.deepseek.com/api/list-models/',
-    checkedAt: '2026-11-13',
+    checkedAt: '2026-12-15',
   },
   // 参数协议：https://api-docs.deepseek.com/api/create-chat-completion/ 与 /api/create-response/；2026-11-13 核对。
   optionsSchema: {

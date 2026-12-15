@@ -33,6 +33,7 @@ const EXPECTED: Record<McpKey, Record<string, string | null | undefined>> = {
     generate_video: 'ark:doubao-seedance-2-5-260628',
   },
   minimax: {
+    chat: 'minimax:MiniMax-M3.1-Flash',
     generate_video: 'minimax:MiniMax-H3',
     list_video_tasks: null,
     text_to_speech: 'minimax:speech-2.8-hd',

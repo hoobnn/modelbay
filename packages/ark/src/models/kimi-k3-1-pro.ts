@@ -10,7 +10,7 @@ export default {
   // 写「上下文窗口: 1024k」「最大回答(默认 4k): 1024k」，2026-11-24 核对原文；套餐渠道见
   // https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview「支持模型及 Harness」表，
   // 写「上下文窗口：1024k」「最大输出：1024k」，2026-11-24 核对原文。
-  // 特性按「kimi-k3-1-pro-261024」行的能力列（多模态理解 / 工具调用 / 结构化输出）填写，2026-11-11 核对；套餐渠道保留原值。
+  // 特性按「kimi-k3-1-pro-261024」行的能力列（多模态理解 / 工具调用 / 结构化输出）填写，2026-11-11 核对。
   // 方舟文档的 k 未定义进制，按 1000 换算（1024k 记 1024000）。
   contextWindow: 1024000,
   maxOutputTokens: 1024000,
@@ -25,10 +25,10 @@ export default {
       id: 'kimi-k3.1-pro',
       agentOnly: true,
       description: 'Agent Plan 套餐文本模型，仅用于内置 Agent；可用性取决于套餐档位',
-      features: ['tools', 'structured'],
+      // 套餐「输入模态」也列有图片，沿用上方的 vision（2026-12-15）。
       source: {
         url: 'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview',
-        checkedAt: '2026-11-05',
+        checkedAt: '2026-12-15',
       },
     },
   ],

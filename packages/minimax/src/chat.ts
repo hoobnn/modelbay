@@ -32,15 +32,52 @@ const RESERVED = new Set([
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
 
 /** 参考图 / 人物参考的编码：格式与大小限制按平台要求 */
-export function imageData(ctx: AdapterContext, ref: AssetRef, maxMb = 30) {
+export function imageData(ctx: AdapterContext, ref: AssetRef, maxMb = 30, mimes = IMAGE_MIMES) {
   const message = `MiniMax 图片格式不支持或超过 ${maxMb} MB`
   return imageDataUrl(withFiles(ctx), ref, {
     notImage: 'MiniMax 参考素材必须是图片',
-    accept: (mime) => IMAGE_MIMES.includes(mime),
+    accept: (mime) => mimes.includes(mime),
     badMime: message,
     maxBytes: maxMb * 1024 * 1024,
     tooLarge: message,
   })
+}
+
+/** 由声明限定可调采样字段。固定参数不发送，关闭思考时才接受声明支持的温度。 */
+function chatOptions(input: AdapterRequest<'text.chat'>['input'], spec?: ModelDeclaration): Json {
+  const extra: Json = Object.fromEntries(
+    Object.entries(input.extra ?? {}).filter(([key]) => !RESERVED.has(key)),
+  )
+  if (input.temperature !== undefined) extra.temperature = input.temperature
+  const budget = input.maxTokens ?? extra.max_completion_tokens ?? extra.max_tokens
+  delete extra.max_tokens
+  if (budget !== undefined) extra.max_completion_tokens = budget
+  if (
+    budget !== undefined &&
+    (typeof budget !== 'number' ||
+      !Number.isInteger(budget) ||
+      budget <= 0 ||
+      (spec?.maxOutputTokens !== undefined && budget > spec.maxOutputTokens))
+  )
+    throw new ProviderError('invalid_input', 'MiniMax 输出长度超出模型支持范围')
+
+  if (spec?.limits?.temperature === false) {
+    const properties = asJson(spec.optionsSchema?.properties)
+    const off =
+      asJson(extra.thinking).type === 'disabled' ||
+      (extra.thinking === undefined && extra.reasoning_effort === 'none')
+    if (!off || !properties.temperature) delete extra.temperature
+    if (off || !properties.top_p) delete extra.top_p
+  }
+  if (spec?.optionsSchema) {
+    const result = z.fromJSONSchema(spec.optionsSchema).safeParse(extra)
+    if (!result.success)
+      throw new ProviderError(
+        'invalid_input',
+        `${spec.title} 参数无效：${result.error.issues.map((issue) => issue.path.join('.')).join('、')}`,
+      )
+  }
+  return extra
 }
 
 export async function chat(
@@ -50,7 +87,18 @@ export async function chat(
   ctx: AdapterContext,
 ): Promise<SubmitResult> {
   const input = request.input
+  const extra = chatOptions(input, spec)
   const vision = spec?.features?.includes('vision') ?? false
+  const maxImages = spec?.limits?.references?.max
+  if (maxImages !== undefined) {
+    const count = input.messages.reduce(
+      (sum, { content }) =>
+        sum + (Array.isArray(content) ? content.filter((part) => part.type === 'image').length : 0),
+      0,
+    )
+    if (count > maxImages)
+      throw new ProviderError('invalid_input', `MiniMax 对话含历史最多支持 ${maxImages} 张图片`)
+  }
   // 未使用平台的严格结构化参数：把 Schema 作为指令发送，返回后仍须校验。
   const structured = Boolean(input.jsonSchema)
   let validator: z.ZodType | null = null
@@ -63,24 +111,20 @@ export async function chat(
   }
   const messages = await chatMessages(input.messages, (ref) => {
     if (!vision) throw new ProviderError('invalid_input', '当前模型不支持图片输入')
-    return imageData(ctx, ref)
+    const image = spec?.limits?.media?.image
+    return imageData(ctx, ref, image?.maxMB, image?.mime)
   })
   if (input.jsonSchema)
     messages.unshift({
       role: 'system',
       content: `Return only valid JSON matching this schema, without Markdown or explanation: ${JSON.stringify(input.jsonSchema)}`,
     })
-  const extra = Object.fromEntries(
-    Object.entries(input.extra ?? {}).filter(([key]) => !RESERVED.has(key)),
-  )
   const body: Json = {
     ...extra,
     model,
     messages,
     stream: false,
     reasoning_split: true,
-    ...(input.temperature !== undefined ? { temperature: input.temperature } : {}),
-    ...(input.maxTokens !== undefined ? { max_completion_tokens: input.maxTokens } : {}),
   }
   const result = await requestJson(ctx, '/v1/chat/completions', body)
   const choice = asJson(arr(result.choices)[0])

@@ -20,7 +20,7 @@ const result = await bay.generate({
 })
 ```
 
-`deepseek-flash` (DeepSeek V4.1 Flash 1017) supports images; `deepseek-v4-pro`
+`deepseek-flash` ([DeepSeek V4.1 Flash 1214](https://api-docs.deepseek.com/quick_start/pricing/)) supports images. `deepseek-v4-pro`
 (V4 Pro 0813) accepts text. Both support tools, thinking and structured output.
 Old Flash IDs are compatibility routes to Flash, and are not separate models.
 Limits and options are recorded in `src/models/` with official sources and dates.

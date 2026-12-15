@@ -16,7 +16,13 @@ const chat = (model: string) => ({
 
 describe('百炼 Token Plan 渠道', () => {
   it('走套餐域名与套餐 Key；渠道前缀解析成渠道 ID', async () => {
-    for (const model of ['qwen4-max', 'glm-5.4', 'bailian-plan:qwen3.8-max']) {
+    for (const model of [
+      'qwen4-max',
+      'glm-5.4',
+      'bailian-plan:qwen3.8-max',
+      'bailian-plan:deepseek-v4.1-flash-1017',
+      'bailian-plan:deepseek-v4.1-flash-1214',
+    ]) {
       const { ctx, calls } = fakeContext([DONE.clone()], {
         secrets: { BAILIAN_API_KEY: 'api-key', [PLAN_API_KEY]: 'plan-key' },
       })
@@ -30,6 +36,15 @@ describe('百炼 Token Plan 渠道', () => {
       expect(call.body.model).toBe(model.replace('bailian-plan:', ''))
     }
   })
+
+  it.each(['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash-1214'])(
+    '按量请求保留完整的滚动版或快照 ID %s',
+    async (model) => {
+      const { ctx, calls } = fakeContext([DONE.clone()])
+      await bailianAdapter.submit(chat(model), ctx)
+      expect(calls()[0]?.body.model).toBe(model)
+    },
+  )
 
   it('没配套餐 Key 报 auth；非对话能力和套餐外模型在发请求前拒绝', async () => {
     const { ctx, fetch } = fakeContext([], { secrets: { BAILIAN_API_KEY: 'api-key' } })
