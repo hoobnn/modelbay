@@ -7,11 +7,11 @@
  *
  * Both expose `models` / `channels`; the root entry stays runtime-agnostic.
  * Node-only pieces (TOS/S3 upload, signed plan directory, ASR codec) live in
- * `src/node/**` and are exported from the optional `@modelbay/ark/node` subpath.
+ * `src/node/**` and are exported from the optional `modelbay/ark/node` subpath.
  *
  * Those Node pieces are injection points: `createArkAdapter(models, { uploadVideo })`
  * and `createArkPlanAdapter(models, { uploadVideo, transcribePlan, listPlanModels })`
- * take them from the `@modelbay/ark/node` subpath (`nodeOptions` bundles all three),
+ * take them from the `modelbay/ark/node` subpath (`nodeOptions` bundles all three),
  * so the root entry never pulls in the object-storage SDK, `ws` or `node:crypto`.
  */
 import { validateOptions } from './options'

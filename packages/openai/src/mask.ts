@@ -37,7 +37,7 @@ export type EditMaskPreparer = (ctx: AdapterContext, input: EditMaskInput) => Pr
 /** 适配器工厂的选项：Node 专属能力由宿主注入，根入口保持运行时无关。 */
 export interface OpenAIAdapterOptions {
   /**
-   * 蒙版转换实现（Node 子路径 `@modelbay/openai/node` 提供）。
+   * 蒙版转换实现（Node 子路径 `modelbay/openai/node` 提供）。
    *
    * 没注入时 `image.edit` 报 `invalid_input`，不会原样发出语义相反的蒙版。
    */
