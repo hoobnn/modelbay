@@ -4,6 +4,7 @@
 import {
   defineAdapter,
   ProviderError,
+  resolveModel,
   selectDefaultModel,
   type AdapterContext,
   type AdapterRequest,
@@ -83,8 +84,9 @@ export function createMinimaxAdapter(models: ModelDeclaration[]): PlatformAdapte
 
     async submit(request: AdapterRequest, ctx: AdapterContext): Promise<SubmitResult> {
       const { capability } = request
-      const model = request.model.startsWith('minimax:') ? request.model.slice(8) : request.model
-      const spec = models.find((m) => m.id === model || m.channels.some((c) => c.id === model))
+      const resolved = resolveModel(models, request.model)
+      const model = resolved?.channel.id ?? request.model.replace(/^minimax:/, '')
+      const spec = resolved?.declaration ?? models.find((m) => m.id === model)
       // remoteOnly 是宿主核对过覆盖范围后放开的远端新模型：只限对话，不用未确认的能力
       const known = spec?.capabilities.includes(capability as NormalizedCapability)
       if (!known && !(request.remoteOnly && capability === 'text.chat'))

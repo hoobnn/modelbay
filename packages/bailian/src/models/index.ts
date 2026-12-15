@@ -42,6 +42,8 @@ import wan22S2v from './wan2-2-s2v'
 import zImageTurbo from './z-image-turbo'
 import deepseekV4Pro from './deepseek-v4-pro'
 import deepseekV41Flash from './deepseek-v4-1-flash'
+import deepseekV41Flash1017 from './deepseek-v4-1-flash-1017'
+import deepseekV41Flash1214 from './deepseek-v4-1-flash-1214'
 import kimiK3 from './kimi-k3'
 import kimiK31Pro from './kimi-k3-1-pro'
 import glm54 from './glm-5-4'
@@ -102,6 +104,8 @@ export {
   zImageTurbo,
   deepseekV4Pro,
   deepseekV41Flash,
+  deepseekV41Flash1214,
+  deepseekV41Flash1017,
   kimiK3,
   kimiK31Pro,
   glm54,
@@ -159,6 +163,8 @@ export const all: ModelDeclaration[] = [
   zImageTurbo,
   deepseekV4Pro,
   deepseekV41Flash,
+  deepseekV41Flash1214,
+  deepseekV41Flash1017,
   kimiK3,
   kimiK31Pro,
   glm54,

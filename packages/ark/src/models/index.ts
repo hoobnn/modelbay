@@ -14,9 +14,11 @@ import doubaoSeed20Mini from './doubao-seed-2-0-mini'
 import doubaoSeed21Lite from './doubao-seed-2-1-lite'
 import doubaoSeed21Pro from './doubao-seed-2-1-pro'
 import doubaoSeedEvolving from './doubao-seed-evolving'
+import minimaxM4 from './minimax-m4'
 import deepseekV4Flash from './deepseek-v4-flash'
 import deepseekV4Pro from './deepseek-v4-pro'
 import deepseekV41Flash from './deepseek-v4-1-flash'
+import deepseekV41Flash1214 from './deepseek-v4-1-flash-1214'
 import deepseekV41FlashEconomy from './deepseek-v4-1-flash-economy'
 import glm53 from './glm-5-3'
 import glm53Flash from './glm-5-3-flash'
@@ -51,9 +53,11 @@ export {
   doubaoSeed21Lite,
   doubaoSeed21Pro,
   doubaoSeedEvolving,
+  minimaxM4,
   deepseekV4Flash,
   deepseekV4Pro,
   deepseekV41Flash,
+  deepseekV41Flash1214,
   deepseekV41FlashEconomy,
   glm53,
   glm53Flash,
@@ -87,9 +91,11 @@ export const all: ModelDeclaration[] = [
   doubaoSeed21Lite,
   doubaoSeed21Pro,
   doubaoSeedEvolving,
+  minimaxM4,
   deepseekV4Flash,
   deepseekV4Pro,
   deepseekV41Flash,
+  deepseekV41Flash1214,
   deepseekV41FlashEconomy,
   glm54,
   glm53,

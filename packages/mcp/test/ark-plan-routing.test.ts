@@ -13,6 +13,7 @@ import { platformOf } from './fixtures'
 interface Captured {
   url: string
   auth: string | null
+  model?: string
 }
 
 function handlersWith(env: Record<string, string>, reply?: (url: string) => Response | undefined) {
@@ -21,7 +22,11 @@ function handlersWith(env: Record<string, string>, reply?: (url: string) => Resp
   const adapter = adapters.find((item) => item.channels.includes(platform.primaryChannel))!
   const captured: Captured[] = []
   const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    captured.push({ url: String(url), auth: new Headers(init?.headers).get('authorization') })
+    captured.push({
+      url: String(url),
+      model: typeof init?.body === 'string' ? JSON.parse(init.body).model : undefined,
+      auth: new Headers(init?.headers).get('authorization'),
+    })
     const custom = reply?.(String(url))
     if (custom) return custom
     if (String(url).includes('/chat/completions'))
@@ -79,12 +84,24 @@ describe('方舟 MCP 按渠道路由', () => {
     expect(api.captured[0]!.auth).toBe('Bearer api-key')
   })
 
-  it('不带前缀的套餐专属模型走套餐', async () => {
+  it.each(['minimax-m4', 'deepseek-v4.1-flash-1214'])(
+    '不带前缀的套餐专属模型 %s 走套餐',
+    async (model) => {
+      const { handlers, captured } = handlersWith(BOTH)
+      const res = await handlers.callTool('chat', { model, prompt: 'hi' })
+      expect(res.isError).toBeFalsy()
+      expect(captured).toEqual([
+        { url: expect.stringContaining('/api/plan/v3'), auth: 'Bearer plan-key', model },
+      ])
+    },
+  )
+
+  it('已下线的套餐模型不再发请求，也不回落到按量渠道', async () => {
     const { handlers, captured } = handlersWith(BOTH)
-    const res = await handlers.callTool('chat', { model: 'kimi-k3', prompt: 'hi' })
-    expect(res.isError).toBeFalsy()
-    expect(captured[0]!.url).toContain('/api/plan/v3')
-    expect(captured[0]!.auth).toBe('Bearer plan-key')
+    const res = await handlers.callTool('chat', { model: 'ark-plan:kimi-k3', prompt: 'hi' })
+    expect(res.isError).toBe(true)
+    expect(JSON.stringify(res.content)).toContain('已归档')
+    expect(captured).toHaveLength(0)
   })
 
   it('只配套餐 key：工具清单的默认模型也是套餐渠道', async () => {

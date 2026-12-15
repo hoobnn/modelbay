@@ -22,6 +22,50 @@ const sampleMime = (file: string): string | undefined =>
 
 export const minimaxTools: ToolSpec[] = [
   {
+    name: 'chat',
+    capability: 'text.chat',
+    description:
+      '调用 MiniMax Chat Completions，返回最终回答。history 提供历史消息，images 随本轮 prompt 发送，工具不保存对话。\n' +
+      'thinking.type 和 reasoning_effort 以模型声明为准。仅在模型支持时发送采样参数，temperature 用于关闭思考时，top_p 用于开启思考时。parameters 可传其他上游参数。\n',
+    mapArguments: ({ parameters, thinking, reasoning_effort, top_p, ...args }) => ({
+      ...args,
+      extra: {
+        ...(parameters && typeof parameters === 'object' ? parameters : {}),
+        ...(thinking !== undefined ? { thinking } : {}),
+        ...(reasoning_effort !== undefined ? { reasoning_effort } : {}),
+        ...(top_p !== undefined ? { top_p } : {}),
+      },
+    }),
+    inputSchema: {
+      type: 'object',
+      title: 'chatArguments',
+      properties: {
+        prompt: { type: 'string' },
+        model: { type: 'string' },
+        system: { type: 'string' },
+        history: {
+          type: 'array',
+          items: {
+            type: 'object',
+            properties: { role: { type: 'string' }, content: { type: 'string' } },
+            required: ['role', 'content'],
+          },
+        },
+        images: { type: 'array', items: { type: 'string' } },
+        max_tokens: { type: 'integer' },
+        // 可选值因模型而异，由适配器按用户选中的声明校验。
+        thinking: {
+          type: 'object',
+          properties: { type: { type: 'string' } },
+          required: ['type'],
+        },
+        reasoning_effort: { type: 'string' },
+        parameters: { type: 'object', additionalProperties: true },
+      },
+      required: ['prompt'],
+    },
+  },
+  {
     name: 'create_h3_context_ir_task',
     native: 'context-ir',
     description:

@@ -59,6 +59,7 @@ export const SOURCES: PlatformSources[] = [
       // 没有独立下线公告页；updates 混合发布、价格与旧型号迁移信息，不能按整页下线公告抽取。
       // 当前型号与旧型号兼容/退休状态以 pricing 页为准。
     ],
+    digitless: ['deepseek'],
     skipped: [
       // 2026-11-13：官方说明旧模型已经退休，仅兼容路由至 deepseek-flash。
       'deepseek-v4-flash',
@@ -85,7 +86,8 @@ export const SOURCES: PlatformSources[] = [
     ],
     // 3D 生成系列：方舟列表页有，modelbay 没有对应能力。前缀只取开头纯字母段，
     // 所以 hyper3d / hitem3d 要写成 hyper / hitem 才认得出来。
-    prefixes: ['hyper', 'hitem'],
+    // 套餐页还包含 MiniMax 系列，显式保留前缀，不能依赖首个型号已在声明中。
+    prefixes: ['hyper', 'hitem', 'minimax'],
     unlisted: [
       'custom-chat',
       'custom-image',
@@ -291,8 +293,13 @@ export const SOURCES: PlatformSources[] = [
     pages: [
       { url: 'https://platform.minimax.cn/docs/faq/models', role: 'list', channel: 'minimax' },
     ],
+    // DeepSeek-Flash、MiniMax-Internal-Model 等目录 ID 不含数字。
+    prefixes: ['deepseek'],
+    digitless: ['deepseek', 'minimax'],
     skipped: [
-      // 2026-11-11 逐个核对官方列表页后分组；要接的从这里删掉再写声明，新增条目写明不接的原因。
+      // 2026-12-15 核对 https://platform.minimax.cn/docs/guides/text-models-matrix
+      // 只提供 Messages 与 Responses，当前 MiniMax 适配器使用 Chat Completions。
+      'MiniMax-Internal-Model',
       // 不是模型 ID：文档链接路径
       'speech-t2a-websocket',
       // 旧版本：已声明 MiniMax-H3 视频与 speech-2.8
