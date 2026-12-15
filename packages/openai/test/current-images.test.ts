@@ -83,8 +83,12 @@ describe('GPT Image 2.6 请求与返回', () => {
 
   it.each([
     { output_format: 'svg', count: 2 },
-    { output_format: 'gif', references: [ref] },
-    { output_format: 'svg', references: [ref] },
+    { output_format: 'svg', references: [ref], count: 2 },
+    { output_format: 'gif', references: [ref], output_compression: 20 },
+    { size: '4096x1024' },
+    { size: '2048x512' },
+    { size: '512x512' },
+    { size: '3840x2176' },
     { output_format: 'gif', frame_count: 17 },
     { frame_count: 9 },
     { svg: { model: 'gpt-6.1-sol' } },
@@ -119,6 +123,21 @@ describe('GPT Image 2.6 请求与返回', () => {
         'OpenAI',
       ),
     ).rejects.toMatchObject({ code: 'invalid_input' })
+  })
+
+  it('GIF 支持参考图但不接受蒙版，在读取素材前报错', async () => {
+    const { ctx } = fakeContext()
+    await expect(
+      buildEditBody(
+        model,
+        { prompt: 'cat', image: ref, mask: ref, extra: { output_format: 'gif' } },
+        ctx,
+        'OpenAI',
+        async () => {
+          throw new Error('不应转换蒙版')
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/GIF.*蒙版/) })
   })
 
   it('蒙版编辑与 markup 互斥', async () => {
