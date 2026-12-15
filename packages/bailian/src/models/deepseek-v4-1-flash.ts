@@ -10,7 +10,7 @@ export default {
   description: '百炼自营的 DeepSeek V4.1 Flash，文本与图片输入；支持联网搜索（enable_search）',
   // 上下文与上下限：https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash
   // 「上下文限制」表：上下文长度 1000000、最大输入长度 1000000、最大输出长度 393216，
-  // 2026-11-24 核对原文。
+  // 2026-12-15 核对原文。
   contextWindow: 1000000,
   maxInputTokens: 1000000,
   maxOutputTokens: 393216,
@@ -23,22 +23,21 @@ export default {
       agentOnly: true,
       source: {
         url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-11-24',
+        checkedAt: '2026-12-15',
       },
     },
   ],
-  // 快照 ID 与主 ID 是同一个模型：https://help.aliyun.com/zh/model-studio/newly-released-models
-  // 「deepseek-v4.1-flash-1017」条目，2026-11-24 核对原文。
-  aliases: { official: ['deepseek-v4.1-flash-1017'], short: [] },
+  // 快照有独立的渠道 ID，不能作为滚动版的别名。
+  aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',
     source: {
       url: 'https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash',
-      checkedAt: '2026-11-24',
+      checkedAt: '2026-12-15',
     },
   },
   source: {
     url: 'https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash',
-    checkedAt: '2026-11-24',
+    checkedAt: '2026-12-15',
   },
 } satisfies ModelDeclaration

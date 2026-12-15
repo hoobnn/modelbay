@@ -41,7 +41,7 @@ describe('对话', () => {
     })
   })
 
-  it.each(['MiniMax-M3.1-Flash', 'MiniMax-M4'])(
+  it.each(['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M4-Highspeed', 'DeepSeek-Flash'])(
     '%s 把 AssetRef 经 files.read 转 data URI',
     async (model) => {
       const { ctx, body } = hostContext([{ choices: [{ message: { content: '一只猫' } }] }])
@@ -86,10 +86,9 @@ describe('对话', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('M4、M3 与 M3.1 Flash 声明 vision', () => {
+  it('支持看图的对话模型也支持本地结构化校验', () => {
     const vision = adapter.models.filter((m) => m.features?.includes('vision')).map((m) => m.id)
-    expect(vision.sort()).toEqual(['MiniMax-M3', 'MiniMax-M3.1-Flash', 'MiniMax-M4'])
-    for (const id of ['MiniMax-M4', 'MiniMax-M3', 'MiniMax-M3.1-Flash', 'MiniMax-M2.7'])
+    for (const id of [...vision, 'MiniMax-M2.7'])
       expect(adapter.models.find((m) => m.id === id)?.features).toContain('structured')
   })
 
@@ -142,7 +141,7 @@ describe('对话', () => {
             tools: [1],
             response_format: {},
             reasoning_split: false,
-            top_p: 0.8,
+            user: 'client',
           },
         }),
       },
@@ -152,11 +151,97 @@ describe('对话', () => {
       model: 'MiniMax-M3',
       stream: false,
       reasoning_split: true,
-      top_p: 0.8,
+      user: 'client',
     })
     expect(body().messages).toHaveLength(1)
     expect(body()).not.toHaveProperty('tools')
     expect(body()).not.toHaveProperty('response_format')
+  })
+
+  it.each([
+    ['MiniMax-M4-Highspeed', { thinking: { type: 'disabled' } }],
+    ['MiniMax-M4', { reasoning_effort: 'none' }],
+    ['MiniMax-M3.1-Flash', { thinking: { type: 'enabled' } }],
+    ['MiniMax-M4-Highspeed', { max_tokens: 262145 }],
+    ['DeepSeek-Flash', { top_p: 0.94 }],
+    ['DeepSeek-Flash', { temperature: 2.1, reasoning_effort: 'none' }],
+  ] as const)('%s 校验失败时不发起请求 %j', async (model, extra) => {
+    const { ctx, fetch } = hostContext()
+    await expect(
+      submit({ capability: 'text.chat', model, input: chatInput({ extra }) }, ctx),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('按思考状态处理采样参数，模型规范名与渠道前缀均解析成上游 ID', async () => {
+    const reply = { choices: [{ message: { content: '好' } }] }
+    const { ctx, body } = hostContext([reply, reply])
+    const extra = { top_p: 0.97, max_tokens: 999999, model: 'other' }
+    for (const model of ['minimax/DeepSeek-Flash', 'minimax:DeepSeek-Flash']) {
+      const options = model.includes('/') ? extra : { ...extra, reasoning_effort: 'none' }
+      await submit(
+        {
+          capability: 'text.chat',
+          model,
+          input: chatInput({ maxTokens: 16, temperature: 0, extra: options }),
+        },
+        ctx,
+      )
+    }
+    expect(body()).toMatchObject({
+      model: 'DeepSeek-Flash',
+      top_p: 0.97,
+      max_completion_tokens: 16,
+    })
+    expect(body()).not.toHaveProperty('temperature')
+    expect(body()).not.toHaveProperty('max_tokens')
+    expect(body(1)).toMatchObject({
+      model: 'DeepSeek-Flash',
+      reasoning_effort: 'none',
+      temperature: 0,
+    })
+    expect(body(1)).not.toHaveProperty('top_p')
+    expect(extra.max_tokens).toBe(999999)
+  })
+
+  it('图片张数计入历史，读素材前拒绝超限请求', async () => {
+    const { ctx, fetch } = hostContext()
+    const part = { type: 'image' as const, image: frame }
+    await expect(
+      submit(
+        {
+          capability: 'text.chat',
+          model: 'MiniMax-M4-Highspeed',
+          input: chatInput({
+            messages: [
+              { role: 'user', content: Array.from({ length: 200 }, () => part) },
+              { role: 'assistant', content: '好' },
+              { role: 'user', content: [part] },
+            ],
+          }),
+        },
+        ctx,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(ctx.files?.read).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('对话图片遵循声明的媒体类型限制', async () => {
+    const { ctx, fetch } = hostContext([], { mime: 'image/heic' })
+    await expect(
+      submit(
+        {
+          capability: 'text.chat',
+          model: 'DeepSeek-Flash',
+          input: chatInput({
+            messages: [{ role: 'user', content: [{ type: 'image', image: frame }] }],
+          }),
+        },
+        ctx,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('remoteOnly 只放开对话；未带标记或其它能力仍拒绝', async () => {
