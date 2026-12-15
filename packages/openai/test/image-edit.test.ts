@@ -93,7 +93,7 @@ describe('OpenAI 蒙版：没注入时报错', () => {
       )
       .catch((cause: unknown) => cause)
     expect(error).toMatchObject({ code: 'invalid_input' })
-    expect((error as Error).message).toContain('@modelbay/openai/node')
+    expect((error as Error).message).toContain('从 modelbay/openai/node 引入 editMask')
     expect((error as Error).message).toContain('editMask')
     // 报错发生在联网之前，不会把语义相反的蒙版发出去。
     expect(fetch).not.toHaveBeenCalled()

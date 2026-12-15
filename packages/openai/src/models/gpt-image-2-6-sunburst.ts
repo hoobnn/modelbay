@@ -7,6 +7,19 @@ export default {
   capabilities: ['image.generate', 'image.edit'],
   description: '支持多参考图与蒙版引导编辑；蒙版边界不保证像素级保留。',
   limits: {
+    // https://developers.openai.com/api/docs/guides/image-generation （2026-12-15）
+    // Size and quality options：2.6 两款的边长须为 16 的倍数且不超过 3840，
+    // 宽高比 1:3–3:1，总像素 655360–8294400。动画的整次请求预算由上游检查。
+    customSize: { min: 16, max: 3840, multiple: 16 },
+    image: {
+      size: {
+        minPixels: 655360,
+        maxPixels: 8294400,
+        minRatio: 0.3333333333333333,
+        maxRatio: 3,
+        auto: true,
+      },
+    },
     promptMaxLength: 32000,
     aspectRatios: ['1:1', '3:2', '2:3', '16:9', '9:16'],
     count: { max: 10 },
@@ -19,7 +32,8 @@ export default {
       quality: {
         title: '画质',
         type: 'string',
-        enum: ['auto', 'low', 'medium', 'high'],
+        enum: ['auto', 'low', 'medium', 'high', 'xhigh', 'max'],
+        default: 'auto',
       },
       size: {
         title: '输出尺寸',
@@ -41,7 +55,8 @@ export default {
         enum: ['low', 'medium', 'high'],
         default: 'high',
       },
-      // 指南写 2–64，接口参考写 2–16；先取两者交集，见 docs/openai.md。
+      // 图片指南与生成、编辑接口均为 2–16 帧，帧间隔按指南（2026-12-15）。
+      // https://developers.openai.com/api/reference/resources/images/methods/edit
       frame_count: { title: 'GIF 帧数', type: 'integer', minimum: 2, maximum: 16, default: 9 },
       frame_duration_ms: {
         title: 'GIF 帧间隔',
@@ -92,11 +107,11 @@ export default {
     status: 'active',
     source: {
       url: 'https://developers.openai.com/api/docs/guides/image-generation',
-      checkedAt: '2026-11-05',
+      checkedAt: '2026-12-15',
     },
   },
   source: {
     url: 'https://developers.openai.com/api/docs/guides/image-generation',
-    checkedAt: '2026-11-05',
+    checkedAt: '2026-12-15',
   },
 } satisfies ModelDeclaration

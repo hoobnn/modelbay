@@ -14,13 +14,13 @@ The root exports `models`, `channels`, both adapter factories, and
 
 ## Models
 
-Verified against official documentation on **2026-11-05**:
+Modelbay defaults to `openai:gpt-6.2-astra` for chat and
+`openai:gpt-image-2.6-sunburst` for image generation and edits.
 
-- Text: GPT-6.1 Sol, GPT-6 Astra, GPT-6.1 Terra, GPT-6 Luna.
-- Images: GPT-Image-2.6 Sunburst / Flare and GPT-Image-2.5 Sunburst / Flare.
-- Existing defaults remain GPT-6.1 Sol for chat and GPT-Image-2.5 Sunburst for images.
-  Select `openai:gpt-image-2.6-sunburst` or `openai:gpt-image-2.6-flare` explicitly
-  to use the new image models.
+- Chat models include GPT-6.3 Astra, GPT-6.2 Astra and Sol, GPT-6.1 Sol and
+  Terra, GPT-6 Astra and Luna.
+- Images use Sunburst or Flare from the GPT Image 2.6 and 2.5 families.
+- Use `modelbay models openai` for the catalog in your installed version.
 
 Model options, limits, sources, aliases and defaults are declared in `src/models/`.
 The [verification notes](../../docs/openai.md) record documentation discrepancies.
@@ -45,19 +45,19 @@ normalized job lifecycle. Background Responses use the native interface below.
 The official adapter uses the [Responses API](https://developers.openai.com/api/docs/guides/migrate-to-responses).
 It defaults to `store: false`, requests `reasoning.encrypted_content` and preserves
 same-model encrypted reasoning for function-call continuations. SSE requires a
-terminal response event; truncated streams keep `outcome: 'unknown'`.
+terminal response event. Truncated streams keep `outcome: 'unknown'`.
 
 Options go in `input.extra`:
 
-| Option                                                                        | Wire field                                                                                   |
-| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `reasoning_effort`                                                            | `reasoning.effort`; Sol / Astra: low, medium, high, xhigh, max; Terra / Luna also allow none |
-| `reasoning_mode`, `reasoning_summary`, `reasoning_context`                    | `reasoning.mode`, `.summary`, `.context`                                                     |
-| `verbosity`                                                                   | `text.verbosity`                                                                             |
-| `service_tier`, `parallel_tool_calls`, `safety_identifier`, `metadata`        | Same name                                                                                    |
-| `prompt_cache_key`, `prompt_cache_options`                                    | Same name                                                                                    |
-| `store`, `previous_response_id`, `conversation`, `truncation`, `instructions` | Same name                                                                                    |
-| `reasoning`, `text`, `include`                                                | Native objects; nested reasoning/verbosity take precedence over aliases; include is additive |
+| Option                                                                        | Wire field                                                                                      |
+| ----------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `reasoning_effort`                                                            | `reasoning.effort`; GPT-6.2 rejects `none`. Terra and Luna accept it. Check each model's schema |
+| `reasoning_mode`, `reasoning_summary`, `reasoning_context`                    | `reasoning.mode`, `.summary`, `.context`                                                        |
+| `verbosity`                                                                   | `text.verbosity`                                                                                |
+| `service_tier`, `parallel_tool_calls`, `safety_identifier`, `metadata`        | Same name                                                                                       |
+| `prompt_cache_key`, `prompt_cache_options`                                    | Same name                                                                                       |
+| `store`, `previous_response_id`, `conversation`, `truncation`, `instructions` | Same name                                                                                       |
+| `reasoning`, `text`, `include`                                                | Native objects; nested reasoning/verbosity take precedence over aliases; include is additive    |
 
 Other native top-level fields pass through. The normalized model, input, stream,
 function definitions, tool choice, temperature and token budget remain authoritative.
@@ -81,14 +81,16 @@ Both image generations and edits forward declared `quality`, `background`,
 `output_format`, `output_compression`, `moderation`, `safety_identifier` and `size`
 options. Size precedence is explicit `width` / `height`, then `extra.size`, then
 `extra.aspectRatio`, then the declaration default. For masked edits use `extra.size`.
-JPEG / WebP accept compression; transparent output requires PNG / WebP.
+JPEG and WebP accept compression. Transparent output requires PNG or WebP.
+Both families support `xhigh` and `max` quality. For custom sizes, see the
+[dimension and pixel limits](https://developers.openai.com/api/docs/guides/image-generation#size-and-quality-options).
 
 GPT Image 2.6 additionally accepts `complexity`, SVG author settings (`svg.model`
 and `svg.reasoning.effort`), and GIF `frame_count` / `frame_duration_ms`.
-SVG requires a single output; SVG and GIF require text-only image generation,
-without references or a mask. Formats return correct MIME types, including
-`image/svg+xml` and `image/gif`. Image and SVG author token usage is reported.
-GIF preview and SVG author selection may require account access.
+Both formats accept still reference images through `/images/edits`. SVG requires
+one output. GIF accepts 2–16 frames and excludes masks. These outputs use
+`image/svg+xml` and `image/gif`. Usage includes SVG author tokens.
+GIF preview and SVG author selection may require project access.
 
 For markup-guided edits, pass source images in `references` and
 `extra.markup: { image_url: 'data:image/png;base64,...' }` or `{ file_id: 'file_...' }`.
@@ -99,6 +101,10 @@ image options. The local data URL budget remains 14 MiB per raster input, which 
 stricter than upstream upload limits.
 
 ```ts
+import { createAdapterContext } from 'modelbay'
+import { openaiAdapter } from 'modelbay/openai'
+
+const ctx = createAdapterContext({ secrets: { OPENAI_API_KEY: process.env.OPENAI_API_KEY ?? '' } })
 const result = await openaiAdapter.submit({
   capability: 'image.generate',
   model: 'openai:gpt-image-2.6-sunburst',
@@ -117,8 +123,9 @@ const result = await openaiAdapter.submit({
 the official `/v1` base, methods are checked and authorization is injected.
 `query` accepts scalar values or arrays. The body uses the native OpenAI schema.
 Responses are returned unchanged, including failed / incomplete status resources.
-The native interface is JSON-only; WebSocket transport and mid-turn steering are
-not implemented.
+This native interface accepts JSON. Reuse `ctx` and `openaiAdapter` from the
+example above. [Background mode](https://developers.openai.com/api/docs/guides/background)
+temporarily stores the response for polling even with `store: false`.
 
 ```ts
 const response = await openaiAdapter.native!('raw-request', {
@@ -144,8 +151,7 @@ Tests use injected responses and never make paid API calls.
 
 ## Node-only subpath
 
-`@modelbay/openai/node` (mapped to `dist/node/index.mjs`) holds the Node-only
-parts and is never imported by the root entry:
+Import these Node-only helpers from `modelbay/openai/node`.
 
 - `assertSameSize()` — validates that an edit mask matches the source image.
 - `prepareEditMask(source, mask)` — converts the repo-wide "white = repaint"
@@ -176,7 +182,7 @@ With the conversion injected, the root path still assembles the
 subpath share one body builder. Without it, `image.edit` fails with
 `invalid_input` naming the subpath and the injection above — it never sends the
 raw white-repaint mask, whose meaning is the opposite of what OpenAI expects.
-The subpath is listed in `nodeOnly` and not exposed to MCP by default.
+The MCP server offers reference-image edits via `generate_image`. Mask conversion is an SDK feature.
 
 ## Tests
 
