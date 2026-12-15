@@ -16,11 +16,13 @@ export default {
   optionsSchema: {
     type: 'object',
     properties: {
-      // 官方只写明「rejects requests that set reasoning effort to `none`」，未列出可选值（2026-11-19），不写 enum。
+      // https://developers.openai.com/api/docs/models/gpt-6.2-sol （2026-12-15）
+      // 官方明确拒绝 none，未穷举其余取值。
       reasoning_effort: {
         title: '思考强度',
         type: 'string',
-        description: '不支持 none；官方建议从 medium 开始。',
+        pattern: '^(?!none$).+$',
+        description: '不支持 none，官方建议从 medium 开始。',
       },
       reasoning_summary: {
         title: '推理摘要',
@@ -65,6 +67,6 @@ export default {
   },
   source: {
     url: 'https://developers.openai.com/api/docs/models/gpt-6.2-sol',
-    checkedAt: '2026-11-24',
+    checkedAt: '2026-12-15',
   },
 } satisfies ModelDeclaration

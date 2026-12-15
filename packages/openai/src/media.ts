@@ -1,7 +1,7 @@
 /**
  * OpenAI image request construction / response parsing and the `/models`
  * parser. Everything is JSON-based and uses only `ctx.fetch`; the sharp mask
- * inversion for `image.edit` lives in the optional `@modelbay/openai/node`
+ * inversion for `image.edit` lives in the optional `modelbay/openai/node`
  * subpath.
  */
 import {
@@ -117,8 +117,6 @@ function imageOptions(
     invalid('透明背景须使用 PNG 或 WebP')
   if (extra.output_compression !== undefined && !['jpeg', 'webp'].includes(format))
     invalid('output_compression 只适用于 JPEG 或 WebP')
-  if (edit && ['svg', 'gif'].includes(format))
-    invalid('SVG / GIF 只支持无参考图的图片生成，不支持编辑')
   if (format === 'svg' && count !== 1) invalid('SVG 一次只能生成一张')
   if (
     format !== 'gif' &&
@@ -250,11 +248,14 @@ export async function buildEditBody(
   if (!input.image || !input.mask) invalid('请提供原图和蒙版')
   if (!editMask)
     invalid(
-      `${label} 图片编辑需要把白色重绘蒙版转成 alpha 蒙版：请从 @modelbay/openai/node 引入 editMask，` +
+      `${label} 图片编辑需要把白色重绘蒙版转成 alpha 蒙版：请从 modelbay/openai/node 引入 editMask，` +
         '再用 createOpenAIAdapter(models, { editMask }) 注入',
     )
   const count = validateImageInput(input, declaration)
   const { options, format } = imageOptions(asJson(input.extra), declaration, true, count)
+  // https://developers.openai.com/api/reference/resources/images/methods/edit （2026-12-15）
+  // GIF 接受静态参考图，但 frame_count 参数说明明确排除蒙版。
+  if (format === 'gif') invalid('GIF 输出不支持蒙版编辑')
   if (options.markup !== undefined) invalid('markup 与 mask 不能同时使用')
   if (input.image.kind !== 'image' || input.mask.kind !== 'image')
     invalid('原图和蒙版必须是图片资产')
