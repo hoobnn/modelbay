@@ -105,6 +105,69 @@ describe('markdown', () => {
 })
 
 describe('生命周期', () => {
+  it('只对照受影响的模型与停服日期，不把迁移建议、功能限制和通知日期当成模型下线', () => {
+    const page: Snapshot = {
+      url: 'https://x/deprecations',
+      role: 'deprecation',
+      markdown: [
+        '# Deprecations',
+        '## Upcoming deprecations',
+        '| Shutdown date | Affected model | Recommended replacement | Notice date |',
+        '| --- | --- | --- | --- |',
+        '| Jan 6, 2027 | old-1 | new-2 | Aug 26, 2026 |',
+        '| TBD | waiting-3 | new-2 | Oct 1, 2026 |',
+        '## Feature and endpoint deprecations',
+        '| Shutdown date | Affected feature or endpoint | Recommended replacement |',
+        '| --- | --- | --- |',
+        '| Feb 26, 2027 | /v1/audio/translations | /v1/realtime/translations |',
+        '| Jan 11, 2027 | fast-4 with priority processing | standard processing |',
+        '## Migration guidance',
+        '- For `new-2`, check the API and model parameters.',
+        '- For `new-5` or `new-6`, follow the migration quickstart.',
+        '- Switch to `new-2` by Jan 6, 2027.',
+        '## Other notes',
+        'For `new-7`, see the model page.',
+      ].join('\n'),
+    }
+    const declared = ['old-1', 'new-2', 'waiting-3', 'fast-4', 'new-5', 'new-6', 'new-7'].map(
+      (id) => model(id),
+    )
+    expect(run([page], declared)).toMatchObject([
+      {
+        canonicalId: 'v/old-1',
+        proposed: { status: 'sunsetting', sunsetOn: '2027-01-06' },
+        evidence: [{ dates: ['2027-01-06'] }],
+      },
+    ])
+  })
+
+  it('仅借用本节的停服日期，同名小节、发布日期和其他批次的计划互不干扰', () => {
+    const page: Snapshot = {
+      url: 'https://x/dep',
+      role: 'deprecation',
+      markdown: [
+        '# 公告',
+        '## 变更内容',
+        '2027 年 03 月 01 日对下表中的模型进行下线处理。',
+        '| 模型 | 替代模型 |',
+        '| --- | --- |',
+        '| old-1 | new-2 |',
+        '## 变更内容',
+        '发布时间 2026-11-01',
+        '待定模型 waiting-3',
+        '## 第一批',
+        '### 下线计划',
+        'EOS 2027-05-01',
+        '## 第二批',
+        '### 下线模型',
+        'waiting-4',
+      ].join('\n'),
+    }
+    expect(
+      run([page], [model('old-1'), model('new-2'), model('waiting-3'), model('waiting-4')]),
+    ).toMatchObject([{ canonicalId: 'v/old-1', proposed: { sunsetOn: '2027-03-01' } }])
+  })
+
   it('公告只提到模型名或约定今天停服时，保留当天可用的可能', () => {
     const page: Snapshot = {
       url: 'https://x/dep',
