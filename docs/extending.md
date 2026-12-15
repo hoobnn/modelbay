@@ -5,7 +5,7 @@
 ## 新增或修改一个模型
 
 1. 在 `packages/<平台>/src/models/` 下新建 `<模型>.ts`，写成 `export default { ... } satisfies ModelDeclaration`。只写数据，不写函数、条件分支或计算出来的值。格式见 [0003](decisions/0003-capabilities-and-model-declarations.md)。
-2. 在同目录的 `index.ts` 里导入它，并放进 `all` 数组。数组顺序就是模型清单和 MCP 说明里的展示顺序。
+2. 在同目录的 `index.ts` 里导入它，并放进 `all` 数组。数组顺序就是模型清单和 MCP 说明里的展示顺序。同一型号在多个渠道复用时，把不同 ID 写进同一声明的 `channels`，适配器共享这份声明对象。SDK 按对象去重并保留首见顺序。需要上游收到完整快照 ID 的版本要单独声明，别名会解析回目标模型的渠道 ID。
 3. 填 `source`、`lifecycle.source`，以及各渠道的 `source`（有的话）：都要是官方文档的 https 链接，再加实际读原文的日期 `YYYY-MM-DD`。域名要在 `scripts/upstream/sources.ts` 的 `OFFICIAL_HOST_SUFFIXES` 白名单里，新平台的文档站要先加进去。
    对话模型还要填 `contextWindow` / `maxOutputTokens` / `maxInputTokens`（官方公布了才填），在字段上方的注释里写官方页面链接、原文用词和核对日期，换算规则见 0003。
    语音合成模型要填渠道的 `endpoint`（请求路径）；同一条路径下平台有多种请求体形态时，再填 `protocol` 指明用哪一种（如百炼的 `minimax` 协议用 `input.voice_setting` 并返回 hex 音频），core 只当字符串承载，取值由平台包自己解释。

@@ -135,10 +135,12 @@ interface Target {
 /** 汇总入口：只做再导出与默认注册，不含平台逻辑。 */
 export function createModelbay(options: ModelbayOptions = {}): Modelbay {
   const adapters = options.adapters ? [...options.adapters] : defaultAdapters()
-  const registry = new ModelRegistry()
+  // 同一声明对象可由多个渠道共享。保留首次注册顺序，避免合并宿主提供的同名独立声明。
+  const registry = new ModelRegistry().add(
+    ...new Set(adapters.flatMap((adapter) => adapter.models)),
+  )
   const byChannel = new Map<string, PlatformAdapter>()
   for (const adapter of adapters) {
-    registry.add(...adapter.models)
     for (const channel of adapter.channels) byChannel.set(channel, adapter)
   }
 

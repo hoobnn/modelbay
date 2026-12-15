@@ -23,7 +23,7 @@ packages/
   core/            @modelbay/core（内部）：能力、声明、校验、任务运行、平台描述类型（运行时无关）
   shared/          @modelbay/shared（内部）：平台包共用的 HTTP、对话、尺寸、模型清单工具
   ark/             @modelbay/ark（内部）：火山方舟（按量 + 套餐两个渠道）
-  bailian/         @modelbay/bailian（内部）：阿里云百炼
+  bailian/         @modelbay/bailian（内部）：阿里云百炼（按量 + Token Plan）
   minimax/         @modelbay/minimax（内部）
   doubao-speech/   @modelbay/doubao-speech（内部）：豆包语音
   openai/          @modelbay/openai（内部）：OpenAI 与 OpenAI 兼容渠道
@@ -112,7 +112,7 @@ flowchart LR
 - 声明自检在 `packages/modelbay/test/declarations.test.ts`，遍历注册表里的全部声明，新增模型不用写测试。
 - MCP 的工具清单对照和 Skills 发现、读取的 stdio 检查在 `packages/mcp/test/`，说明见 [MCP 工具与 Skills](mcp.md)。
 - 覆盖率按包统计：core 行覆盖不低于 90%，其余每个包不低于 80%（`scripts/check-coverage.mjs`）。`src/bin/` 不计入。
-- 夜间真实冒烟（每家最便宜的一档跑一次真实调用）还没做，key 放在哪、预算多少未定。
+- [真实冒烟](../.github/workflows/smoke.yml)只能手动触发。当前覆盖方舟、百炼、MiniMax、OpenAI 和豆包语音，从 `smoke` 环境读取密钥，缺密钥的平台跳过。DeepSeek 暂未加入。`pnpm verify` 不触发真实生成。
 
 ## 命令
 

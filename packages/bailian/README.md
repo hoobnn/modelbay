@@ -10,12 +10,13 @@ import { createAdapterContext } from 'modelbay'
 
 const ctx = createAdapterContext({ secrets: { BAILIAN_API_KEY: '...' } })
 const result = await bailianAdapter.submit(
-  { capability: 'text.chat', model: 'qwen3.8-max', input: { messages: [{ role: 'user', content: 'Hi' }] } },
+  { capability: 'text.chat', model: 'qwen4-max', input: { messages: [{ role: 'user', content: 'Hi' }] } },
   ctx,
 )
 ```
 
-Only `ctx.fetch` and `ctx.secret` are used. The canonical API key name is
+The adapter reads credentials from `ctx.secret` and uses `ctx.fetch` for HTTP.
+Inline assets require `ctx.files` or `ctx.assets`. The canonical API key name is
 `BAILIAN_API_KEY` (injected by the `modelbay` entry / CLI); `DASHSCOPE_API_KEY` is
 accepted as an alias so hosts using the upstream name keep working.
 `BAILIAN_BASE_URL` / `DASHSCOPE_BASE_URL` (default `https://dashscope.aliyuncs.com`) and
@@ -30,13 +31,21 @@ it reads `BAILIAN_TOKEN_PLAN_API_KEY` and sends to
 are declared `agentOnly`: the Token Plan terms limit them to interactive use inside coding and
 agent tools.
 
+For DeepSeek V4.1 Flash, select `deepseek-v4.1-flash` to follow the rolling
+version. To pin a [snapshot](https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash),
+use the complete ID with its channel, for example
+`bailian:deepseek-v4.1-flash-1017` or `bailian-plan:deepseek-v4.1-flash-1214`.
+Both snapshots keep their suffix on both channels.
+
 ## Capabilities
 
-`submit` handles `text.chat`, `image.generate`, `audio.speech`, `video.generate` (async),
-and `poll` / `cancel` handle DashScope task IDs. Platform-specific fields are passed
-through unchanged: `input.extra` is merged verbatim into the request body for chat and
-image/video `parameters` (confirmed against the OpenAI-compatible chat/completions and
-multimodal-generation contracts). `image.edit` / `image.process` are Node-only — see below.
+`submit` supports `text.chat`, `image.generate`, `audio.speech` and asynchronous
+`video.generate`. Use `poll` and `cancel` with DashScope task IDs.
+Chat streams through the OpenAI-compatible endpoint. Keep assistant-message
+continuations for multi-turn tool calls on reasoning models. Image and video
+requests validate options against the selected model and map supported fields
+into the upstream request. For `image.edit` and `image.process` inject the
+Node helpers described below.
 
 ## Speech, ASR and voice capabilities
 
@@ -61,7 +70,7 @@ for hosts that need chunking. The SDK never auto-retries an ambiguous submission
 Every speech model lives in `src/models/` as a declaration; the adapter reads it instead of
 keeping a model list in code:
 
-- the channel `endpoint` selects the protocol (`SpeechSynthesizer` vs `multimodal-generation`);
+- the channel `protocol` or `endpoint` selects the request format, including the MiniMax variant,
 - `limits.instruction` / `limits.speech.instructionMaxLength` decide whether an instruction
   is accepted and how long it may be;
 - `limits.speech.voiceClone` / `voiceDesign` / `cloneLanguages` / `clonePreprocess` decide
@@ -83,13 +92,15 @@ adapter in `nativeOperationSchemas` (for the MCP generator):
 
 - `rerank` — `POST /api/v1/services/rerank/text-rerank/text-rerank`
 - `text-embed` — text (`/compatible-mode/v1/embeddings`) or multimodal (`/api/v1/services/embeddings/multimodal-embedding/multimodal-embedding`)
-- `qwen-audio-tts`, `asr`, `voice-clone`, `voice-design`, `voice-list`, `voice-query`
+- `listModels`, `qwen-audio-tts`, `audio-generation`, `asr` and `asr-filetrans`
+- `voice-clone`, `voice-design`, `voice-list` and `voice-query`
+- `edit-video` — submit an asynchronous video edit (MCP `edit_video`)
 - `digital-human-lipsync` — `wan2.2-s2v` portrait animation (async task)
 - `raw-request` — arbitrary `path` / `method` / `body` fallback
 
 ## Node-only subpath
 
-`@modelbay/bailian/node` exports `buildImageEditRequest()` plus the Node-only
+`modelbay/bailian/node` exports `buildImageEditRequest()` plus the Node-only
 mask handling and upload:
 
 - `prepareEditMask(base, mask)` normalizes the mask with `sharp`: apply the EXIF
@@ -103,8 +114,8 @@ mask handling and upload:
 - `prepareImageProcessRequest(ctx, opts)` uploads the source image and builds the
   `super_resolution` (AI upscale) or `expand` (outpaint) body.
 
-`sharp` (Apache-2.0) is Node-only and an **optional peer dependency** — install it
-next to this subpath. The root entry deliberately excludes the subpath.
+Install `sharp` (Apache-2.0) in the host project when using mask processing.
+It is an optional Node peer dependency. The root entry deliberately excludes the subpath.
 
 **Injecting the Node-only capabilities.** Both capabilities are injection points, so
 the root entry never imports `sharp`:

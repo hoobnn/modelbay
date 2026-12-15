@@ -1,6 +1,6 @@
 # @modelbay/mcp
 
-MCP tool generator and per-platform stdio servers for [Modelbay](https://github.com/hoobnn/modelbay#readme). MIT licensed.
+MCP tool generator and per-platform stdio servers for [Modelbay](https://github.com/hoobnn/modelbay). MIT licensed.
 
 `@modelbay/mcp` derives tools from Modelbay's declarations and serves them over stdio. Each
 connection also publishes [Agent Skills](https://agentskills.io/) for its available workflows.
@@ -13,7 +13,7 @@ One command serves every platform that ships MCP tools; the platform is the firs
 npx -y @modelbay/mcp ark            # or: modelbay-mcp ark
 ```
 
-| Platform        | Argument        | Required keys (any one row)                                                    |
+| Platform        | Argument        | Keys for provider calls                                                        |
 | --------------- | --------------- | ------------------------------------------------------------------------------ |
 | Volcengine Ark  | `ark`           | `ARK_API_KEY`, or `ARK_AGENT_PLAN_API_KEY`                                     |
 | MiniMax         | `minimax`       | `MINIMAX_API_KEY`                                                              |
@@ -25,7 +25,7 @@ npx -y @modelbay/mcp ark            # or: modelbay-mcp ark
 Ark has two billing channels. Prefix the model with `ark-plan:` to use the Agent Plan
 (`ARK_AGENT_PLAN_API_KEY`, `/api/plan/v3`) and `ark:` for pay-per-use (`ARK_API_KEY`). A model
 without a prefix goes to the channel it is declared in, preferring pay-per-use when both keys are
-set; with only the plan key configured, calls without a model use the plan.
+set. With only a plan key configured, the MCP service defaults to the plan channel.
 
 For Bailian chat, `bailian-plan:qwen4-max` uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
 Token Plan keys are for interactive use inside coding and agent tools only, so plan models are
@@ -33,8 +33,10 @@ marked `agentOnly`.
 
 The platform list, key names and aliases come from each platform package's `PlatformDescriptor`;
 running `modelbay-mcp` without an argument prints the available platforms. Keys are supplied by the
-host through environment variables and never stored. When a key is missing, `tools/list` still
-works and `tools/call` returns an error naming the missing variables.
+host through environment variables. Local discovery, help and `list_declared_models` work
+without a key. Calls that need a provider check for missing credentials before submission.
+The installed server's `tools/list` shows the available tools. For example, MiniMax `chat`
+uses Chat Completions and accepts `prompt`, `history`, `images` and model-specific reasoning options.
 
 ### Node-only capabilities
 
@@ -42,11 +44,12 @@ Some capabilities need Node-only implementations (object-storage uploads, `sharp
 processing). They live in the platform packages' optional subpaths and are loaded and injected
 automatically at launch through `modelbay/node` (each subpath exports `nodeOptions`):
 
-| Platform | Subpath                        | Injected option                                   | Capability                                        |
-| -------- | ------------------------------ | ------------------------------------------------- | ------------------------------------------------- |
-| Ark      | `@modelbay/ark/node`           | `uploadVideo`, `transcribePlan`, `listPlanModels` | video reference upload, plan ASR, plan model list |
-| Bailian  | `@modelbay/bailian/node`       | `edit`, `process`                                 | `image.edit`, `image.process`                     |
-| Doubao   | `@modelbay/doubao-speech/node` | `asr`, `interpretation`                           | streaming ASR, simultaneous interpretation        |
+| Platform | Subpath                       | Injected option                                   | Capability                                                   |
+| -------- | ----------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
+| Ark      | `modelbay/ark/node`           | `uploadVideo`, `transcribePlan`, `listPlanModels` | video reference upload, plan ASR, plan model list            |
+| Bailian  | `modelbay/bailian/node`       | `edit`, `process`                                 | `image.edit`, `image.process`                                |
+| Doubao   | `modelbay/doubao-speech/node` | `asr`, `interpretation`                           | streaming ASR, simultaneous interpretation                   |
+| OpenAI   | `modelbay/openai/node`        | `editMask`                                        | SDK mask conversion. MCP `generate_image` accepts references |
 
 The optional peer dependencies (`@volcengine/tos-sdk`, `sharp`, `ws`) are imported lazily inside
 those subpaths, so a missing dependency never stops the server from starting — the call that needs
@@ -64,14 +67,16 @@ server still starts and only the video-reference path is unavailable.
 `MODELBAY_MCP_GROUPS` accepts a comma-separated list of groups. The selection applies to
 tool calls, help, discovery and Skill references.
 
-| Group        | Default | Contents                                                                  |
-| ------------ | ------- | ------------------------------------------------------------------------- |
-| `core`       | yes     | generation, query and local/introspection tools                           |
-| `realtime`   | no      | realtime session open/send/receive/close                                  |
-| `management` | no      | console, hotword tables, task deletion, raw request                       |
-| `node`       | no      | capabilities that require the optional `node:` subpath (e.g. file upload) |
+| Group        | Default | Contents                                                     |
+| ------------ | ------- | ------------------------------------------------------------ |
+| `core`       | yes     | generation, query and local/introspection tools              |
+| `realtime`   | no      | reserved for realtime sessions, currently empty              |
+| `management` | no      | console, hotword tables, task deletion, DeepSeek file upload |
+| `node`       | no      | local-file tools such as MiniMax `upload_file`               |
 
-Example: `MODELBAY_MCP_GROUPS=core,realtime modelbay-mcp doubao-speech`.
+For example, `MODELBAY_MCP_GROUPS=core,node modelbay-mcp minimax` adds
+`upload_file` to the default tools. Use `core,management` for MiniMax video
+task management. Loading Node helpers and enabling a tool group are separate steps.
 
 ## Skills over MCP
 
@@ -83,7 +88,7 @@ Workflows cover model selection, image and video generation, audio, transcriptio
 and async job recovery. A workflow appears when the connection exposes one of its entry tools.
 The platform argument and `MODELBAY_MCP_GROUPS` select which tools appear in its reference.
 
-Claude Code documents MCP Skills support starting with v2.1.331 on [supported setups](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported).
+See [Claude Code’s supported setups](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported) for session, model and connection requirements.
 Clients can also browse the Skill files through standard MCP resources.
 
 ## Output directory
@@ -93,8 +98,17 @@ File results are saved when a call passes `out_dir` (or `output_directory`). Set
 `MODELBAY_MCP_OUT_DIR=~/Downloads/modelbay` saves Ark results under `~/Downloads/modelbay/ark`.
 Without either, images and audio come back as MCP `image` / `audio` blocks.
 
-Codex only passes whitelisted variables to MCP servers, so add `MODELBAY_MCP_OUT_DIR` to the
-server's `env_vars` list in `~/.codex/config.toml`.
+For [Codex stdio servers](https://developers.openai.com/codex/mcp), include the key
+name and any output-directory or tool-group variables you want to forward in
+`env_vars`. For example, if both variables are set in your shell, add this to
+`~/.codex/config.toml`.
+
+```toml
+[mcp_servers.modelbay_ark]
+command = "npx"
+args = ["-y", "@modelbay/mcp", "ark"]
+env_vars = ["ARK_API_KEY", "MODELBAY_MCP_OUT_DIR"]
+```
 
 ## How tools are generated
 
@@ -106,8 +120,8 @@ server's `env_vars` list in `~/.codex/config.toml`.
   Editing a declaration changes the generated tools; nothing is hardcoded.
 - `annotations` are derived from the tool's `nature` (`generate` / `query` / `mutate` / `local` /
   `realtime`).
-- Shared capabilities use the same tool name on every platform (`generate_image`,
-  `text_to_speech`, `clone_voice`, `design_voice`, `get_job`, ...).
+- Common names include `chat`, `generate_image` and `get_job`. Platform-specific
+  tools can differ, such as DeepSeek `synthesize_speech` and Ark `embed`.
 
 See [`docs/mcp.md`](https://github.com/hoobnn/modelbay/blob/main/docs/mcp.md) for tool generation and Skill authoring details in Chinese.
 
@@ -124,8 +138,11 @@ framing as the request. Logs go to **stderr**.
 
 ## Programmatic use
 
+Install `@modelbay/mcp`, `modelbay` and `zod` for this example.
+
 ```ts
-import { generateTools, listTools, createServer, createHandlers, MCP_TOOL_GROUPS } from '@modelbay/mcp'
+import { generateTools, listTools, MCP_TOOL_GROUPS } from '@modelbay/mcp'
+import { arkAdapter } from 'modelbay/ark'
 
 const set = generateTools('ark', { adapter: arkAdapter }) // or pass a PlatformDescriptor
 const tools = listTools(set, MCP_TOOL_GROUPS.all) // every tool, including optional groups
