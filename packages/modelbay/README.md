@@ -63,6 +63,28 @@ consumer can import the SDK and core types from `modelbay`.
 Use `registry.list('text.chat', 'ark-plan')` to filter by capability and channel.
 The catalog keeps archived models for reference. Only active models can be defaults.
 
+## Selecting a chat model
+
+Use a channel prefix when a model has more than one billing option. For example,
+the default registry resolves the canonical ID `volc/deepseek-v4.1-flash-1214`
+to Ark Agent Plan. Set `model` explicitly to choose the channel.
+
+| Channel         | Model reference                       | Key                      |
+| --------------- | ------------------------------------- | ------------------------ |
+| Ark pay-per-use | `ark:deepseek-v4-1-flash-1214-261214` | `ARK_API_KEY`            |
+| Ark Agent Plan  | `ark-plan:deepseek-v4.1-flash-1214`   | `ARK_AGENT_PLAN_API_KEY` |
+
+Check `mb.registry.resolve(model)?.channel` before sending a request. This
+lookup is local. See the [Ark snapshot table](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#choosing-a-chat-snapshot)
+for Seed, Coze and DeepSeek IDs. On Bailian, use a
+[dated snapshot](https://github.com/hoobnn/modelbay/blob/main/packages/bailian/README.md#pinning-a-deepseek-snapshot)
+when you need the same revision across a rolling update.
+
+For [MiniMax function calls](https://github.com/hoobnn/modelbay/blob/main/packages/minimax/README.md#function-tools-in-the-sdk),
+pass `input.tools` and handle any `tool_calls` output in your application.
+Return each result with its `toolCallId` and keep the assistant's optional
+`continuation` with its calls.
+
 ## Keys
 
 Keys are supplied by the host and are never stored, logged or printed by the

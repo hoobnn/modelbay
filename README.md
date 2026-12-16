@@ -60,8 +60,9 @@ Video generation takes `input.prompt` with `video.generate`. For speech, use
 `audio.speech` with `input.text` and a speech model such as
 `doubao-speech:seed-tts-2.0`.
 
-See [`packages/modelbay/README.md`](packages/modelbay/README.md) for the full
-API and key names.
+See the [SDK guide](packages/modelbay/README.md) for the full API and key names,
+[how to select a billing channel](packages/modelbay/README.md#selecting-a-chat-model)
+and [how to handle MiniMax function calls](packages/minimax/README.md#function-tools-in-the-sdk).
 
 ## Skills over MCP
 
