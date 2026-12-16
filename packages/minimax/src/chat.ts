@@ -13,6 +13,7 @@ import {
 } from '@modelbay/core'
 import { chatMessages, imageDataUrl } from '@modelbay/shared'
 import { z } from 'zod'
+import { chatTools, toolHistory, toolOutput } from './chat-tools'
 import { withFiles } from './files'
 import { asJson, arr, requestJson, type Json } from './http'
 import { sensitive, usage } from './util'
@@ -88,6 +89,7 @@ export async function chat(
 ): Promise<SubmitResult> {
   const input = request.input
   const extra = chatOptions(input, spec)
+  const tools = chatTools(input, spec)
   const vision = spec?.features?.includes('vision') ?? false
   const maxImages = spec?.limits?.references?.max
   if (maxImages !== undefined) {
@@ -109,11 +111,15 @@ export async function chat(
       // Schema 用了 zod 不支持的写法时只检查是不是 JSON
     }
   }
-  const messages = await chatMessages(input.messages, (ref) => {
+  const content = await chatMessages(input.messages, (ref) => {
     if (!vision) throw new ProviderError('invalid_input', '当前模型不支持图片输入')
     const image = spec?.limits?.media?.image
     return imageData(ctx, ref, image?.maxMB, image?.mime)
   })
+  const messages = content.map((message, index) => ({
+    ...message,
+    ...toolHistory(input.messages[index]!, model),
+  }))
   if (input.jsonSchema)
     messages.unshift({
       role: 'system',
@@ -123,6 +129,14 @@ export async function chat(
     ...extra,
     model,
     messages,
+    ...(tools.length
+      ? {
+          tools: tools.map(({ name, description, parameters }) => ({
+            type: 'function',
+            function: { name, description, parameters },
+          })),
+        }
+      : {}),
     stream: false,
     reasoning_split: true,
   }
@@ -135,6 +149,16 @@ export async function chat(
   )
     throw new ProviderError('content_policy', 'MiniMax 内容审核未通过')
   const text = asJson(choice.message).content
+  const output = toolOutput(choice, tools, model)
+  if (output)
+    return {
+      state: 'succeeded',
+      outputs: [
+        ...(typeof text === 'string' && text ? [{ type: 'text' as const, text }] : []),
+        output,
+      ],
+      usage: usage(result),
+    }
   if (typeof text !== 'string' || !text)
     throw new ProviderError('unknown', 'MiniMax 响应缺少文本', { retryable: false })
   let value: unknown
