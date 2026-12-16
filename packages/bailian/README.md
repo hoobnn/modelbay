@@ -31,9 +31,11 @@ it reads `BAILIAN_TOKEN_PLAN_API_KEY` and sends to
 are declared `agentOnly`: the Token Plan terms limit them to interactive use inside coding and
 agent tools.
 
-For DeepSeek V4.1 Flash, select `deepseek-v4.1-flash` to follow the rolling
+## Pinning a DeepSeek snapshot
+
+For DeepSeek V4.1 Flash, select `bailian:deepseek-v4.1-flash` to follow the rolling
 version. [Bailian's model page](https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash)
-lists the current snapshot as 1017 as of December 16, 2026 and schedules
+lists the current snapshot as 1017 as of December 16, 2026 and estimates
 the switch to 1214 for December 22, 2026. To pin a snapshot across the
 change, use the complete ID with its channel, for example
 `bailian:deepseek-v4.1-flash-1017` or `bailian-plan:deepseek-v4.1-flash-1214`.
