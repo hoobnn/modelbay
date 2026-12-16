@@ -18,11 +18,27 @@ the plan explicitly. The plan adapter also translates the pay-per-use ID on
 a shared declaration. It rejects known models that lack a plan entry and
 passes through custom endpoint IDs.
 
-For plan-only chat models, use `ark-plan:minimax-m4` or
-`ark-plan:deepseek-v4.1-flash-1214` with an eligible subscription. Check the
+Use `ark-plan:minimax-m4` for plan-only chat. Check the
 [Agent Plan catalog](https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview)
 for tier and input support. The [retirement notice](https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh)
 gives a shutdown date for `ark-plan:kimi-k3`. Migrate to `ark-plan:kimi-k3.1-pro`.
+
+## Choosing a chat snapshot
+
+| Model                            | Pay-per-use ID                                | Agent Plan ID                       |
+| -------------------------------- | --------------------------------------------- | ----------------------------------- |
+| Doubao Seed 2.2 Turbo            | `ark:doubao-seed-2-2-turbo-261215`            | —                                   |
+| Coze 2.2 Turbo                   | `ark:coze-2-2-turbo-261215`                   | —                                   |
+| DeepSeek V4.1 Flash 1214         | `ark:deepseek-v4-1-flash-1214-261214`         | `ark-plan:deepseek-v4.1-flash-1214` |
+| DeepSeek V4.1 Flash 1214 Economy | `ark:deepseek-v4-1-flash-1214-economy-261214` | —                                   |
+
+The [Ark catalog](https://docs.volcengine.com/docs/ark/model-list?lang=zh)
+lists separate pay-per-use IDs for the standard and Economy snapshots.
+The [Agent Plan catalog](https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview)
+also lists the rolling `ark-plan:deepseek-v4.1-flash` as updated to 1214.
+To pin the older October snapshot, use `ark:deepseek-v4-1-flash-261017`.
+The two Turbo models use fixed sampling settings, so the adapter omits
+`temperature` and `top_p` on both Chat Completions and Responses requests.
 
 ## Capabilities and endpoints
 
@@ -41,6 +57,10 @@ gives a shutdown date for `ark-plan:kimi-k3`. Migrate to `ark-plan:kimi-k3.1-pro
 The SDK polls video tasks with `runJob()` from `modelbay`. The adapter
 returns `{ state: 'pending', remoteId, pollAfterMs: 5000 }` and parses
 `queued` / `running` / `succeeded` / `failed` / `cancelled` / `expired`.
+
+[Seed-World](https://docs.volcengine.com/docs/ark/seed-world-1-0?lang=zh)
+requires an invitation and a live interactive session. Modelbay's
+`video.generate` tasks do not support it.
 
 On `ark-plan`, `audio.speech` uses `doubao-seed-tts-2.0` and the plan key.
 It delegates synthesis to the Doubao Speech implementation, selecting

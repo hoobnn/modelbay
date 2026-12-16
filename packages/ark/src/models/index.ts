@@ -19,6 +19,7 @@ import deepseekV4Flash from './deepseek-v4-flash'
 import deepseekV4Pro from './deepseek-v4-pro'
 import deepseekV41Flash from './deepseek-v4-1-flash'
 import deepseekV41Flash1214 from './deepseek-v4-1-flash-1214'
+import deepseekV41Flash1214Economy from './deepseek-v4-1-flash-1214-economy'
 import deepseekV41FlashEconomy from './deepseek-v4-1-flash-economy'
 import glm53 from './glm-5-3'
 import glm53Flash from './glm-5-3-flash'
@@ -32,6 +33,8 @@ import doubaoSeed21Pro260628 from './doubao-seed-2-1-pro-260628'
 import doubaoSeed21Pro260915 from './doubao-seed-2-1-pro-260915'
 import doubaoSeed21Lite260915 from './doubao-seed-2-1-lite-260915'
 import doubaoSeed21Turbo260628 from './doubao-seed-2-1-turbo-260628'
+import doubaoSeed22Turbo261215 from './doubao-seed-2-2-turbo-261215'
+import coze22Turbo261215 from './coze-2-2-turbo-261215'
 import doubaoSeedream50260128 from './doubao-seedream-5-0-260128'
 import doubaoSeedream40260415 from './doubao-seedream-4-0-260415'
 import glm54 from './glm-5-4'
@@ -58,6 +61,7 @@ export {
   deepseekV4Pro,
   deepseekV41Flash,
   deepseekV41Flash1214,
+  deepseekV41Flash1214Economy,
   deepseekV41FlashEconomy,
   glm53,
   glm53Flash,
@@ -71,6 +75,8 @@ export {
   doubaoSeed21Pro260915,
   doubaoSeed21Lite260915,
   doubaoSeed21Turbo260628,
+  doubaoSeed22Turbo261215,
+  coze22Turbo261215,
   doubaoSeedream50260128,
   doubaoSeedream40260415,
   glm54,
@@ -86,6 +92,8 @@ export const all: ModelDeclaration[] = [
   doubaoSeed21Pro260915,
   doubaoSeed21Lite260915,
   doubaoSeed21Turbo260628,
+  doubaoSeed22Turbo261215,
+  coze22Turbo261215,
   arkCodeLatest,
   doubaoSeed20Mini,
   doubaoSeed21Lite,
@@ -96,6 +104,7 @@ export const all: ModelDeclaration[] = [
   deepseekV4Pro,
   deepseekV41Flash,
   deepseekV41Flash1214,
+  deepseekV41Flash1214Economy,
   deepseekV41FlashEconomy,
   glm54,
   glm53,

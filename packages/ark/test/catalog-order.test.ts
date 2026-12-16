@@ -14,10 +14,14 @@ describe('方舟目录顺序', () => {
       'doubao-seed-2-1-pro-260915',
       'doubao-seed-2-1-lite-260915',
       'doubao-seed-2-1-turbo-260628',
+      'doubao-seed-2-2-turbo-261215',
+      'coze-2-2-turbo-261215',
       'doubao-seed-evolving',
       'deepseek-v4-flash-ga-260731',
       'deepseek-v4-pro-ga-260813',
       'deepseek-v4-1-flash-261017',
+      'deepseek-v4-1-flash-1214-261214',
+      'deepseek-v4-1-flash-1214-economy-261214',
       'deepseek-v4-1-flash-economy-261017',
       'glm-5-4-261123',
       'glm-5-3-flash-260828',
@@ -75,6 +79,27 @@ describe('方舟目录顺序', () => {
     expect(defaults('ark', 'image.generate' as never)).toBe('doubao-seedream-5-5-261028')
     expect(defaults('ark', 'video.generate' as never)).toBe('doubao-seedance-2-5-260628')
   })
+})
+
+it('DeepSeek 1214 共用声明，按量的最大输入和联网参数不泄漏到套餐', () => {
+  const flash = allModels.find((item) => item.id === 'deepseek-v4.1-flash-1214')!
+  const info = (channel: string) =>
+    toModelInfo(
+      flash,
+      flash.channels.find((ref) => ref.channel === channel),
+    )
+  const api = info('ark')
+  const plan = info('ark-plan')
+  expect(api).toMatchObject({
+    contextWindow: 1048576,
+    maxInputTokens: 1048576,
+    maxOutputTokens: 393216,
+  })
+  expect(api.agentOnly).toBeUndefined()
+  expect(plan).toMatchObject({ contextWindow: 1024000, maxOutputTokens: 384000, agentOnly: true })
+  expect(plan.maxInputTokens).toBeUndefined()
+  expect(api.optionsSchema?.properties).toHaveProperty('web_search')
+  expect(plan.optionsSchema?.properties ?? {}).not.toHaveProperty('web_search')
 })
 
 describe('方舟自定义对话模型的渠道差异', () => {

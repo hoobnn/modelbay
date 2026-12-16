@@ -398,6 +398,8 @@ export interface ModelLimits {
   speech?: SpeechLimits
   /** false 表示不支持调温，表单隐藏，宿主不传 */
   temperature?: false
+  /** false 表示核采样阈值固定，宿主不传 top_p。 */
+  topP?: false
   /** false 表示视频不能选择是否生成音频，表单隐藏，宿主不传 */
   audio?: boolean
 }
