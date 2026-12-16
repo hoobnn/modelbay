@@ -8,6 +8,7 @@ import {
   isSelectable,
   lifecycleNotice,
   missingSecrets,
+  ProviderError,
   resolveModel,
   selectDefaultModel,
   toBase64,
@@ -246,7 +247,7 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
 
   /**
    * 按模型选适配器：`渠道:ID` 前缀直接定渠道（如 `ark-plan:`）；
-   * 不带前缀时看声明在哪些渠道，优先默认适配器，其次配了 key 的渠道。
+   * 不带前缀时先看该 ID 是否绑定原有渠道，否则优先默认适配器，其次配了 key 的渠道。
    */
   function adapterFor(model: string): PlatformAdapter | undefined {
     const colon = model.indexOf(':')
@@ -260,6 +261,15 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
     const declared =
       models.find((item) => item.id === model) ?? resolveModel(models, model)?.declaration
     if (!declared) return fallback
+    // 绑定 ID 不能因新增同型号的按量渠道而改用另一把 key。缺套餐 key 时由原适配器报错。
+    const bound = declared.channels.find(
+      (entry) => entry.bindUnprefixedId && (entry.id === model || declared.canonicalId === model),
+    )
+    if (bound) {
+      const adapter = pool.find((item) => item.channels.includes(bound.channel))
+      if (!adapter) throw new ProviderError('unavailable', `渠道 ${bound.channel} 没有注册适配器`)
+      return adapter
+    }
     const candidates = pool.filter((item) =>
       declared.channels.some((entry) => item.channels.includes(entry.channel)),
     )

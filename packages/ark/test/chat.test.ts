@@ -23,6 +23,23 @@ const chat = (model: string, input: Record<string, unknown>, usage?: 'agent') =>
   ({ capability: 'text.chat', model, input, ...(usage ? { usage } : {}) }) as never
 
 describe('对话（按量）', () => {
+  it.each(['doubao-seed-2-2-turbo-261215', 'coze-2-2-turbo-261215'])(
+    '%s 不传固定采样参数，保留其他选项',
+    async (model) => {
+      const { ctx, body } = fakeContext([say('ok')])
+      const input = {
+        messages: user,
+        temperature: 0.2,
+        extra: { top_p: 0.4, thinking: { type: 'disabled' } },
+      }
+      await arkAdapter.submit(chat(model, input), ctx)
+      expect(body()).toMatchObject({ model, thinking: { type: 'disabled' } })
+      expect(body()).not.toHaveProperty('temperature')
+      expect(body()).not.toHaveProperty('top_p')
+      expect(input.extra.top_p).toBe(0.4)
+    },
+  )
+
   it('流式请求体、JSON Schema、用量归一化，并回调 ctx.stream', async () => {
     const { ctx, body } = fakeContext([
       say('{"answer":42}', { prompt_tokens: 3, completion_tokens: 8 }),

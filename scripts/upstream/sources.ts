@@ -121,6 +121,9 @@ export const SOURCES: PlatformSources[] = [
       'doubao-seed3d-2-0-260328',
       'hyper3d-gen2-260112',
       'hitem3d-2-0-251223',
+      // 2026-12-16 核对 https://docs.volcengine.com/docs/ark/seed-world-1-0?lang=zh
+      // 邀测中的实时世界需要创建世界并建立交互会话，不能通过 Seedance 异步任务生成。
+      'doubao-seed-world-1-0-preview-261215',
       // 方舟同步音频生成、分轨和翻配使用独立 API，当前未接入。
       'doubao-seed-audio-1-5-261128',
       // 第三方模型的旧快照：deepseek-v4-1-flash-260910 已有更新的 261017；deepseek-v4-pro-260425 在第十批下线公告里

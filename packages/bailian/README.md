@@ -32,8 +32,10 @@ are declared `agentOnly`: the Token Plan terms limit them to interactive use ins
 agent tools.
 
 For DeepSeek V4.1 Flash, select `deepseek-v4.1-flash` to follow the rolling
-version. To pin a [snapshot](https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash),
-use the complete ID with its channel, for example
+version. [Bailian's model page](https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash)
+lists the current snapshot as 1017 as of December 16, 2026 and schedules
+the switch to 1214 for December 22, 2026. To pin a snapshot across the
+change, use the complete ID with its channel, for example
 `bailian:deepseek-v4.1-flash-1017` or `bailian-plan:deepseek-v4.1-flash-1214`.
 Both snapshots keep their suffix on both channels.
 

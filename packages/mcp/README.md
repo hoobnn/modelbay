@@ -26,6 +26,9 @@ Ark has two billing channels. Prefix the model with `ark-plan:` to use the Agent
 (`ARK_AGENT_PLAN_API_KEY`, `/api/plan/v3`) and `ark:` for pay-per-use (`ARK_API_KEY`). A model
 without a prefix goes to the channel it is declared in, preferring pay-per-use when both keys are
 set. With only a plan key configured, the MCP service defaults to the plan channel.
+For compatibility, the previously plan-only ID `deepseek-v4.1-flash-1214`
+still requires the plan key. Use `ark:deepseek-v4-1-flash-1214-261214`
+for pay-per-use or `ark-plan:deepseek-v4.1-flash-1214` for Agent Plan.
 
 For Bailian chat, `bailian-plan:qwen4-max` uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
 Token Plan keys are for interactive use inside coding and agent tools only, so plan models are
