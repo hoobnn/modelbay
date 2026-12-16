@@ -213,9 +213,11 @@ export function candidatePrefixes(input: AuditInput): Set<string> {
 }
 
 const FILE_LIKE = /\.(md|png|jpe?g|gif|svg|html?|json|ya?ml|py|js|ts|mp[34]|wav|zip)$/i
+const MODEL_ID_COLUMN = /^(?:模型\s*ID(?:\s*[(（]Model\s+ID[)）])?|Model\s+ID)$/i
 
 /**
  * 记号像不像模型 ID：含字母和连接符、前缀在候选前缀里、不是文件名。
+ * 只有明确标为 Model ID 的整格值可省略前缀白名单，让新系列的首个型号也能被发现。
  *
  * 默认要求带版本号（数字），免得把文档路径、栏目名当成模型；
  * 有些平台的模型 ID 不带数字（OpenAI 的 `gpt-transcribe`），由平台配置的
@@ -223,7 +225,7 @@ const FILE_LIKE = /\.(md|png|jpe?g|gif|svg|html?|json|ya?ml|py|js|ts|mp[34]|wav|
  */
 export function isCandidateId(
   token: string,
-  prefixes: Set<string>,
+  prefixes: Set<string> | undefined,
   lowercaseOnly = false,
   digitless: Set<string> = new Set(),
 ): boolean {
@@ -233,7 +235,7 @@ export function isCandidateId(
   if (!/[a-z]/i.test(token) || !/[-.]/.test(token)) return false
   if (FILE_LIKE.test(token)) return false
   const word = /^[a-z]+/.exec(lower(token))?.[0]
-  if (word === undefined || !prefixes.has(word)) return false
+  if (word === undefined || (prefixes && !prefixes.has(word))) return false
   if (!/\d/.test(token) && !digitless.has(word)) return false
   return true
 }
@@ -286,6 +288,8 @@ const CAPABILITY_HINTS: [RegExp, string][] = [
 
 /** 从行文本、表头、所在小节由近到远猜能力，只用来填骨架，必须人工核对。 */
 export function guessCapability(row: Row, label = ''): string | undefined {
+  // 实时交互结束后的录制视频是会话产物，不能据此生成 video.generate 声明。
+  if (row.path.some((heading) => /世界生成|world generation/i.test(heading.text))) return undefined
   const contexts = [
     label,
     relevantText(row),
@@ -372,6 +376,7 @@ function needsLifecycleChange(
 export function audit(input: AuditInput): Gap[] {
   const gaps: Gap[] = []
   const prefixes = candidatePrefixes(input)
+  const excluded = new Set((input.excludePrefixes ?? []).map(lower))
   const lowercaseOnly = input.declared.every((model) =>
     model.channels.every((ref) => ref.id === lower(ref.id)),
   )
@@ -515,6 +520,9 @@ export function audit(input: AuditInput): Gap[] {
         row.path.some((heading) => LEGACY_SECTION.test(heading.text)) ||
         (row.header.length > 0 && explicitlyRetired(row))
       const text = legacy ? relevantText(row) : row.raw
+      const idColumn = row.header.findIndex((header) => MODEL_ID_COLUMN.test(header))
+      const cell = idColumn < 0 ? '' : plainText(row.cells[idColumn] ?? '')
+      const explicitId = excluded.has(/^[a-z]+/.exec(lower(cell))?.[0] ?? '') ? '' : cell
       for (const { id, product, label } of catalogMentions(row, text, isModelId)) {
         const name = lower(id)
         const target = aliases?.get(name)
@@ -545,7 +553,7 @@ export function audit(input: AuditInput): Gap[] {
           (product && declaredStems.has(name)) ||
           skipped.has(name) ||
           candidates.has(key) ||
-          !isCandidateId(id, prefixes, lowercaseOnly, digitless)
+          !isCandidateId(id, id === explicitId ? undefined : prefixes, lowercaseOnly, digitless)
         ) {
           continue
         }

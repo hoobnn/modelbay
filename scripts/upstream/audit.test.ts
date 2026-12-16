@@ -498,6 +498,36 @@ describe('列表对账', () => {
     expect(isCandidateId('other-1', prefixes)).toBe(false)
   })
 
+  it('模型 ID 列可发现全新系列，不把链接、说明或被排除的前缀当成型号', () => {
+    const catalog: Snapshot = {
+      url: 'https://x/list',
+      role: 'list',
+      channel: 'c',
+      markdown: [
+        '# 文本生成能力',
+        '| **模型 ID（Model ID）** | 说明 |',
+        '| --- | --- |',
+        '| [coze-2-2-turbo-261215](/docs/page-3) | coze-2-guide |',
+        '| `ignore-4` | 新 |',
+        '| changelog-1.md | 参考 |',
+        '| guide-2 说明 | 参考 |',
+        '| future-model | 缺少数字 |',
+        '',
+        'coze-3-guide',
+      ].join('\n'),
+    }
+    expect(run([catalog], [], { excludePrefixes: ['ignore'] })).toMatchObject([
+      { kind: 'undeclared', id: 'coze-2-2-turbo-261215', capability: 'text.chat' },
+    ])
+  })
+
+  it('实时世界的录制视频不能作为普通视频生成的能力依据', () => {
+    const rows = parseRows(
+      '# 世界生成能力（beta）\n| 模型 ID | 输出 |\n| --- | --- |\n| seed-1 | 交互后录制视频 |',
+    )
+    expect(guessCapability(rows[0]!)).toBeUndefined()
+  })
+
   it('厂商前缀写法（百炼的「厂商/模型」）也算候选 ID', () => {
     const prefixes = new Set(['kimi'])
     expect(isCandidateId('kimi/kimi-k3', prefixes)).toBe(true)
