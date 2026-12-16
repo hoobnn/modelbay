@@ -5,7 +5,7 @@
  * 与模型有关的部分（可选模型 ID、默认值、时长 / 分辨率 / 画幅等上下限、生命周期提示）
  * 由 `@modelbay/mcp` 在运行时从 `ModelDeclaration` 派生，改声明就跟着变。
  */
-import type { ToolSpec } from '@modelbay/core'
+import { ProviderError, type ToolSpec } from '@modelbay/core'
 
 /** 去掉适配器自己渠道的 `minimax:` 前缀（native 路由没有通用的 model 解析） */
 const channelModel = (model: unknown): string | undefined =>
@@ -25,17 +25,29 @@ export const minimaxTools: ToolSpec[] = [
     name: 'chat',
     capability: 'text.chat',
     description:
-      '调用 MiniMax Chat Completions，返回最终回答。history 提供历史消息，images 随本轮 prompt 发送，工具不保存对话。\n' +
+      '调用 MiniMax Chat Completions，返回最终回答。history 提供历史消息，images 随本轮 prompt 发送，工具不保存对话。自定义函数调用请用 SDK 的 input.tools。\n' +
       'thinking.type 和 reasoning_effort 以模型声明为准。仅在模型支持时发送采样参数，temperature 用于关闭思考时，top_p 用于开启思考时。parameters 可传其他上游参数。\n',
-    mapArguments: ({ parameters, thinking, reasoning_effort, top_p, ...args }) => ({
-      ...args,
-      extra: {
-        ...(parameters && typeof parameters === 'object' ? parameters : {}),
-        ...(thinking !== undefined ? { thinking } : {}),
-        ...(reasoning_effort !== undefined ? { reasoning_effort } : {}),
-        ...(top_p !== undefined ? { top_p } : {}),
-      },
-    }),
+    mapArguments({ parameters, thinking, reasoning_effort, top_p, ...args }) {
+      const options = parameters && typeof parameters === 'object' ? parameters : {}
+      if (
+        ['tools', 'tool_choice', 'toolChoice'].some(
+          (key) => Object.hasOwn(args, key) || Object.hasOwn(options, key),
+        )
+      )
+        throw new ProviderError(
+          'invalid_input',
+          'MiniMax MCP chat 只返回最终回答，自定义函数调用请使用 SDK 的 input.tools',
+        )
+      return {
+        ...args,
+        extra: {
+          ...options,
+          ...(thinking !== undefined ? { thinking } : {}),
+          ...(reasoning_effort !== undefined ? { reasoning_effort } : {}),
+          ...(top_p !== undefined ? { top_p } : {}),
+        },
+      }
+    },
     inputSchema: {
       type: 'object',
       title: 'chatArguments',
