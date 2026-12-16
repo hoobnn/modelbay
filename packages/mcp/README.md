@@ -26,8 +26,8 @@ Ark has two billing channels. Prefix the model with `ark-plan:` to use the Agent
 (`ARK_AGENT_PLAN_API_KEY`, `/api/plan/v3`) and `ark:` for pay-per-use (`ARK_API_KEY`). A model
 without a prefix goes to the channel it is declared in, preferring pay-per-use when both keys are
 set. With only a plan key configured, the MCP service defaults to the plan channel.
-For compatibility, the previously plan-only ID `deepseek-v4.1-flash-1214`
-still requires the plan key. Use `ark:deepseek-v4-1-flash-1214-261214`
+For compatibility, both `deepseek-v4.1-flash-1214` and its canonical ID
+`volc/deepseek-v4.1-flash-1214` still require the plan key. Use `ark:deepseek-v4-1-flash-1214-261214`
 for pay-per-use or `ark-plan:deepseek-v4.1-flash-1214` for Agent Plan.
 
 For Bailian chat, `bailian-plan:qwen4-max` uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
@@ -40,8 +40,8 @@ host through environment variables. Local discovery, help and `list_declared_mod
 without a key. Calls that need a provider check for missing credentials before submission.
 The installed server's `tools/list` shows the available tools. For example, MiniMax `chat`
 uses Chat Completions and accepts `prompt`, `history`, `images` and model-specific reasoning options.
-For MiniMax function calls, use the [SDK tool loop](https://github.com/hoobnn/modelbay/tree/main/packages/minimax#function-tools-in-the-sdk).
-MCP `chat` returns a final answer and rejects custom tools, including those in `parameters`.
+For MiniMax function calls, use the [SDK example](https://github.com/hoobnn/modelbay/blob/main/packages/minimax/README.md#function-tools-in-the-sdk).
+MiniMax MCP `chat` returns a final answer and rejects custom tools, including those in `parameters`.
 
 ### Node-only capabilities
 
