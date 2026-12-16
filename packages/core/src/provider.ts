@@ -20,26 +20,26 @@ export type Capability = z.infer<typeof Capability>
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant' | 'tool'
-  /** 文本，或文本与图片混排；tool 消息是工具结果的文本 */
+  /** Text or a mix of text and images. Use a string for a tool result. */
   content: string | Array<{ type: 'text'; text: string } | { type: 'image'; image: AssetRef }>
-  /** assistant：这一步模型发起的工具调用 */
+  /** Calls requested by the assistant in this turn, including any parallel calls. */
   toolCalls?: ChatToolCall[]
-  /** 平台要求原样回传的思考续传字段，不作为助手正文显示。 */
+  /** Replay this state with the same model's assistant message. Keep it out of displayed text. */
   continuation?: { model: string; reasoningContent?: string; encryptedContent?: string }
-  /** tool：回应的是哪一次调用 */
+  /** ID of the call answered by this tool result. */
   toolCallId?: string
-  /** tool：被调用的工具名 */
+  /** Name of the function that produced this tool result. */
   toolName?: string
 }
 
-/** 模型可以调用的工具：参数用 JSON Schema 描述 */
+/** A host function whose parameters are described by a JSON Schema. */
 export interface ChatTool {
   name: string
   description: string
   parameters: Record<string, unknown>
 }
 
-/** 模型发起的一次工具调用 */
+/** A function call requested by the model. The host decides whether to execute it. */
 export interface ChatToolCall {
   id: string
   name: string
@@ -49,10 +49,11 @@ export interface ChatToolCall {
 export interface CapabilityInputs {
   'text.chat': {
     messages: ChatMessage[]
-    /** 要求按 JSON Schema 输出结构化结果 */
+    /** JSON Schema for the structured answer. */
     jsonSchema?: Record<string, unknown>
-    /** 可调用的工具（只发给声明了 tools 特性的模型）；模型要调用时输出 tool_calls */
+    /** Functions available to models with the `tools` feature. Requests appear in `tool_calls` outputs. */
     tools?: ChatTool[]
+    /** Tool selection policy. Support for a forced call varies by provider. */
     toolChoice?: 'auto' | 'none' | 'required'
     temperature?: number
     maxTokens?: number
@@ -135,7 +136,7 @@ export type CapabilityInput<C extends Capability> = CapabilityInputs[C] & {
 export type ProviderOutput =
   | { type: 'text'; text: string }
   | { type: 'json'; value: unknown }
-  /** text.chat 带 tools 时：模型要调用的工具（可能同时有一段 text） */
+  /** Calls for the host to handle. The same turn can also include a separate text output. */
   | { type: 'tool_calls'; calls: ChatToolCall[]; continuation?: ChatMessage['continuation'] }
   | {
       type: 'file'
@@ -244,7 +245,7 @@ export interface MediaRequirement {
   minDuration?: number
   /** 单段时长上限（秒） */
   maxDuration?: number
-  /** 同类素材中至少要有一段达到此时长（秒），其他段仍按 minDuration 校验。 */
+  /** At least one clip must reach this duration in seconds. Each clip still has to meet `minDuration`. */
   minDurationForOne?: number
   /** 同类素材合计时长上限（秒） */
   totalDurationMax?: number
@@ -400,7 +401,7 @@ export interface ModelLimits {
   speech?: SpeechLimits
   /** false 表示不支持调温，表单隐藏，宿主不传 */
   temperature?: false
-  /** false 表示核采样阈值固定，宿主不传 top_p。 */
+  /** Omit `top_p` when false because the model fixes the sampling threshold. */
   topP?: false
   /** false 表示视频不能选择是否生成音频，表单隐藏，宿主不传 */
   audio?: boolean

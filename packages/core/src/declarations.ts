@@ -41,7 +41,7 @@ export interface Lifecycle {
 export interface ChannelRef {
   channel: string
   id: string
-  /** MCP 收到无前缀的本渠道 ID 或规范 ID 时固定走本渠道，保留原有的计费路径。 */
+  /** Route this unprefixed ID and the canonical ID to this billing channel in MCP. */
   bindUnprefixedId?: true
   endpoint?: string
   limits?: ModelLimits
