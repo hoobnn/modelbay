@@ -207,7 +207,7 @@ export const arkTools: ToolSpec[] = [
     name: 'generate_video',
     description:
       '调用火山方舟 Seedance 生成视频，也可传完整模型或 Endpoint ID。本地参考视频/音频需改用 ali-bailian 的 generate_video（自动上传）。\n' +
-      '支持文生、首帧、首尾帧、多模态参考；编辑任务可在 prompt 明确写视频编辑或延长意图。\n' +
+      '支持文生、首帧、首尾帧、多模态参考。编辑时在 prompt 中指明待编辑的视频，辅助片段按普通参考视频处理。延长任务请明确说明延长方向。\n' +
       '图片支持本地路径/URL，参考视频和音频须公网 URL 或 asset://ID；本工具不上传本地视频/音频。\n' +
       '具体素材数量、时长、分辨率由模型校验。parameters 透传官方顶层选项：draft、return_last_frame、service_tier、execution_expires_after、output_format、omni_reference_task_type、adaptive_duration，其余字段会报错。\n' +
       'draft=true 须用 480p，Draft ID 自 created_at 起有效，2026-10-28 10:00(UTC+8)起创建的为 14 天、此前 7 天；本工具尚不支持 content.draft_task 转正式成片。\n' +
