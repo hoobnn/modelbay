@@ -66,7 +66,14 @@ export interface ChatCall {
 }
 
 export async function chatCompletion(call: ChatCall): Promise<SubmitResult> {
-  const { ctx, input, apiKey: key, label } = call
+  const { ctx, apiKey: key, label } = call
+  const input = { ...call.input }
+  const limits = call.declaration?.limits
+  if (limits?.temperature === false) delete input.temperature
+  if (limits?.topP === false && input.extra) {
+    input.extra = { ...input.extra }
+    delete input.extra.top_p
+  }
   if (!input.messages.length) throw new ProviderError('invalid_input', `对话至少需要一条消息`)
   const messages: TransportMessages = {
     cancelled: `${label}请求已取消`,

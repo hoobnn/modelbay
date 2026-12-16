@@ -85,7 +85,7 @@ describe('方舟 MCP 按渠道路由', () => {
   })
 
   it.each(['minimax-m4', 'deepseek-v4.1-flash-1214'])(
-    '不带前缀的套餐专属模型 %s 走套餐',
+    '原套餐 ID %s 不带前缀仍走套餐',
     async (model) => {
       const { handlers, captured } = handlersWith(BOTH)
       const res = await handlers.callTool('chat', { model, prompt: 'hi' })
@@ -93,6 +93,59 @@ describe('方舟 MCP 按渠道路由', () => {
       expect(captured).toEqual([
         { url: expect.stringContaining('/api/plan/v3'), auth: 'Bearer plan-key', model },
       ])
+    },
+  )
+
+  it.each([
+    'doubao-seed-2-2-turbo-261215',
+    'coze-2-2-turbo-261215',
+    'deepseek-v4-1-flash-1214-261214',
+    'deepseek-v4-1-flash-1214-economy-261214',
+  ])('按量对话保留完整快照 ID %s', async (model) => {
+    const { handlers, captured } = handlersWith(BOTH)
+    const res = await handlers.callTool('chat', { model: `ark:${model}`, prompt: 'hi' })
+    expect(res.isError).toBeFalsy()
+    expect(captured).toEqual([
+      { url: expect.stringContaining('/api/v3/chat/completions'), auth: 'Bearer api-key', model },
+    ])
+  })
+
+  it('DeepSeek 1214 允许显式切换渠道，不把标准版和经济版混用', async () => {
+    const { handlers, captured } = handlersWith(BOTH)
+    for (const model of [
+      'ark-plan:deepseek-v4-1-flash-1214-261214',
+      'ark:deepseek-v4.1-flash-1214',
+    ]) {
+      expect((await handlers.callTool('chat', { model, prompt: 'hi' })).isError).toBeFalsy()
+    }
+    await expect(
+      handlers.callTool('chat', {
+        model: 'ark-plan:deepseek-v4-1-flash-1214-economy-261214',
+        prompt: 'hi',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(captured).toEqual([
+      {
+        url: expect.stringContaining('/api/plan/v3'),
+        auth: 'Bearer plan-key',
+        model: 'deepseek-v4.1-flash-1214',
+      },
+      {
+        url: expect.stringContaining('/api/v3'),
+        auth: 'Bearer api-key',
+        model: 'deepseek-v4-1-flash-1214-261214',
+      },
+    ])
+  })
+
+  it.each(['deepseek-v4.1-flash-1214', 'volc/deepseek-v4.1-flash-1214'])(
+    '只有按量密钥时，旧套餐 ID %s 不静默改走计费渠道',
+    async (model) => {
+      const { handlers, captured } = handlersWith({ ARK_API_KEY: 'api-key' })
+      await expect(handlers.callTool('chat', { model, prompt: 'hi' })).rejects.toMatchObject({
+        code: 'auth',
+      })
+      expect(captured).toEqual([])
     },
   )
 
