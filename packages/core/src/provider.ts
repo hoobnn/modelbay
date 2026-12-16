@@ -244,6 +244,8 @@ export interface MediaRequirement {
   minDuration?: number
   /** 单段时长上限（秒） */
   maxDuration?: number
+  /** 同类素材中至少要有一段达到此时长（秒），其他段仍按 minDuration 校验。 */
+  minDurationForOne?: number
   /** 同类素材合计时长上限（秒） */
   totalDurationMax?: number
   /** 参考视频总时长加输出时长之和的上限（秒） */

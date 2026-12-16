@@ -9,7 +9,9 @@ import {
   type AdapterContext,
   type AssetRef,
   type LoadedFile,
+  type MediaBatchCheck,
   type MediaRequirements,
+  mediaBatchProblems,
   mediaRequirementOf,
   mediaRequirementProblems,
 } from '@modelbay/core'
@@ -129,6 +131,7 @@ export async function videoReferences(
   const requirements = limits.requirements ?? platformRequirements(limits.platform)
   const title = limits.title ?? '当前模型'
   const totals = { video: 0, audio: 0 }
+  const durations: Record<'video' | 'audio', MediaBatchCheck['samples']> = { video: [], audio: [] }
   const content: Array<Record<string, unknown>> = []
   const uploads: Array<{ index: number; ref: AssetRef; file: LoadedFile }> = []
   let bytes = 0
@@ -138,8 +141,9 @@ export async function videoReferences(
     const label = LABELS[kind]
     if (!file.data.length) throw new ProviderError('invalid_input', `${label}不能是空文件`)
     // 与宿主运行前检查同一份声明：格式、大小、尺寸、时长、编码都在这里判。
+    const requirement = mediaRequirementOf(requirements, kind, limits.videoTask)
     const problems = mediaRequirementProblems(
-      mediaRequirementOf(requirements, kind, kind === 'video' ? limits.videoTask : undefined),
+      requirement,
       {
         mime: file.mime,
         size: file.data.length,
@@ -154,13 +158,31 @@ export async function videoReferences(
     )
     if (problems.length) throw new ProviderError('invalid_input', problems[0]!)
     if (kind !== 'image') {
+      // 总时长一旦越界就停止读文件，不必等到最后一段。
       totals[kind] += file.duration ?? 0
-      const total = mediaRequirementOf(requirements, kind)
-      if (total?.totalDurationMax !== undefined && totals[kind] > total.totalDurationMax)
+      if (
+        requirement?.totalDurationMax !== undefined &&
+        totals[kind] > requirement.totalDurationMax
+      )
         throw new ProviderError(
           'invalid_input',
-          `${label}总时长 ${totals[kind]} 秒，超过 ${title} 的 ${total.totalDurationMax} 秒上限，请缩短素材`,
+          `${label}总时长 ${totals[kind]} 秒，超过 ${title} 的 ${requirement.totalDurationMax} 秒上限，请缩短素材`,
         )
+    }
+    if (kind !== 'image' && requirement?.minDurationForOne !== undefined) {
+      // 只有读完同类素材后，才能判断是否存在满足任务要求的片段。
+      const samples = durations[kind]
+      samples.push({ sample: { duration: file.duration } })
+      if (samples.length === counts[kind]) {
+        const [problem] = mediaBatchProblems({
+          requirement: { minDurationForOne: requirement.minDurationForOne },
+          samples,
+          title,
+          label,
+          strict: limits.strict ?? true,
+        })
+        if (problem) throw new ProviderError('invalid_input', problem)
+      }
     }
     if (ark && kind === 'video') {
       uploads.push({ index: content.length, ref, file })

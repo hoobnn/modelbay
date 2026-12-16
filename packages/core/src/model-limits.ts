@@ -191,6 +191,14 @@ export function mediaRequirementsText(media: MediaRequirements | undefined): str
         requirement.maxDuration === undefined ? `每段至少 ${from} 秒` : `每段 ${from}–${to} 秒`,
       )
     }
+    if (requirement.totalDurationMax !== undefined)
+      parts.push(`合计不超过 ${requirement.totalDurationMax} 秒`)
+    if (kind === 'video') {
+      for (const [task, rule] of Object.entries(media.videoTasks ?? {})) {
+        if (rule.minDurationForOne !== undefined)
+          parts.push(`${task} 任务至少一段达到 ${rule.minDurationForOne} 秒`)
+      }
+    }
     if (parts.length) out.push(`${labels[kind]}：${parts.join('，')}`)
   }
   return out

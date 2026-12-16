@@ -88,6 +88,23 @@ describe('素材要求的判定', () => {
 })
 
 describe('同类素材的合计时长', () => {
+  it('一段达到任务时长即可，宽松模式在时长不全时交给上游判断', () => {
+    const checkGroup = (durations: (number | undefined)[], strict = false) =>
+      mediaBatchProblems({
+        requirement: { minDuration: 2, minDurationForOne: 4 },
+        samples: durations.map((duration) => ({ sample: { duration } })),
+        title,
+        label: '参考视频',
+        strict,
+      })
+    expect(checkGroup([2, 4])).toEqual([])
+    expect(checkGroup([2, 3])).toEqual(['示例模型 要求至少一段参考视频达到 4 秒'])
+    expect(checkGroup([2, undefined])).toEqual([])
+    expect(checkGroup([2, undefined], true).join()).toContain('缺少可读取的有效时长')
+    expect(checkGroup([1, 4]).join()).toContain('要求至少 2 秒')
+    expect(checkGroup([])).toEqual([])
+  })
+
   it('合计超过上限时按类别点名', () => {
     expect(
       mediaBatchProblems({

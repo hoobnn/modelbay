@@ -285,7 +285,7 @@ describe('视频校验', () => {
     })
   })
 
-  it('编辑任务的参考视频至少 4 秒', async () => {
+  it('仅有一段视频时，它必须满足待编辑视频的最低时长', async () => {
     const f = setup([], { duration: 3 })
     await expect(
       createArkAdapter(models, { uploadVideo: async () => 'https://x.volces.com/v.mp4' }).submit(
@@ -298,6 +298,62 @@ describe('视频校验', () => {
       ),
     ).rejects.toMatchObject({ code: 'invalid_input' })
   })
+
+  it.each([V25, 'ark:doubao-seedance-2-5-flash-261115'])(
+    '%s 编辑允许短辅助视频，保留素材顺序并在上传前拒绝无合格目标的组合',
+    async (model) => {
+      const submit = (durations: number[]) => {
+        const f = setup([{ id: 'edited' }])
+        const files = f.ctx.files!
+        const read = files.read
+        files.read = async (ref) => ({
+          ...(await read(ref)),
+          data: new Uint8Array([Number(ref.assetId)]),
+          duration: durations[Number(ref.assetId)],
+        })
+        const upload = vi.fn(
+          async (_ctx: AdapterContext, file: LoadedFile) =>
+            `https://x.volces.com/${file.data[0]}.mp4`,
+        )
+        const run = createArkAdapter(models, { uploadVideo: upload }).submit(
+          gen('video.generate', model, {
+            prompt: '编辑视频，替换背景',
+            references: durations.map((_, index) => ({ ...video, assetId: String(index) })),
+            extra: { omni_reference_task_type: 'edit' },
+          }),
+          f.ctx,
+        )
+        return { ...f, upload, run }
+      }
+      for (const durations of [
+        [2, 4],
+        [27, 3],
+      ]) {
+        const f = submit(durations)
+        await expect(f.run).resolves.toMatchObject({ state: 'pending' })
+        expect(f.body()).toMatchObject({
+          ratio: 'adaptive',
+          duration: -1,
+          content: [
+            { type: 'text' },
+            ...durations.map((_, index) => ({
+              video_url: { url: `https://x.volces.com/${index}.mp4` },
+            })),
+          ],
+        })
+      }
+      for (const durations of [
+        [2, 3.99],
+        [1.99, 5],
+        [28, 3],
+      ]) {
+        const f = submit(durations)
+        await expect(f.run).rejects.toMatchObject({ code: 'invalid_input' })
+        expect(f.upload).not.toHaveBeenCalled()
+        expect(f.fetch).not.toHaveBeenCalled()
+      }
+    },
+  )
 
   it('经 nodeOptions 注入 TOS 上传：读 settings，对象 key 前缀可配', async () => {
     const f = setup(

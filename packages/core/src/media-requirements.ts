@@ -287,18 +287,25 @@ export function mediaRequirementProblems(
   return problems
 }
 
-/** 一批同类素材的判定：逐条检查 + 合计时长检查 */
+/** 一批同类素材的判定，逐条检查后再检查整组的时长要求。 */
 export function mediaBatchProblems(batch: MediaBatchCheck): string[] {
   const problems = batch.samples.flatMap(({ sample, name }) =>
     mediaRequirementProblems(batch.requirement, sample, { ...batch, name: name ?? batch.name }),
   )
   const requirement = batch.requirement
   if (!requirement) return problems
-  const total = batch.samples.reduce(
-    (sum, { sample }) =>
-      sum + (finite(sample.duration) && sample.duration > 0 ? sample.duration : 0),
-    0,
+  const durations = batch.samples
+    .map(({ sample }) => sample.duration)
+    .filter((duration): duration is number => finite(duration) && duration > 0)
+  const minimum = requirement.minDurationForOne
+  if (
+    minimum !== undefined &&
+    batch.samples.length > 0 &&
+    (batch.strict || durations.length === batch.samples.length) &&
+    !durations.some((duration) => duration >= minimum)
   )
+    problems.push(`${batch.title} 要求至少一段${batch.label}达到 ${minimum} 秒`)
+  const total = durations.reduce((sum, duration) => sum + duration, 0)
   if (requirement.totalDurationMax !== undefined && total > requirement.totalDurationMax)
     problems.push(
       `${batch.label}总时长 ${num(total)} 秒，超过 ${batch.title} 的 ${requirement.totalDurationMax} 秒上限，请缩短素材`,
