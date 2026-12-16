@@ -5,7 +5,9 @@ export default {
   id: 'MiniMax-M3',
   title: 'MiniMax M3',
   capabilities: ['text.chat'],
-  features: ['vision', 'structured'],
+  // https://platform.minimax.cn/docs/api-reference/text-chat-openai （2026-12-16）
+  // ChatCompletionReq 的 model 枚举和 tools 字段，同一接口支持 function 工具。
+  features: ['vision', 'structured', 'tools'],
   // https://platform.minimax.cn/docs/api-reference/text-openai-api （2026-12-15）
   // Chat Completions 的 messages 含历史最多 200 张图，单张最大 10 MB。
   limits: {

@@ -40,6 +40,8 @@ host through environment variables. Local discovery, help and `list_declared_mod
 without a key. Calls that need a provider check for missing credentials before submission.
 The installed server's `tools/list` shows the available tools. For example, MiniMax `chat`
 uses Chat Completions and accepts `prompt`, `history`, `images` and model-specific reasoning options.
+For MiniMax function calls, use the [SDK tool loop](https://github.com/hoobnn/modelbay/tree/main/packages/minimax#function-tools-in-the-sdk).
+MCP `chat` returns a final answer and rejects custom tools, including those in `parameters`.
 
 ### Node-only capabilities
 

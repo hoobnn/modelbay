@@ -46,6 +46,59 @@ The adapter owns the wire model, messages, streaming and output options.
 `input.maxTokens` takes precedence over token limits in `extra`. Image inputs
 are checked against the selected declaration, including images in history.
 
+### Function tools in the SDK
+
+Pass `input.tools` to a [Chat Completions model](https://platform.minimax.cn/docs/api-reference/text-chat-openai)
+with the `tools` feature. The model can request several calls in a single turn.
+Your application decides which calls to run. Keep any assistant text, the
+`calls` array and the optional `continuation` together in the next request.
+Add one tool message per call, matching each result by ID. Keep `continuation`
+out of the displayed answer. See the [multi-turn guide](https://platform.minimax.cn/docs/guides/text-generation).
+
+This example uses the adapter and context above. It supplies the opening hours
+from a known local value and asks for a final answer.
+
+```ts
+import type { ChatMessage } from 'modelbay'
+
+const messages: ChatMessage[] = [{ role: 'user', content: 'When is the shop open?' }]
+const tools = [{
+  name: 'shop_hours',
+  description: 'Return the opening hours for this shop.',
+  parameters: { type: 'object', properties: {}, additionalProperties: false },
+}]
+const chat = { capability: 'text.chat', model: 'minimax:MiniMax-M4' } as const
+const first = await minimaxAdapter.submit({ ...chat, input: { messages, tools } }, ctx)
+if (first.state === 'succeeded') {
+  const step = first.outputs.find((part) => part.type === 'tool_calls')
+  const text = first.outputs.find((part) => part.type === 'text')
+  if (step) {
+    messages.push({
+      role: 'assistant',
+      content: text?.text ?? '',
+      toolCalls: step.calls,
+      continuation: step.continuation,
+    })
+    for (const call of step.calls) {
+      if (call.name !== 'shop_hours') throw new Error('Unexpected function')
+      messages.push({ role: 'tool', toolCallId: call.id, content: 'Daily, 9 am to 6 pm' })
+    }
+    const final = await minimaxAdapter.submit(
+      { ...chat, input: { messages, tools, toolChoice: 'none' } },
+      ctx,
+    )
+    if (final.state === 'succeeded') console.log(final.outputs)
+  } else {
+    console.log(text?.text)
+  }
+}
+```
+
+With `toolChoice: 'auto'` or no choice, the model decides whether to call a
+function. `'none'` omits definitions and keeps prior results. The adapter
+rejects `'required'` because the API reference does not document a forced
+choice. The MCP `chat` tool returns final answers only.
+
 ## Native operations
 
 Declared in `MINIMAX_NATIVE_OPERATIONS`; each op's input JSON Schema is declared by the

@@ -6,7 +6,9 @@ export default {
   title: 'MiniMax M4 Highspeed',
   description: 'M4 高速版，仅向按量付费用户开放，思考默认开启且不可关闭',
   capabilities: ['text.chat'],
-  features: ['vision', 'structured'],
+  // https://platform.minimax.cn/docs/api-reference/text-chat-openai （2026-12-16）
+  // ChatCompletionReq 的 model 枚举和 tools 字段，同一接口支持 function 工具。
+  features: ['vision', 'structured', 'tools'],
   // https://platform.minimax.cn/docs/guides/text-generation 的「支持模型」表列出上下文窗口 1,000,000。
   // https://platform.minimax.cn/docs/guides/text-models-matrix 列出最大输出 256K（2026-12-15 核对）。
   // 输出 K 沿用 https://platform.minimax.cn/docs/api-reference/text-chat-openai 的换算，
