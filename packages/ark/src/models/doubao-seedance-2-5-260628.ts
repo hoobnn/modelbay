@@ -77,7 +77,9 @@ export default {
         maxDuration: 30,
         totalDurationMax: 30,
       },
-      videoTasks: { edit: { minDuration: 4 } },
+      // https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5 （2026-12-16）
+      // 仅「被模型判定为待编辑的视频」要求 4–30 秒，其他参考视频仍可短至 2 秒。
+      videoTasks: { edit: { minDurationForOne: 4 } },
     },
   },
   optionsSchema: {
@@ -145,7 +147,7 @@ export default {
     },
   },
   source: {
-    url: 'https://docs.volcengine.com/docs/ark/model-list?lang=zh',
-    checkedAt: '2026-11-05',
+    url: 'https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5',
+    checkedAt: '2026-12-16',
   },
 } satisfies ModelDeclaration

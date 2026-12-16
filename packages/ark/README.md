@@ -62,6 +62,14 @@ returns `{ state: 'pending', remoteId, pollAfterMs: 5000 }` and parses
 requires an invitation and a live interactive session. Modelbay's
 `video.generate` tasks do not support it.
 
+For [Seedance 2.5 and 2.5 Flash](https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5),
+each video reference must be 2–30 seconds long, with a combined limit of 30 seconds.
+When `extra.omni_reference_task_type` is `edit`, the **video being edited**
+must be at least 4 seconds long. A 2-second supporting clip can accompany it.
+With local duration metadata the SDK checks that at least one clip qualifies
+before uploading. Identify the target in the prompt. Ark makes the final
+selection and can reject a shorter target.
+
 On `ark-plan`, `audio.speech` uses `doubao-seed-tts-2.0` and the plan key.
 It delegates synthesis to the Doubao Speech implementation, selecting
 `/api/v3/plan/tts/unidirectional`. Streaming `audio.transcribe` requires
