@@ -97,6 +97,21 @@ describe('MCP MiniMax 参数进上游请求', () => {
     })
   })
 
+  it('chat：自定义工具留给 SDK，不把工具参数静默丢弃或向 MCP 返回续传字段', async () => {
+    const { handlers, captured } = setup(() => json({}))
+    const tools = [{ name: 'weather', description: '天气', parameters: { type: 'object' } }]
+    for (const args of [
+      { tools },
+      { parameters: { tools } },
+      { parameters: { tool_choice: 'required' } },
+    ])
+      await expect(handlers.callTool('chat', { prompt: '天气', ...args })).rejects.toMatchObject({
+        code: 'invalid_input',
+        message: expect.stringContaining('input.tools'),
+      })
+    expect(captured).toHaveLength(0)
+  })
+
   it('chat：按模型校验思考模式，DeepSeek-Flash 可以关思考', async () => {
     const { handlers, captured } = setup(() => json({ choices: [{ message: { content: '好' } }] }))
     const args = { prompt: '你好', thinking: { type: 'disabled' }, temperature: 0.4 }
