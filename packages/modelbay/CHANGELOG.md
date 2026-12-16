@@ -1,5 +1,13 @@
 # modelbay
 
+## 0.8.3
+
+### Patch Changes
+
+- dff33a9: 方舟按量渠道新增 Doubao Seed 2.2 Turbo、Coze 2.2 Turbo、DeepSeek V4.1 Flash 1214 标准版和经济版，支持联网搜索与续接响应。按渠道校正 DeepSeek V4.1 Flash 的上下文和输出上限。默认模型不变。MCP 的 `deepseek-v4.1-flash-1214` 仍走套餐，按量调用请用 `ark:deepseek-v4-1-flash-1214-261214`。
+- 746defd: MiniMax Chat Completions 支持通过 SDK 的 `input.tools` 声明函数、接收并行调用并回传工具结果。可选的思考字段只在同模型续传。MCP 的 `chat` 继续返回最终回答，收到自定义工具参数时会提示使用 SDK。
+- 62e70ea: 修正 Seedance 2.5 和 Flash 编辑任务对辅助视频的时长校验。待编辑的视频至少 4 秒，辅助视频可以短至 2 秒。SDK 在上传前检查已知时长的素材，MCP 的模型说明同步列出编辑和总时长限制。
+
 ## 0.8.2
 
 ### Patch Changes
