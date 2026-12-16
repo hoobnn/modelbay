@@ -41,6 +41,8 @@ export interface Lifecycle {
 export interface ChannelRef {
   channel: string
   id: string
+  /** MCP 收到无前缀的本渠道 ID 或规范 ID 时固定走本渠道，保留原有的计费路径。 */
+  bindUnprefixedId?: true
   endpoint?: string
   limits?: ModelLimits
   /**
@@ -168,6 +170,8 @@ export function validateDeclaration(model: ModelDeclaration): string[] {
     problems.push('superseded 需要记录 by')
   }
   const channelDefaults = model.channels.filter((channel) => channel.default === true)
+  if (model.channels.filter((channel) => channel.bindUnprefixedId).length > 1)
+    problems.push('同一模型的无前缀 ID 只能绑定一个渠道')
   if (
     (model.default === true || channelDefaults.length > 0) &&
     model.lifecycle?.status !== 'active'

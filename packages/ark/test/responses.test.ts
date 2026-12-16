@@ -44,6 +44,32 @@ const completed = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('Responses 对话', () => {
+  it.each(['doubao-seed-2-2-turbo-261215', 'coze-2-2-turbo-261215'])(
+    '%s 联网搜索同样省略固定采样参数',
+    async (model) => {
+      const { ctx, body } = fakeContext([completed()])
+      await arkAdapter.submit(
+        chat(model, { messages: user, temperature: 0.2, extra: { top_p: 0.5, web_search: {} } }),
+        ctx,
+      )
+      expect(body()).toMatchObject({ model, tools: [{ type: 'web_search' }] })
+      expect(body()).not.toHaveProperty('temperature')
+      expect(body()).not.toHaveProperty('top_p')
+    },
+  )
+
+  it.each(['deepseek-v4-1-flash-1214-261214', 'deepseek-v4-1-flash-1214-economy-261214'])(
+    '%s 续接响应保留快照及可调参数',
+    async (model) => {
+      const { ctx, body } = fakeContext([completed()])
+      await arkAdapter.submit(
+        chat(model, { messages: user, extra: { top_p: 0.98, previous_response_id: 'resp_a' } }),
+        ctx,
+      )
+      expect(body()).toMatchObject({ model, top_p: 0.98, previous_response_id: 'resp_a' })
+    },
+  )
+
   it('web_search 与 previous_response_id 走 /responses，字段进请求体，结果带 response_id 和引用', async () => {
     const { ctx, fetch, body } = fakeContext([completed()])
     const deltas: string[] = []
@@ -184,6 +210,7 @@ describe('Responses 对话', () => {
       [arkAdapter, 'ark:ep-20260101-abc'],
       [arkPlanAdapter, 'ark-plan:doubao-seed-evolving'],
       [arkPlanAdapter, 'ark-plan:doubao-seed-2.1-pro'],
+      [arkPlanAdapter, 'ark-plan:deepseek-v4.1-flash-1214'],
     ] as const) {
       const { ctx, fetch } = fakeContext([], { secret: 'k' })
       await expect(
