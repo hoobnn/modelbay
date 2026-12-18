@@ -23,7 +23,7 @@ packages/
   core/            @modelbay/core（内部）：能力、声明、校验、任务运行、平台描述类型（运行时无关）
   shared/          @modelbay/shared（内部）：平台包共用的 HTTP、对话、尺寸、模型清单工具
   ark/             @modelbay/ark（内部）：火山方舟（按量 + 套餐两个渠道）
-  bailian/         @modelbay/bailian（内部）：阿里云百炼（按量 + Token Plan）
+  bailian/         @modelbay/bailian（内部）：阿里云百炼（按量、百炼和千问 Token Plan）
   minimax/         @modelbay/minimax（内部）
   doubao-speech/   @modelbay/doubao-speech（内部）：豆包语音
   openai/          @modelbay/openai（内部）：OpenAI 与 OpenAI 兼容渠道

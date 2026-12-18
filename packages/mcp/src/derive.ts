@@ -82,7 +82,7 @@ function modelsForCapability(
 ): ModelDeclaration[] {
   const scoped = models.filter((model) => model.capabilities.includes(capability as never))
   if (!nativeOp) return scoped
-  const dedicated = scoped.filter((model) => model.native?.includes(nativeOp as never))
+  const dedicated = models.filter((model) => model.native?.includes(nativeOp as never))
   return dedicated.length ? dedicated : scoped.filter((model) => !model.native?.length)
 }
 
@@ -133,6 +133,8 @@ export function deriveModelParameterPart(
     }
     const notice = lifecycleNotice(model)
     if (notice) notices.push(`${model.canonicalId}：${notice}`)
+    const team = model.channels.filter((ref) => ref.teamOnly).map((ref) => ref.channel)
+    if (team.length) notices.push(`${model.canonicalId} 在 ${team.join('、')} 仅团队版可用`)
     const limits = modelLimitsText(model)
     if (limits) details.push(`${model.canonicalId}：${limits}`)
 
@@ -201,7 +203,24 @@ export function deriveParamProperties(
   const out: Record<string, Record<string, unknown>> = {}
   for (const [property, kind] of Object.entries(modelParams)) {
     const derived = deriveModelParam(scoped, kind, selected?.declaration.canonicalId)
-    if (Object.keys(derived.schema).length > 0) out[property] = derived.schema
+    const adaptive = new Set<number>()
+    if (kind === 'duration') {
+      for (const model of scoped) {
+        const range = model.limits?.duration
+        if (range && range.adaptive !== undefined) adaptive.add(range.adaptive)
+      }
+    }
+    if (adaptive.size) {
+      const { minimum, maximum, ...others } = derived.schema
+      out[property] = {
+        ...others,
+        anyOf: [
+          { type: 'integer', minimum, maximum },
+          ...Array.from(adaptive, (value) => ({ const: value })),
+          { type: 'null' },
+        ],
+      }
+    } else if (Object.keys(derived.schema).length > 0) out[property] = derived.schema
   }
   return out
 }
@@ -220,7 +239,10 @@ export function deriveModelDetails(
   const lines = scoped.map((model) => {
     const limits = modelLimitsText(model)
     const notice = lifecycleNotice(model)
-    const parts = [model.title, limits, notice].filter(Boolean)
+    const plans = model.channels
+      .filter((ref) => ref.agentOnly)
+      .map((ref) => ref.channel + (ref.teamOnly ? '（仅团队版）' : ''))
+    const parts = [model.title, limits, notice, plans.join('、')].filter(Boolean)
     return `- ${model.canonicalId}：${parts.join('；')}`
   })
   return lines.join('\n')

@@ -52,6 +52,8 @@ export interface ToolSpec {
   capability?: string
   /** 平台独有能力：调用 `adapter.native(op, params)`，而不是按能力 submit。 */
   native?: string
+  /** Restrict tools without a channel-specific model declaration to these channels. */
+  channels?: readonly string[]
   /** 操作性质；缺省按通用工具名约定，再缺省为 `generate`。 */
   nature?: ToolNature
   /** 工具组；缺省按通用工具名约定，再缺省为 `core`。 */

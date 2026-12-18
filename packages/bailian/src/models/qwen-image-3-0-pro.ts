@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/qwen-image-3.0-pro',
@@ -40,7 +41,16 @@ export default {
     },
   },
   default: true,
-  channels: [{ channel: 'bailian', id: 'qwen-image-3.0-pro' }],
+  channels: [
+    { channel: 'bailian', id: 'qwen-image-3.0-pro' },
+    {
+      channel: 'bailian-plan',
+      id: 'qwen-image-3.0-pro',
+      agentOnly: true,
+      source: bailianPersonalSource,
+    },
+    { channel: 'qwen-plan', id: 'qwen-image-3.0-pro', agentOnly: true, source: qwenPersonalSource },
+  ],
   aliases: { official: [], short: ['qwen'] },
   lifecycle: {
     status: 'active',

@@ -31,7 +31,7 @@
 已完成：
 
 - `@modelbay/core`：能力、声明格式与校验、默认模型选择、异步任务运行、平台描述类型。
-- 六个平台包（方舟按量与 Agent Plan、百炼按量与 Token Plan、MiniMax、豆包语音、OpenAI 与 OpenAI 兼容渠道、DeepSeek）。
+- 六个平台包（方舟按量与 Agent Plan、百炼按量及百炼、千问 AI 平台的 Token Plan、MiniMax、豆包语音、OpenAI 与 OpenAI 兼容渠道、DeepSeek）。
 - `modelbay` 汇总入口与平台注册表，`modelbay/node` 注入 Node 专属能力，`modelbay/<平台>` 提供平台特有导出。对外只发 `modelbay`、`@modelbay/mcp`、`@modelbay/cli` 三个包。
 - `@modelbay/mcp` 提供 `modelbay-mcp <平台>`。六个平台根据工具目录和模型声明发布工具，并通过 [Skills over MCP](mcp.md#skills-over-mcp) 提供按需加载的工作流。
 - `@modelbay/cli`：`modelbay models / capabilities / doctor / generate`。

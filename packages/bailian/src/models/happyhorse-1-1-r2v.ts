@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 // 参数与上下限：https://help.aliyun.com/zh/model-studio/happyhorse-reference-to-video-api-reference
 // 接口与万相 3.0 相同（video-synthesis 异步任务）。resolution「480P / 720P / 1080P」，「1080P：默认值」；
@@ -43,7 +44,16 @@ export default {
       },
     },
   },
-  channels: [{ channel: 'bailian', id: 'happyhorse-1.1-r2v' }],
+  channels: [
+    { channel: 'bailian', id: 'happyhorse-1.1-r2v' },
+    {
+      channel: 'bailian-plan',
+      id: 'happyhorse-1.1-r2v',
+      agentOnly: true,
+      source: bailianPersonalSource,
+    },
+    { channel: 'qwen-plan', id: 'happyhorse-1.1-r2v', agentOnly: true, source: qwenPersonalSource },
+  ],
   aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',

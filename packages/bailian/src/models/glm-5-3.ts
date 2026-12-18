@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/glm-5.3',
@@ -16,16 +17,8 @@ export default {
   maxOutputTokens: 131072,
   channels: [
     { channel: 'bailian', id: 'glm-5.3' },
-    {
-      channel: 'bailian-plan',
-      id: 'glm-5.3',
-      // Token Plan 套餐文本模型只给 AI 编程 / 智能体工具交互式使用
-      agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-11-24',
-      },
-    },
+    { channel: 'bailian-plan', id: 'glm-5.3', agentOnly: true, source: bailianPersonalSource },
+    { channel: 'qwen-plan', id: 'glm-5.3', agentOnly: true, source: qwenPersonalSource },
   ],
   // 智谱直供的同款模型，规格与百炼自营一致：
   // https://help.aliyun.com/zh/model-studio/glm-5-3-by-zhipu（2026-11-24 核对原文）。

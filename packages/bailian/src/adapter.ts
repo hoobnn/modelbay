@@ -12,6 +12,7 @@ import {
   ProviderError,
   resolveModel,
   selectDefaultModel,
+  toBase64,
   toModelInfo,
   videoReferencePrompt,
   type AdapterContext,
@@ -47,7 +48,7 @@ import {
   withRetry,
   type Json,
 } from './http'
-import { parseTranscription } from './asr'
+import { parseTranscription, transcribeAudio } from './asr'
 import { liftMcpArguments, passthroughParameters } from './mcp/arguments'
 import { optionsProblem, optionKeys } from './options'
 import type { ImageEditPreparer, ImageProcessPreparer } from './image-edit'
@@ -94,7 +95,11 @@ const FILE_EXT: Record<string, string> = {
   'video/quicktime': 'mov',
 }
 
-function fileOutput(kind: 'image' | 'video' | 'audio', url: unknown): ProviderOutput {
+function fileOutput(
+  kind: 'image' | 'video' | 'audio',
+  url: unknown,
+  format?: string,
+): ProviderOutput {
   if (typeof url !== 'string' || !/^https?:\/\//.test(url))
     throw new ProviderError('unknown', '百炼生成结果缺少文件地址')
   const secure = new URL(url)
@@ -103,8 +108,17 @@ function fileOutput(kind: 'image' | 'video' | 'audio', url: unknown): ProviderOu
     type: 'file',
     kind,
     url: secure.href,
-    mime: kind === 'image' ? 'image/png' : kind === 'video' ? 'video/mp4' : 'audio/wav',
-    name: `bailian.${kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'wav'}`,
+    mime:
+      format === 'mov'
+        ? 'video/quicktime'
+        : format === 'jpg'
+          ? 'image/jpeg'
+          : kind === 'image'
+            ? 'image/png'
+            : kind === 'video'
+              ? 'video/mp4'
+              : 'audio/wav',
+    name: `bailian.${format ?? (kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'wav')}`,
   }
 }
 
@@ -177,21 +191,21 @@ export async function uploadAsset(
   data?: Uint8Array,
   /** 已经读过的素材，避免重复读取。 */
   loaded?: LoadedFile,
+  sizeLimitMB?: number,
 ): Promise<string> {
   const source = data ? undefined : (loaded ?? (await readAsset(ctx, ref)))
   const mime = (data ? ref.mime || 'image/png' : source!.mime || ref.mime || '').toLowerCase()
   const ext = FILE_EXT[mime]
   if (!ext) throw new ProviderError('invalid_input', `上传素材格式不支持：${mime}`)
-  const maxBytes = mime.startsWith('image/')
-    ? 20 * 1024 * 1024
-    : mime.startsWith('audio/')
-      ? 15 * 1024 * 1024
-      : 100 * 1024 * 1024
+  const maxBytes =
+    (sizeLimitMB ?? (mime.startsWith('image/') ? 20 : mime.startsWith('audio/') ? 15 : 100)) *
+    1024 *
+    1024
   const payload = data ?? source!.data
   if (!payload.length || payload.length > maxBytes)
     throw new ProviderError(
       'invalid_input',
-      '上传素材为空或超过大小限制（图片 20MB、音频 15MB、视频 100MB）',
+      `上传素材为空或超过大小限制（${maxBytes / (1024 * 1024)}MB）`,
     )
   const policy = asJson(
     (await requestJson(ctx, `/api/v1/uploads?action=getPolicy&model=${encodeURIComponent(model)}`))
@@ -298,7 +312,7 @@ export const prepareProcessRequest: ImageProcessPreparer = async (ctx, opts) => 
   }
 }
 
-type Resolved = NonNullable<ReturnType<typeof resolveModel>>
+type Resolved = NonNullable<ReturnType<typeof resolveModel>> & { directMedia?: boolean }
 
 /** 图片：aspectRatio 换算成官方 size，组合与种子在联网前按声明预检。 */
 async function generateImage(
@@ -310,7 +324,7 @@ async function generateImage(
   const input = request.input as CapabilityInput<'image.generate'>
   if (!input.prompt.trim()) throw new ProviderError('invalid_input', '图片提示词不能为空')
   const spec = toModelInfo(resolved.declaration, resolved.channel)
-  const qwen = model.startsWith('qwen-image-3.0')
+  const qwen = model.startsWith('qwen-image-')
   if ((input.width === undefined) !== (input.height === undefined))
     throw new ProviderError('invalid_input', '图片宽高须一起填写')
   if (optionsProblem(spec.optionsSchema, input.extra ?? {}))
@@ -322,7 +336,7 @@ async function generateImage(
     'watermark',
     'negative_prompt',
     'prompt_extend',
-    ...(qwen ? ['prompt_extend_mode', 'enable_thinking'] : ['enable_sequential', 'thinking_mode']),
+    ...optionKeys(spec.optionsSchema),
   ])
   const extra = Object.fromEntries(
     Object.entries(input.extra ?? {}).filter(([k]) => allowed.has(k)),
@@ -412,7 +426,8 @@ async function generateImage(
       )
   }
   const content: Json[] = [{ text: input.prompt }]
-  for (const ref of input.references ?? []) content.push({ image: await inlineImage(ctx, ref) })
+  for (const ref of input.references ?? [])
+    content.push({ image: directMedia(ref, resolved) ?? (await inlineImage(ctx, ref)) })
   const data = await requestJson(ctx, GENERATION, {
     model,
     input: { messages: [{ role: 'user', content }] },
@@ -441,6 +456,7 @@ async function generateImage(
 const VIDEO_MODE_TEXT = {
   text: '文生视频',
   image: '首帧生视频',
+  lastFrame: '尾帧生视频',
   frames: '首尾帧生视频',
   reference: '参考生视频',
 } as const
@@ -448,6 +464,14 @@ const VIDEO_MODE_TEXT = {
 /** 提示词里参考素材的编号写法：HappyHorse 写「[Image N]」，万相写「图N」。 */
 function videoPromptStyle(model: string): 'bailian' | 'happyhorse' {
   return model.startsWith('happyhorse-') ? 'happyhorse' : 'bailian'
+}
+
+/** 套餐支持公开素材和临时 OSS 地址。视频文件不能以 Data URI 提交。 */
+function directMedia(ref: AssetRef, resolved: Resolved): string | undefined {
+  if (!resolved.directMedia) return undefined
+  if (/^(?:https?|oss):\/\/\S+$/i.test(ref.assetId)) return ref.assetId
+  if (ref.kind !== 'video' && ref.assetId.startsWith(`data:${ref.kind}/`)) return ref.assetId
+  return undefined
 }
 
 async function generateVideo(
@@ -466,14 +490,20 @@ async function generateVideo(
   const limits = spec.limits ?? {}
   const title = spec.title
   const references = input.references ?? []
-  if (!input.prompt.trim() && !input.firstFrame && !references.length)
+  const happywan = resolved.channel.protocol === 'happywan'
+  const prompt = input.prompt ?? ''
+  if (limits.promptMaxLength !== undefined && Array.from(prompt).length > limits.promptMaxLength)
+    throw new ProviderError('invalid_input', `${title} 提示词最多 ${limits.promptMaxLength} 个字符`)
+  if (!prompt.trim() && !input.firstFrame && !input.lastFrame && !references.length)
     throw new ProviderError('invalid_input', '视频需要提示词或参考素材')
-  if (input.lastFrame && !input.firstFrame)
+  if (input.lastFrame && !input.firstFrame && !limits.videoModes?.includes('lastFrame'))
     throw new ProviderError('invalid_input', '尾帧须与首帧一起填写')
   if ((input.firstFrame || input.lastFrame) && references.length)
     throw new ProviderError('invalid_input', '首尾帧不能与参考素材混用')
   const mode = input.lastFrame
-    ? 'frames'
+    ? input.firstFrame
+      ? 'frames'
+      : 'lastFrame'
     : input.firstFrame
       ? 'image'
       : references.length
@@ -486,18 +516,17 @@ async function generateVideo(
     (input.lastFrame && input.lastFrame.kind !== 'image')
   )
     throw new ProviderError('invalid_input', '首尾帧须为图片资产')
-  // -1 表示由模型决定时长，只有声明了 adaptive_duration 的模型支持
-  const adaptiveDuration = optionKeys(spec.optionsSchema).includes('adaptive_duration')
   const duration = limits.duration || undefined
+  const adaptiveDuration = duration?.adaptive
   if (
     input.duration !== undefined &&
-    !(adaptiveDuration && input.duration === -1) &&
+    input.duration !== adaptiveDuration &&
     (!Number.isInteger(input.duration) ||
       (duration && (input.duration < duration.min || input.duration > duration.max)))
   )
     throw new ProviderError(
       'invalid_input',
-      `${title} 时长须为${adaptiveDuration ? ' -1 或' : ''} ${duration?.min}–${duration?.max} 秒整数`,
+      `${title} 时长须为${adaptiveDuration !== undefined ? ` ${adaptiveDuration} 或` : ''} ${duration?.min}–${duration?.max} 秒整数`,
     )
   // 参考图数量取声明的 references，视频 / 音频取 referenceMedia；没声明 referenceMedia 表示只收图片
   for (const [kind, max] of [
@@ -518,7 +547,7 @@ async function generateVideo(
     ? undefined
     : input.aspectRatio === 'auto'
       ? 'adaptive'
-      : (input.aspectRatio ?? '16:9')
+      : (input.aspectRatio ?? (happywan ? undefined : '16:9'))
   if (limits.resolutions && !limits.resolutions.includes(resolution))
     throw new ProviderError('invalid_input', '万相不支持该视频分辨率')
   if (ratio && ratio !== 'adaptive' && !limits.aspectRatios!.includes(ratio))
@@ -533,15 +562,38 @@ async function generateVideo(
     ),
   ) as Json
   const { adaptive_duration: adaptive, ...extra } = picked
+  const task = extra.reference_task_type
+  if (
+    input.extra?.reference_task_type !== undefined &&
+    input.extra.reference_task_type !== 'auto' &&
+    !happywan
+  )
+    throw new ProviderError('invalid_input', `${title} 不支持 reference_task_type`)
+  if (limits.seed === false && input.seed !== undefined)
+    throw new ProviderError('invalid_input', `${title} 不支持 seed`)
+  if (happywan) {
+    if (task && task !== 'auto' && !references.length)
+      throw new ProviderError('invalid_input', '文生视频或首尾帧模式只能用 auto')
+    if (task === 'edit' || task === 'extend') {
+      if (ratio && ratio !== 'adaptive')
+        throw new ProviderError('invalid_input', '视频编辑和延长要求自适应画幅')
+      if (!references.some((item) => item.kind === 'video'))
+        throw new ProviderError('invalid_input', '视频编辑和延长需要参考视频')
+      if (task === 'extend' && references.some((item) => item.kind !== 'video'))
+        throw new ProviderError('invalid_input', '视频延长只能使用参考视频')
+      if (task === 'edit' && input.duration !== undefined && input.duration !== adaptiveDuration)
+        throw new ProviderError('invalid_input', '视频编辑时长由参考视频决定')
+    }
+  }
   const sources = new Map<string, LoadedFile>()
   for (const ref of references) {
     if (ref.kind !== 'image' && ref.kind !== 'audio' && ref.kind !== 'video')
       throw new ProviderError('invalid_input', '视频参考素材须为图片、音频或视频')
-    sources.set(ref.assetId, await readAsset(ctx, ref))
+    if (!directMedia(ref, resolved)) sources.set(ref.assetId, await readAsset(ctx, ref))
   }
   for (const kind of ['image', 'video', 'audio'] as const) {
     const samples = (input.references ?? [])
-      .filter((ref) => ref.kind === kind)
+      .filter((ref) => ref.kind === kind && sources.has(ref.assetId))
       .map((ref) => {
         const source = sources.get(ref.assetId)
         return {
@@ -561,25 +613,56 @@ async function generateVideo(
       label: kind === 'video' ? '参考视频' : kind === 'audio' ? '参考音频' : '参考图片',
       // 宿主给出媒体元数据（files）时缺项也拒绝
       strict: Boolean(ctx.files),
-      // 自适应时长与 -1 由模型决定输出时长，这时不与输出时长相加
+      // 自适应时长由模型决定输出时长，这时不与输出时长相加
       ...(kind === 'video'
         ? {
             outputDuration: input.duration,
-            outputDurationByModel: adaptive === true || input.duration === -1,
+            outputDurationByModel:
+              adaptive === true ||
+              (adaptiveDuration !== undefined && input.duration === adaptiveDuration),
           }
         : {}),
     })
     if (problems.length) throw new ProviderError('invalid_input', problems[0]!)
   }
+  async function mediaUrl(ref: AssetRef) {
+    const direct = directMedia(ref, resolved)
+    if (direct) return direct
+    const source = sources.get(ref.assetId) ?? (await readAsset(ctx, ref))
+    if (resolved.directMedia && (ref.kind === 'image' || (happywan && ref.kind === 'audio'))) {
+      if (!sources.has(ref.assetId)) {
+        const problems = mediaRequirementProblems(
+          limits.media?.image,
+          {
+            mime: source.mime,
+            size: source.data.length,
+            width: source.width,
+            height: source.height,
+          },
+          { title, label: '首尾帧', strict: Boolean(ctx.files) },
+        )
+        if (problems.length) throw new ProviderError('invalid_input', problems[0]!)
+      }
+      if (!source.data.length || !source.mime?.startsWith(`${ref.kind}/`))
+        throw new ProviderError('invalid_input', '参考素材为空或类型不符')
+      return `data:${source.mime};base64,${toBase64(source.data)}`
+    }
+    return uploadAsset(
+      ctx,
+      ref,
+      model,
+      undefined,
+      source,
+      ref.kind === 'video' ? limits.media?.video?.maxMB : undefined,
+    )
+  }
   const media: Json[] = []
-  if (input.firstFrame)
-    media.push({ type: 'first_frame', url: await uploadAsset(ctx, input.firstFrame, model) })
-  if (input.lastFrame)
-    media.push({ type: 'last_frame', url: await uploadAsset(ctx, input.lastFrame, model) })
+  if (input.firstFrame) media.push({ type: 'first_frame', url: await mediaUrl(input.firstFrame) })
+  if (input.lastFrame) media.push({ type: 'last_frame', url: await mediaUrl(input.lastFrame) })
   for (const ref of input.references ?? [])
     media.push({
       type: `reference_${ref.kind}`,
-      url: await uploadAsset(ctx, ref, model, undefined, sources.get(ref.assetId)),
+      url: await mediaUrl(ref),
     })
   const data = await requestJson(
     ctx,
@@ -587,7 +670,10 @@ async function generateVideo(
     {
       model,
       input: {
-        prompt: videoReferencePrompt(input.prompt, videoPromptStyle(model)),
+        prompt:
+          limits.optionalVideoPrompt && !prompt.trim()
+            ? undefined
+            : videoReferencePrompt(prompt, videoPromptStyle(model)),
         ...(media.length ? { media } : {}),
       },
       parameters: {
@@ -598,15 +684,15 @@ async function generateVideo(
         ...(ratio ? { ratio } : {}),
         // 声明 audio: false 的模型没有音频开关，不发这个字段
         ...(limits.audio === false ? {} : { audio: input.audio ?? true }),
-        ...(adaptive === true
-          ? { duration: -1 }
+        ...((adaptive === true || task === 'edit') && adaptiveDuration !== undefined
+          ? { duration: adaptiveDuration }
           : input.duration !== undefined
             ? { duration: input.duration }
             : {}),
         ...(input.seed !== undefined ? { seed: input.seed } : {}),
       },
     },
-    { asyncTask: true, oss: media.length > 0 },
+    { asyncTask: true, oss: media.some((item) => String(item.url).startsWith('oss://')) },
   )
   const taskId = asJson(data.output).task_id
   if (typeof taskId !== 'string' || !taskId)
@@ -615,6 +701,8 @@ async function generateVideo(
 }
 
 export interface BailianAdapterOptions {
+  /** Pass remote media URLs directly to services that accept them. */
+  directMedia?: boolean
   docsUrl?: string
   /**
    * 局部重绘的预处理与上传实现（Node 子路径 `modelbay/bailian/node` 提供）。
@@ -644,9 +732,13 @@ export function createBailianAdapter(
     docsUrl: options.docsUrl ?? 'https://help.aliyun.com/zh/model-studio/',
 
     async submit(raw: AdapterRequest, ctx: AdapterContext): Promise<SubmitResult> {
+      const bare = raw.model.startsWith('bailian:') ? raw.model.slice('bailian:'.length) : raw.model
+      const match = resolveModel(models, bare)
+      const id = match?.channel.id ?? bare
       const request = {
         ...raw,
-        input: liftMcpArguments(raw.capability, raw.model, raw.input as Record<string, unknown>),
+        model: id,
+        input: liftMcpArguments(raw.capability, id, raw.input as Record<string, unknown>),
       } as AdapterRequest
       const { capability, model } = request
       if (model === 'qwen3-tts-instruct-flash')
@@ -655,11 +747,11 @@ export function createBailianAdapter(
           'qwen3-tts-instruct-flash 已下线；请选择 qwen3-tts-flash，语气指令请使用豆包语音',
         )
       // 远端模型列表里的对话模型没有静态声明，放行；其余必须是声明过的百炼模型
-      const resolved = resolveModel(models, model)
-      if (resolved && !resolved.declaration.channels.some((ref) => ref.channel === 'bailian'))
+      const resolved = match && { ...match, directMedia: options.directMedia }
+      if ((resolved && resolved.channel.channel !== 'bailian') || bare.includes(':'))
         throw new ProviderError(
           'invalid_input',
-          `${model} 只能通过百炼 Token Plan 渠道（bailian-plan）调用`,
+          `${raw.model} 不在按量渠道内，请检查渠道前缀 ${resolved?.channel.channel ?? bare.split(':')[0]}`,
         )
       if (
         !resolved?.declaration.capabilities.includes(capability) &&
@@ -667,7 +759,19 @@ export function createBailianAdapter(
       )
         throw new ProviderError('invalid_input', `百炼模型 ${model} 不支持 ${capability}`)
       switch (capability) {
-        case 'text.chat':
+        case 'text.chat': {
+          const input = request.input as CapabilityInput<'text.chat'>
+          const omitted = resolved?.channel.omitOptions ?? []
+          for (const field of omitted) {
+            const supplied = field
+              .split('.')
+              .reduce<unknown>((value, key) => asJson(value)[key], input.extra)
+            if (
+              supplied !== undefined ||
+              (field === 'tool_choice' && input.toolChoice !== undefined)
+            )
+              throw new ProviderError('invalid_input', `${model} 不支持 ${field}`)
+          }
           return chatCompletion({
             ctx,
             label: '百炼',
@@ -676,6 +780,8 @@ export function createBailianAdapter(
             fetch: async (url, init) => {
               const path = String(url).slice(baseUrl(ctx).length)
               const body = JSON.parse(String(init?.body)) as Json
+              // AI SDK 在带 tools 时会自动填入 tool_choice=auto。
+              for (const field of omitted) delete body[field]
               return requireSseDone(
                 await requestResponse(ctx, path, body),
                 () =>
@@ -683,13 +789,47 @@ export function createBailianAdapter(
               )
             },
             model,
-            input: request.input as CapabilityInput<'text.chat'>,
-            image: (ref) => inlineImage(ctx, ref),
+            input,
+            image: async (ref) => (resolved && directMedia(ref, resolved)) ?? inlineImage(ctx, ref),
             structured: 'json_object',
             // 思考模型（qwen4-max 等）的工具调用多轮要回传 reasoning_content
             replayReasoning: true,
             streamError: (error) => withRetry(remoteError(200, { error }, ctx), 'POST'),
           })
+        }
+        case 'audio.transcribe': {
+          const input = request.input as CapabilityInput<'audio.transcribe'>
+          if (input.audio?.kind !== 'audio')
+            throw new ProviderError('invalid_input', '语音识别需要音频素材')
+          const result = await transcribeAudio(
+            ctx,
+            {
+              model,
+              audio: directMedia(input.audio, resolved!) ?? input.audio,
+              language: input.language,
+              parameters: input.extra,
+            },
+            models,
+          )
+          const outputs: ProviderOutput[] = [{ type: 'text', text: result.text }]
+          if (result.sentences?.length) {
+            const segments = result.sentences.flatMap((sentence) =>
+              typeof sentence.begin_time === 'number' &&
+              typeof sentence.end_time === 'number' &&
+              typeof sentence.text === 'string'
+                ? [
+                    {
+                      start: sentence.begin_time / 1000,
+                      end: sentence.end_time / 1000,
+                      text: sentence.text,
+                    },
+                  ]
+                : [],
+            )
+            outputs.push({ type: 'json', value: { segments, sentences: result.sentences } })
+          }
+          return { state: 'succeeded', outputs, usage: parseUsage({ usage: result.usage }) }
+        }
         case 'image.generate':
           return generateImage(request, ctx, resolved!)
         case 'audio.speech': {
@@ -936,7 +1076,14 @@ export function createBailianAdapter(
         }
         return {
           state: 'succeeded',
-          outputs: [fileOutput('video', output.video_url ?? asJson(output.results).video_url)],
+          outputs: [
+            fileOutput(
+              'video',
+              output.video_url ?? asJson(output.results).video_url,
+              output.output_format === 'mov' ? 'mov' : undefined,
+            ),
+            ...(output.last_frame_url ? [fileOutput('image', output.last_frame_url, 'jpg')] : []),
+          ],
           usage: parseUsage(data),
         }
       }

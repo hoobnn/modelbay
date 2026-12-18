@@ -211,7 +211,11 @@ export async function fetchPage(
 }
 
 /** 只认 `.md` 的站点：先抓 `.md`，省掉一次 HTML 请求（阿里云帮助中心请求一多就回滑块校验页）。 */
-const SUFFIX_FIRST_HOSTS = new Set(['help.aliyun.com'])
+const SUFFIX_FIRST_HOSTS = new Set([
+  'help.aliyun.com',
+  'docs.bailian.console.aliyun.com',
+  'platform.qianwenai.com',
+])
 
 async function fetchMarkdown(url: string, timeoutMs: number): Promise<FetchedPage | null> {
   const suffixFirst = SUFFIX_FIRST_HOSTS.has(new URL(url).hostname)

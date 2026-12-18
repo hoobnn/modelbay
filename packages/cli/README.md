@@ -20,14 +20,16 @@ lists the environment variables.
 
 ## Commands
 
-| Command                                                                       | Description                                          |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------- |
-| `modelbay models [platform]`                                                  | List models with their lifecycle status              |
-| `modelbay capabilities`                                                       | List normalized capabilities                         |
-| `modelbay doctor`                                                             | Check key configuration. **Never prints key values** |
-| `modelbay generate --capability <cap> --prompt <text> [--model <ref>]`        | Run a generation through the aggregation entry       |
-| `modelbay generate --native audio-generation --model <ref> --params '<json>'` | Run an audio task and print the full result as JSON  |
-| `modelbay help`                                                               | Show usage                                           |
+| Command                                                                       | Description                                                         |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `modelbay models [platform]`                                                  | List models with their lifecycle status                             |
+| `modelbay capabilities`                                                       | List normalized capabilities                                        |
+| `modelbay doctor`                                                             | Check key configuration. **Never prints key values**                |
+| `modelbay generate --capability <cap> --prompt <text> [--model <ref>]`        | Run a generation through the aggregation entry                      |
+| `modelbay generate --native audio-generation --model <ref> --params '<json>'` | Run an audio task and print the full result as JSON                 |
+| `modelbay generate --native decision --model <ref> --params '<json>'`         | Run a structured decision and print the response                    |
+| `modelbay generate --capability <cap> --model <ref> --input '<json>'`         | Pass an SDK input object for multimodal generation or transcription |
+| `modelbay help`                                                               | Show usage                                                          |
 
 `models` prints the canonical ID, lifecycle and capabilities. Filter by channel
 (e.g. `ark-plan`) or the canonical vendor prefix. The list includes archived
@@ -55,6 +57,24 @@ pnpm exec modelbay generate --capability image.generate --prompt "a cat" --model
 # DOUBAO_API_KEY
 pnpm exec modelbay generate --capability audio.speech --prompt "你好，世界" --model doubao-speech:seed-tts-2.0
 ```
+
+## Token Plan
+
+Use `bailian-plan` with `BAILIAN_TOKEN_PLAN_API_KEY` or `qwen-plan` with
+`QWEN_TOKEN_PLAN_API_KEY` from an interactive coding or agent tool.
+`models` lists channel-specific restrictions. For speech, references and other
+structured inputs, pass a JSON object with `--input` and an explicit `--model`.
+Use public URLs for remote assets.
+
+```sh
+modelbay models qwen-plan
+modelbay generate --capability text.chat --model bailian-plan:auto --prompt "Explain this diff"
+modelbay generate --capability audio.speech --model qwen-plan:qwen-audio-3.0-tts-plus --input '{"text":"你好","voice":"longanhuan_v3.6"}'
+modelbay generate --capability audio.transcribe --model bailian-plan:qwen-audio-3.0-asr-flash --input '{"audio":{"kind":"audio","assetId":"https://example.com/sample.wav"}}'
+modelbay generate --native decision --model qwen-plan:decision-model --params '{"state":"登录失败","questions":{"issue":{"type":"noul","instructions":"这是故障报告吗？"}}}'
+```
+
+See the [Token Plan guide](https://github.com/hoobnn/modelbay/blob/main/packages/bailian/README.md#token-plan) for supported inputs and plan limits.
 
 ## Ark Seed Audio 1.5
 

@@ -28,6 +28,8 @@ const { outputs } = await mb.generate({
 
 模型引用写成 `渠道:模型 ID`。上例走方舟按量渠道，套餐用户改用 `ark-plan:doubao-seedream-5.5` 和 `ARK_AGENT_PLAN_API_KEY`。省略 `model` 时，SDK 和 CLI 只从 `active` 声明中选默认模型，不会按当前配好的密钥切换渠道。视频生成用 `video.generate` 和 `input.prompt`，配音用 `audio.speech` 和 `input.text`，并提供对应渠道的密钥。
 
+在编程或智能体工具中交互使用 [Token Plan](packages/bailian/README.md#token-plan) 时，阿里云百炼用 `bailian-plan:` 和 `BAILIAN_TOKEN_PLAN_API_KEY`，千问 AI 平台用 `qwen-plan:` 和 `QWEN_TOKEN_PLAN_API_KEY`。两者都通过 `modelbay-mcp bailian` 提供服务，按量渠道仍用 `bailian:`。
+
 ## 命令行
 
 直接运行 `npx -y @modelbay/cli models ark` 可以查看方舟按量模型。安装 `npm i -D @modelbay/cli zod` 后，在项目中运行以下命令。

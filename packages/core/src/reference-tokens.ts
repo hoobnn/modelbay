@@ -28,10 +28,14 @@ export function referenceLabelStyle(
   model?: string,
 ): ReferenceLabelStyle {
   if (capability === 'image.generate') return 'image'
-  if (provider === 'aliyun/bailian' && model?.startsWith('happyhorse-')) return 'happyhorse-video'
+  if (
+    provider === 'aliyun/bailian' ||
+    provider === 'aliyun/bailian-plan' ||
+    provider === 'aliyun/qwen-plan'
+  )
+    return model?.startsWith('happyhorse-') ? 'happyhorse-video' : 'bailian-video'
   if (provider === 'minimax/api') return 'minimax-video'
   if (provider === 'volc/ark' || provider === 'volc/ark-plan') return 'ark-video'
-  if (provider === 'aliyun/bailian') return 'bailian-video'
   return 'video'
 }
 

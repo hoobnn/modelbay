@@ -89,6 +89,23 @@ describe('declarationJsonSchema', () => {
     expect(isValidJsonSchema(declarationJsonSchema(stringOptions))).toBe(true)
   })
 
+  it('原生专用模型按声明生成必填项，独立会话不会继承对话输入', () => {
+    const native = declarationJsonSchema({
+      ...declaration(),
+      capabilities: [],
+      native: ['decision'],
+      optionsSchema: { properties: { state: { type: 'string' } }, required: ['state'] },
+    })
+    expect(native.required).toEqual(['model', 'state'])
+    expect(Object.keys(native.properties as object)).toEqual(['model', 'state'])
+    const voice = declarationJsonSchema({
+      ...declaration(),
+      capabilities: [],
+      session: 'realtime-voice',
+    })
+    expect(Object.keys(voice.properties as object)).toEqual(['model'])
+  })
+
   it('没有能力时 required 只有 model', () => {
     const model = { ...declaration(), capabilities: [] as NormalizedCapability[] }
     expect(declarationJsonSchema(model).required).toEqual(['model'])

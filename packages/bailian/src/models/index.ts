@@ -60,6 +60,26 @@ import minimaxSpeech28Turbo from './minimax-speech-2-8-turbo'
 import minimaxSpeech02Hd from './minimax-speech-02-hd'
 import minimaxSpeech02Turbo from './minimax-speech-02-turbo'
 
+import qwen37Max from './qwen3-7-max'
+import qwen36Flash from './qwen3-6-flash'
+import qwen36Plus from './qwen3-6-plus'
+import glm52 from './glm-5-2'
+import glm51 from './glm-5-1'
+import glm5 from './glm-5'
+import kimiK27Code from './kimi-k2-7-code'
+import kimiK26 from './kimi-k2-6'
+import kimiK25 from './kimi-k2-5'
+import minimaxM25 from './minimax-m2-5'
+import deepseekV4Flash0731 from './deepseek-v4-flash-0731'
+import deepseekV4Pro0813 from './deepseek-v4-pro-0813'
+import auto from './auto'
+import decisionModel from './decision-model'
+import qwenAudio30RealtimePlus from './qwen-audio-3-0-realtime-plus'
+import qwenAudio30AsrFlash from './qwen-audio-3-0-asr-flash'
+import happywan from './happywan'
+import qwenImage20 from './qwen-image-2-0'
+import qwenImage20Pro from './qwen-image-2-0-pro'
+
 export {
   qwen38Max,
   qwen4Max,
@@ -117,6 +137,25 @@ export {
   step5,
   ling31Flash,
   step5Preview,
+  qwen37Max,
+  qwen36Flash,
+  qwen36Plus,
+  glm52,
+  glm51,
+  glm5,
+  kimiK27Code,
+  kimiK26,
+  kimiK25,
+  minimaxM25,
+  deepseekV4Flash0731,
+  deepseekV4Pro0813,
+  auto,
+  decisionModel,
+  qwenAudio30RealtimePlus,
+  qwenAudio30AsrFlash,
+  happywan,
+  qwenImage20,
+  qwenImage20Pro,
 }
 
 export const all: ModelDeclaration[] = [
@@ -176,6 +215,25 @@ export const all: ModelDeclaration[] = [
   step5,
   ling31Flash,
   step5Preview,
+  qwen37Max,
+  qwen36Flash,
+  qwen36Plus,
+  glm52,
+  glm51,
+  glm5,
+  kimiK27Code,
+  kimiK26,
+  kimiK25,
+  minimaxM25,
+  deepseekV4Flash0731,
+  deepseekV4Pro0813,
+  auto,
+  decisionModel,
+  qwenAudio30RealtimePlus,
+  qwenAudio30AsrFlash,
+  happywan,
+  qwenImage20,
+  qwenImage20Pro,
   minimaxSpeech28Hd,
   minimaxSpeech28Turbo,
   minimaxSpeech02Hd,

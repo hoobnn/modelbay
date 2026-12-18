@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/deepseek-v4.1-flash-1214',
@@ -18,10 +19,13 @@ export default {
       channel: 'bailian-plan',
       id: 'deepseek-v4.1-flash-1214',
       agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-12-15',
-      },
+      source: bailianPersonalSource,
+    },
+    {
+      channel: 'qwen-plan',
+      id: 'deepseek-v4.1-flash-1214',
+      agentOnly: true,
+      source: qwenPersonalSource,
     },
   ],
   aliases: { official: [], short: [] },

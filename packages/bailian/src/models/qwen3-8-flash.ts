@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/qwen3.8-flash',
@@ -16,13 +17,10 @@ export default {
     {
       channel: 'bailian-plan',
       id: 'qwen3.8-flash',
-      // Token Plan 套餐文本模型只给 AI 编程 / 智能体工具交互式使用
       agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-11-11',
-      },
+      source: bailianPersonalSource,
     },
+    { channel: 'qwen-plan', id: 'qwen3.8-flash', agentOnly: true, source: qwenPersonalSource },
   ],
   aliases: { official: [], short: [] },
   lifecycle: {

@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 // 参数与上下限：https://help.aliyun.com/zh/model-studio/wan-image-generation-and-editing-api-reference
 // 「model」写「可选值：`wan2.7-image-pro`、`wan2.7-image`」，wan2.7-image 的 size 写「支持1K、2K（默认）两种规格，
@@ -50,7 +51,11 @@ export default {
       watermark: { title: '水印', type: 'boolean' },
     },
   },
-  channels: [{ channel: 'bailian', id: 'wan2.7-image' }],
+  channels: [
+    { channel: 'bailian', id: 'wan2.7-image' },
+    { channel: 'bailian-plan', id: 'wan2.7-image', agentOnly: true, source: bailianPersonalSource },
+    { channel: 'qwen-plan', id: 'wan2.7-image', agentOnly: true, source: qwenPersonalSource },
+  ],
   aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',

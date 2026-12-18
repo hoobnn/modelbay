@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/deepseek-v4-pro',
@@ -20,17 +21,12 @@ export default {
     {
       channel: 'bailian-plan',
       id: 'deepseek-v4-pro',
-      // Token Plan 套餐文本模型只给 AI 编程 / 智能体工具交互式使用
       agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-11-24',
-      },
+      source: bailianPersonalSource,
     },
+    { channel: 'qwen-plan', id: 'deepseek-v4-pro', agentOnly: true, source: qwenPersonalSource },
   ],
-  // 快照 ID 与主 ID 是同一个模型：https://help.aliyun.com/zh/model-studio/newly-released-models
-  // 「deepseek-v4-pro-0813」条目，2026-11-24 核对原文。
-  aliases: { official: ['deepseek-v4-pro-0813'], short: [] },
+  aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',
     source: {

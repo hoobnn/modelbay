@@ -8,6 +8,7 @@
  */
 import { ProviderError, selectDefaultModel, toBase64, type AssetRef } from '@modelbay/core'
 import type { AdapterContext, ModelDeclaration } from '@modelbay/core'
+import { optionsProblem } from './options'
 import { asJson, arr, readAsset, requestJson, type Json } from './http'
 
 export const ASR_PATH = '/compatible-mode/v1/chat/completions'
@@ -239,7 +240,11 @@ function isRemote(src: string): boolean {
 }
 
 /** Resolve an audio reference to a URL/data URI using the host-provided asset source. */
-export async function resolveAudio(src: string | AssetRef, ctx: AdapterContext): Promise<string> {
+export async function resolveAudio(
+  src: string | AssetRef,
+  ctx: AdapterContext,
+  maxDuration?: number,
+): Promise<string> {
   if (typeof src === 'string') {
     if (!src) throw new ProviderError('invalid_input', '识别音频不能为空')
     if (isRemote(src)) return src
@@ -249,6 +254,8 @@ export async function resolveAudio(src: string | AssetRef, ctx: AdapterContext):
     throw new ProviderError('invalid_input', '读取素材引用的音频需要宿主提供素材来源')
   // 与其他素材一致：优先宿主的 files.read，回退到 assets.load
   const loaded = await readAsset(ctx, src)
+  if (maxDuration !== undefined && loaded.duration !== undefined && loaded.duration > maxDuration)
+    throw new ProviderError('invalid_input', `语音识别音频时长不能超过 ${maxDuration} 秒`)
   const mime = (loaded.mime || src.mime || '').toLowerCase()
   const subtype = mime.split('/')[1] ?? ''
   // 既认扩展名式的子类型（audio/mp3），也认标准 MIME 子类型（audio/mpeg、audio/x-wav）
@@ -265,8 +272,19 @@ export async function transcribeAudio(
   opts: AsrOptions,
   models: readonly ModelDeclaration[],
 ): Promise<AsrResult> {
-  const audioData = await resolveAudio(opts.audio, ctx)
-  const { path, body } = buildAsrRequest(opts, audioData, asrModels(models))
+  const catalog = asrModels(models)
+  const id = opts.model ?? catalog.default
+  const declaration = models.find((item) =>
+    item.channels.some((ref) => ref.channel === 'bailian' && ref.id === id),
+  )
+  if (optionsProblem(declaration?.optionsSchema, opts.parameters ?? {}))
+    throw new ProviderError('invalid_input', `${id} 语音识别参数不符合声明`)
+  const audioData = await resolveAudio(
+    opts.audio,
+    ctx,
+    declaration?.limits?.media?.audio?.maxDuration,
+  )
+  const { path, body } = buildAsrRequest(opts, audioData, catalog)
   const data = await requestJson(ctx, path, body)
   return parseAsrResponse(data)
 }

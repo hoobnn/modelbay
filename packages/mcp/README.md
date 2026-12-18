@@ -13,14 +13,14 @@ One command serves every platform that ships MCP tools; the platform is the firs
 npx -y @modelbay/mcp ark            # or: modelbay-mcp ark
 ```
 
-| Platform        | Argument        | Keys for provider calls                                                        |
-| --------------- | --------------- | ------------------------------------------------------------------------------ |
-| Volcengine Ark  | `ark`           | `ARK_API_KEY`, or `ARK_AGENT_PLAN_API_KEY`                                     |
-| MiniMax         | `minimax`       | `MINIMAX_API_KEY`                                                              |
-| Alibaba Bailian | `bailian`       | `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), or `BAILIAN_TOKEN_PLAN_API_KEY` |
-| Doubao Speech   | `doubao-speech` | `DOUBAO_API_KEY`, or `DOUBAO_APP_ID` + `DOUBAO_ACCESS_TOKEN`                   |
-| OpenAI          | `openai`        | `OPENAI_API_KEY`                                                               |
-| DeepSeek        | `deepseek`      | `DEEPSEEK_API_KEY`                                                             |
+| Platform        | Argument        | Keys for provider calls                                                                                  |
+| --------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
+| Volcengine Ark  | `ark`           | `ARK_API_KEY`, or `ARK_AGENT_PLAN_API_KEY`                                                               |
+| MiniMax         | `minimax`       | `MINIMAX_API_KEY`                                                                                        |
+| Alibaba Bailian | `bailian`       | `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), `BAILIAN_TOKEN_PLAN_API_KEY` or `QWEN_TOKEN_PLAN_API_KEY` |
+| Doubao Speech   | `doubao-speech` | `DOUBAO_API_KEY`, or `DOUBAO_APP_ID` + `DOUBAO_ACCESS_TOKEN`                                             |
+| OpenAI          | `openai`        | `OPENAI_API_KEY`                                                                                         |
+| DeepSeek        | `deepseek`      | `DEEPSEEK_API_KEY`                                                                                       |
 
 Ark has two billing channels. Prefix the model with `ark-plan:` to use the Agent Plan
 (`ARK_AGENT_PLAN_API_KEY`, `/api/plan/v3`) and `ark:` for pay-per-use (`ARK_API_KEY`). A model
@@ -36,9 +36,17 @@ connection omits this tool. Use `prompt` alone or with references, add
 without a prompt. Use `out_dir` to save every track, video and subtitle.
 The call returns files directly without a job ID. See the [parameter guide](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#seed-audio-15).
 
-For Bailian chat, `bailian-plan:qwen4-max` uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
-Token Plan keys are for interactive use inside coding and agent tools only, so plan models are
-marked `agentOnly`.
+Run `modelbay-mcp bailian` for either [Token Plan](https://github.com/hoobnn/modelbay/blob/main/packages/bailian/README.md#token-plan).
+Choose `bailian-plan:` for Alibaba Cloud Bailian or `qwen-plan:` for the Qwen AI Platform.
+Use the matching key in interactive coding and agent tools. With multiple keys, the default
+channel for shared models is pay-per-use, then Bailian Plan, then Qwen Plan.
+Specify the prefix to choose a channel explicitly. `list_declared_models` reports `agentOnly`,
+`teamOnly` and the available channels for each model.
+
+The plan tools include `chat`, `generate_image`, `generate_video`, `speech_to_text`,
+`text_to_speech` and `make_decision`. For speech synthesis specify both `model`
+(e.g. `qwen-plan:qwen-audio-3.0-tts-plus`) and `voice`. Use `get_job` for video results.
+The SDK provides full-duplex voice through a dedicated Node session.
 
 The platform list, key names and aliases come from each platform package's `PlatformDescriptor`;
 running `modelbay-mcp` without an argument prints the available platforms. Keys are supplied by the

@@ -145,8 +145,8 @@ export async function imageBody(
       if (
         width * height < sizeRule.minPixels ||
         width * height > sizeRule.maxPixels ||
-        width / height < sizeRule.minRatio ||
-        width / height > sizeRule.maxRatio
+        (sizeRule.minRatio !== undefined && width / height < sizeRule.minRatio) ||
+        (sizeRule.maxRatio !== undefined && width / height > sizeRule.maxRatio)
       )
         invalid('图片尺寸超出所选模型的像素 / 宽高比范围')
     } else if (tiers && !tiers.includes(String(body.size))) invalid('所选模型不支持该 size')

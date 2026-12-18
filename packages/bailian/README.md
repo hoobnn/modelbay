@@ -24,12 +24,87 @@ accepted as an alias so hosts using the upstream name keep working.
 supplied through `ctx.secret` as host-managed configuration. No key is stored, and
 no `console.*` is emitted.
 
-`createBailianPlanAdapter` (channel `bailian-plan`) handles `text.chat` for the Token Plan:
-it reads `BAILIAN_TOKEN_PLAN_API_KEY` and sends to
-`https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`. Use `bailian-plan:qwen4-max` or
-`bailian-plan:glm-5.4` to select the plan explicitly. The preview ID `qwen4-max-preview` is retired. Plan models
-are declared `agentOnly`: the Token Plan terms limit them to interactive use inside coding and
-agent tools.
+## Token Plan
+
+Use the channel that issued your subscription key. Both channels are part of the
+`bailian` platform. Each uses its own credential and fixed endpoint, including
+when polling a video job. A missing key fails before submission.
+
+| Channel        | Environment variable         | API origin                                        |
+| -------------- | ---------------------------- | ------------------------------------------------- |
+| `bailian-plan` | `BAILIAN_TOKEN_PLAN_API_KEY` | `https://token-plan.cn-beijing.maas.aliyuncs.com` |
+| `qwen-plan`    | `QWEN_TOKEN_PLAN_API_KEY`    | `https://token-plan.maas.qianwenaiapi.com`        |
+
+[Alibaba Cloud Bailian](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-overview)
+and the [Qwen AI Platform](https://platform.qianwenai.com/docs/token-plan/overview)
+each list 28 personal and 38 team models as of December 18, 2026.
+`ChannelRef.teamOnly` marks the ten additional team models. A key alone does
+not identify its tier. Both channels set `agentOnly`. Use them interactively
+inside coding or agent tools according to the
+[Bailian](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-permissions-and-usage)
+and [Qwen](https://platform.qianwenai.com/docs/token-plan/token-plan-permissions-and-usage)
+usage policies. Hosts decide which models to expose.
+
+| Operation                   | Example model ID after the channel prefix | Input                                                                           |
+| --------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- |
+| `text.chat`                 | `auto` or `qwen4-max`                     | `messages`. Automatic routing excludes forced tool choice and thinking budgets. |
+| `image.generate`            | `qwen-image-3.0-pro`                      | `prompt` and optional image references                                          |
+| `video.generate`            | `wan3.0-video`, `happywan`                | Prompt, frames or reference media. Poll the task on its original channel.       |
+| `audio.speech`              | `qwen-audio-3.0-tts-plus`                 | Explicit model, `text` and `voice` such as `longanhuan_v3.6`                    |
+| `audio.transcribe`          | `qwen-audio-3.0-asr-flash`                | `audio` reference. Set `extra.format` when a URL has no extension.              |
+| `native`, op `decision`     | `decision-model`                          | `state` and named `questions`, with optional images                             |
+| `openTokenPlanVoiceSession` | `qwen-audio-3.0-realtime-plus`            | WebSocket session in `modelbay/bailian/node`                                    |
+
+`createBailianPlanAdapter(models)` and `createQwenPlanAdapter(models)` are
+available to hosts that inject adapters. For the default SDK, pass an explicit
+channel prefix to `generate` or `native`.
+
+```ts
+import { createModelbay } from 'modelbay'
+
+const mb = createModelbay()
+const clip = await mb.generate({
+  capability: 'video.generate',
+  model: 'bailian-plan:happywan',
+  input: {
+    prompt: '继续向前移动镜头，逐渐露出远处的山峰',
+    references: [{ kind: 'video', assetId: 'https://example.com/shot.mp4' }],
+    duration: 4,
+    extra: { reference_task_type: 'extend' },
+  },
+})
+```
+
+For [HappyWan](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-video-generation),
+use `auto` for text or frames. Send reference media separately from frames.
+`edit` requires a video, adaptive ratio and automatic duration (`-1`).
+`extend` accepts only videos and uses adaptive ratio. Omitting the ratio and
+duration uses the service defaults. Public media URLs pass through directly.
+
+### Real-time voice
+
+Install the optional `ws` peer and open a dedicated session from an interactive
+Node host. Send 16 kHz mono PCM16 and play incoming frames as 24 kHz mono PCM16.
+The server detects turns. `onEvent` receives transcripts and other events.
+Close the session to release the connection and reject pending reads.
+
+```ts
+import { openTokenPlanVoiceSession } from 'modelbay/bailian/node'
+
+const session = await openTokenPlanVoiceSession({
+  channel: 'qwen-plan',
+  instructions: '请简短回答。',
+  signal: player.signal, // The host aborts when the user stops playback.
+})
+// The host supplies a microphone callback and a PCM player.
+const stop = microphone.onFrame((pcm16) => session.send(pcm16))
+try {
+  while (player.running) await player.play(await session.receive())
+} finally {
+  stop()
+  session.close()
+}
+```
 
 ## Pinning a DeepSeek snapshot
 
@@ -39,11 +114,11 @@ lists the current snapshot as 1017 as of December 16, 2026 and estimates
 the switch to 1214 for December 22, 2026. To pin a snapshot across the
 change, use the complete ID with its channel, for example
 `bailian:deepseek-v4.1-flash-1017` or `bailian-plan:deepseek-v4.1-flash-1214`.
-Both snapshots keep their suffix on both channels.
+The snapshots keep their suffix on all three channels. The same applies to the pinned `deepseek-v4-pro-0813` snapshot.
 
 ## Capabilities
 
-`submit` supports `text.chat`, `image.generate`, `audio.speech` and asynchronous
+`submit` supports `text.chat`, `image.generate`, `audio.speech`, synchronous `audio.transcribe` and asynchronous
 `video.generate`. Use `poll` and `cancel` with DashScope task IDs.
 Chat streams through the OpenAI-compatible endpoint. Keep assistant-message
 continuations for multi-turn tool calls on reasoning models. Image and video

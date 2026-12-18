@@ -71,7 +71,7 @@ function unlistedSection(gaps: UnlistedGap[]): string[] {
   if (gaps.length === 0) return []
   const out = ['### 官方列表和来源页里都找不到', '']
   out.push(
-    '渠道内 ID 和别名既不在该渠道的列表页里，也不在声明自己引用的来源页里。可能已下线、改名，或 ID 写错了。核对后改声明；本来就不会出现在官方文档里的 ID 加进 `scripts/upstream/sources.ts` 的 `unlisted`。',
+    '请核实渠道 ID 和别名是否已改名或下线。Token Plan 只查对应版本的清单，还需核实 `teamOnly` 标记。其他渠道会同时查声明引用的来源页，确认官方文档省略的 ID 可加进 `scripts/upstream/sources.ts` 的 `unlisted`。',
     '',
   )
   out.push('| 声明 | 渠道 | 渠道内 ID | 查过的列表页 |', '| --- | --- | --- | --- |')
@@ -87,7 +87,7 @@ function undeclaredSection(gaps: UndeclaredGap[], skeletons: Map<string, string>
   if (gaps.length === 0) return []
   const out = ['## 官方 → 声明', '']
   out.push(
-    `官方列表页上有 ${gaps.length} 个模型 ID 没有声明。要支持哪个，用 \`--skeleton <id>\` 重跑生成声明骨架，照原文补齐能力、上下限和默认值；决定不接的，加进 \`scripts/upstream/sources.ts\` 的 \`skipped\` 并写明原因。`,
+    `官方列表页上有 ${gaps.length} 个模型 ID 缺少对应声明。Token Plan 请先检查已有模型的渠道和团队版标记。要新增模型，用 \`--skeleton <id>\` 重跑生成声明骨架，照原文补齐能力、上下限和默认值。其他渠道决定不接的，加进 \`scripts/upstream/sources.ts\` 的 \`skipped\` 并写明原因。`,
     '',
   )
   for (const gap of gaps) {

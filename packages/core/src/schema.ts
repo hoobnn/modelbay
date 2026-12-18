@@ -33,19 +33,26 @@ export function capabilityInputSchema(capability: NormalizedCapability): Record<
 /** 一个声明对应一份可序列化的参数 schema；optionsSchema 由声明数据提供，代码不硬编码 */
 export function declarationJsonSchema(model: ModelDeclaration): Record<string, unknown> {
   const primary = model.capabilities[0]
-  const base = capabilityInputSchema(primary ?? 'text.chat')
-  const properties: Record<string, unknown> = { ...(base.properties as Record<string, unknown>) }
+  const properties: Record<string, unknown> = primary
+    ? { ...(capabilityInputSchema(primary).properties as Record<string, unknown>) }
+    : { model: { type: 'string', description: '渠道:渠道内模型 ID' } }
+  const required = primary ? ['model', 'capability', 'input'] : ['model']
   const options = model.optionsSchema
   if (options && typeof options === 'object') {
     const optionProperties = (options as { properties?: Record<string, unknown> }).properties
     if (optionProperties) Object.assign(properties, optionProperties)
+    if (!primary && Array.isArray(options.required)) {
+      for (const key of options.required) {
+        if (typeof key === 'string' && !required.includes(key)) required.push(key)
+      }
+    }
   }
   return {
     $schema: 'https://json-schema.org/draft/2020-12/schema',
     type: 'object',
     title: model.title,
     properties,
-    required: primary ? ['model', 'capability', 'input'] : ['model'],
+    required,
     additionalProperties: true,
   }
 }

@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/qwen3.7-plus',
@@ -13,16 +14,8 @@ export default {
   maxOutputTokens: 131072,
   channels: [
     { channel: 'bailian', id: 'qwen3.7-plus' },
-    {
-      channel: 'bailian-plan',
-      id: 'qwen3.7-plus',
-      // Token Plan 套餐文本模型只给 AI 编程 / 智能体工具交互式使用
-      agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-11-11',
-      },
-    },
+    { channel: 'bailian-plan', id: 'qwen3.7-plus', agentOnly: true, source: bailianPersonalSource },
+    { channel: 'qwen-plan', id: 'qwen3.7-plus', agentOnly: true, source: qwenPersonalSource },
   ],
   aliases: { official: [], short: ['plus'] },
   lifecycle: {
