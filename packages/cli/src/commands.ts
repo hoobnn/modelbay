@@ -71,6 +71,11 @@ export interface CliDeps {
   capabilities(): readonly string[]
   doctor(): CliDoctorReport
   generate(request: CliGenerateRequest): Promise<CliOutcome>
+  native?(request: {
+    model: string
+    op: 'audio-generation'
+    params: Record<string, unknown>
+  }): Promise<unknown>
 }
 
 export type Command =
@@ -78,6 +83,7 @@ export type Command =
   | { kind: 'capabilities' }
   | { kind: 'doctor' }
   | { kind: 'generate'; capability: string; model?: string; prompt: string }
+  | { kind: 'audio-generation'; model: string; params: Record<string, unknown> }
   | { kind: 'help' }
   | { kind: 'error'; message: string }
 
@@ -101,6 +107,7 @@ Usage:
   modelbay capabilities            List capabilities
   modelbay doctor                  Check key configuration (never prints keys)
   modelbay generate --capability <cap> --prompt <text> [--model <ref>]
+  modelbay generate --native audio-generation --model <ref> --params '<json>'
   modelbay help                    Show this help
 
 Supported --capability values:
@@ -156,6 +163,31 @@ function parseGenerate(args: string[]): Command {
     index += 1
   }
 
+  if ('native' in flags || 'params' in flags) {
+    if (
+      flags.native !== 'audio-generation' ||
+      !flags.model ||
+      !flags.params ||
+      Object.keys(flags).some((key) => !['native', 'model', 'params'].includes(key))
+    )
+      return {
+        kind: 'error',
+        message: 'use --native audio-generation with --model and --params only',
+      }
+    let params: unknown
+    try {
+      params = JSON.parse(flags.params)
+    } catch {
+      return { kind: 'error', message: '--params needs valid JSON' }
+    }
+    if (typeof params !== 'object' || params === null || Array.isArray(params) || 'model' in params)
+      return { kind: 'error', message: '--params needs a JSON object without model' }
+    return {
+      kind: 'audio-generation',
+      model: flags.model,
+      params: params as Record<string, unknown>,
+    }
+  }
   const capability = flags['capability']
   const prompt = flags['prompt']
   if (!capability) return { kind: 'error', message: 'generate needs --capability' }
@@ -257,5 +289,19 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       return showDoctor(io, deps)
     case 'generate':
       return runGenerate(command, io, deps)
+    case 'audio-generation':
+      try {
+        if (!deps.native) throw new Error('native audio generation is unavailable')
+        const value = await deps.native({
+          model: command.model,
+          op: command.kind,
+          params: command.params,
+        })
+        io.stdout(`${JSON.stringify(value)}\n`)
+        return 0
+      } catch (error) {
+        io.stderr(`error: ${error instanceof Error ? error.message : String(error)}\n`)
+        return 1
+      }
   }
 }

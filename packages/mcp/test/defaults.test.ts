@@ -31,6 +31,7 @@ const EXPECTED: Record<McpKey, Record<string, string | null | undefined>> = {
     embed: undefined,
     generate_image: 'ark:doubao-seedream-5-5-261028',
     generate_video: 'ark:doubao-seedance-2-5-260628',
+    generate_audio: 'ark:doubao-seed-audio-1-5-261128',
   },
   minimax: {
     chat: 'minimax:MiniMax-M3.1-Flash',

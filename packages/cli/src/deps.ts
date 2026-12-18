@@ -19,6 +19,7 @@ export interface CliSdk {
   registry: { all(): readonly CliDeclaration[] }
   capabilities(): readonly string[]
   doctor(): CliDoctorReport
+  native?: CliDeps['native']
   generate(request: {
     capability: Capability
     model?: string
@@ -33,6 +34,7 @@ export function createCliDeps(sdk: CliSdk): CliDeps {
     models: () => sdk.registry.all(),
     capabilities: () => sdk.capabilities(),
     doctor: () => sdk.doctor(),
+    ...(sdk.native ? { native: sdk.native.bind(sdk) } : {}),
     generate: (request: CliGenerateRequest) =>
       sdk.generate({
         capability: request.capability as Capability,

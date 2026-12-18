@@ -1,0 +1,55 @@
+{
+  "request": {
+    "url": "https://ark.cn-beijing.volces.com/api/v3/contents/generations",
+    "method": "POST",
+    "headers": {
+      "Authorization": "Bearer <redacted>",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "doubao-seed-audio-1-5-261128",
+      "content": [
+        {
+          "type": "text",
+          "text": "将人声单独分离为一轨，将背景音乐与音效合并输出为另一轨。"
+        },
+        {
+          "type": "audio_url",
+          "role": "separate_audio",
+          "audio_url": {
+            "url": "https://arkdocs.tos-cn-beijing.volces.com/audio/audio-generation/seed-audio-1-5-separate-zh-ac47febb38b0-input.wav"
+          }
+        }
+      ],
+      "output_format": "wav"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "<redacted>",
+      "model": "doubao-seed-audio-1-5-261128",
+      "content": {
+        "audios": [
+          {
+            "url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/redacted/track-1.wav",
+            "description": "人声",
+            "type": "speaker"
+          },
+          {
+            "url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/redacted/track-2.wav",
+            "description": "背景音乐与音效",
+            "type": "composite"
+          }
+        ]
+      },
+      "output_format": "wav",
+      "created": 1797562470,
+      "usage": {
+        "duration_ms": 54000,
+        "final_duration_ms": 54000
+      },
+      "subtitle": false
+    }
+  }
+}

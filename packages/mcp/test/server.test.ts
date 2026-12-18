@@ -473,6 +473,7 @@ describe('launch', () => {
       expect(messages.find((response) => response.id === 2)?.result).toMatchObject({
         skills: expect.arrayContaining([
           expect.objectContaining({ uri: 'skill://modelbay/ark/modelbay-video/SKILL.md' }),
+          expect.objectContaining({ uri: 'skill://modelbay/ark/modelbay-audio/SKILL.md' }),
         ]),
       })
     } finally {

@@ -132,6 +132,7 @@ export function deriveModelParam(
   const enums = new Set<string | number>()
   let minimum: number | undefined
   let maximum: number | undefined
+  let maxLength: number | undefined
 
   for (const declaration of declarations) {
     const spec = modelParamSpec(declaration.limits, kind)
@@ -144,6 +145,8 @@ export function deriveModelParam(
         minimum = minimum === undefined ? value : Math.min(minimum, value)
       } else if (key === 'maximum' && typeof value === 'number') {
         maximum = maximum === undefined ? value : Math.max(maximum, value)
+      } else if (key === 'maxLength' && typeof value === 'number') {
+        maxLength = maxLength === undefined ? value : Math.max(maxLength, value)
       } else if (key === 'default') {
         // 默认值只认默认模型自己的声明，别的一律不算
         if (declaration.canonicalId === defaultModelId) schema.default = value
@@ -154,6 +157,12 @@ export function deriveModelParam(
   if (enums.size > 0) schema.enum = [...enums]
   if (minimum !== undefined) schema.minimum = minimum
   if (maximum !== undefined) schema.maximum = maximum
+  // 若某个候选模型没有文本上限，不能把其他模型的限制强加给它。
+  if (
+    maxLength !== undefined &&
+    declarations.every((item) => item.limits?.promptMaxLength !== undefined)
+  )
+    schema.maxLength = maxLength
   return { schema, perModel }
 }
 
@@ -161,12 +170,13 @@ export function deriveModelParam(
 export function mediaRequirementsText(media: MediaRequirements | undefined): string[] {
   if (!media) return []
   const out: string[] = []
-  const kinds = ['image', 'frame', 'video', 'audio', 'process'] as const
+  const kinds = ['image', 'frame', 'video', 'audio', 'separateAudio', 'process'] as const
   const labels: Record<(typeof kinds)[number], string> = {
     image: '参考图',
     frame: '首尾帧',
     video: '参考视频',
     audio: '参考音频',
+    separateAudio: '待分轨音频',
     process: '原图',
   }
   for (const kind of kinds) {

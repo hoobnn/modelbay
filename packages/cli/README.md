@@ -20,13 +20,14 @@ lists the environment variables.
 
 ## Commands
 
-| Command                                                                | Description                                          |
-| ---------------------------------------------------------------------- | ---------------------------------------------------- |
-| `modelbay models [platform]`                                           | List models with their lifecycle status              |
-| `modelbay capabilities`                                                | List normalized capabilities                         |
-| `modelbay doctor`                                                      | Check key configuration. **Never prints key values** |
-| `modelbay generate --capability <cap> --prompt <text> [--model <ref>]` | Run a generation through the aggregation entry       |
-| `modelbay help`                                                        | Show usage                                           |
+| Command                                                                       | Description                                          |
+| ----------------------------------------------------------------------------- | ---------------------------------------------------- |
+| `modelbay models [platform]`                                                  | List models with their lifecycle status              |
+| `modelbay capabilities`                                                       | List normalized capabilities                         |
+| `modelbay doctor`                                                             | Check key configuration. **Never prints key values** |
+| `modelbay generate --capability <cap> --prompt <text> [--model <ref>]`        | Run a generation through the aggregation entry       |
+| `modelbay generate --native audio-generation --model <ref> --params '<json>'` | Run an audio task and print the full result as JSON  |
+| `modelbay help`                                                               | Show usage                                           |
 
 `models` prints the canonical ID, lifecycle and capabilities. Filter by channel
 (e.g. `ark-plan`) or the canonical vendor prefix. The list includes archived
@@ -53,6 +54,21 @@ pnpm exec modelbay doctor
 pnpm exec modelbay generate --capability image.generate --prompt "a cat" --model ark:doubao-seedream-5-5-261028
 # DOUBAO_API_KEY
 pnpm exec modelbay generate --capability audio.speech --prompt "你好，世界" --model doubao-speech:seed-tts-2.0
+```
+
+## Ark Seed Audio 1.5
+
+Set `ARK_API_KEY`. Use one JSON object for the audio parameters, with the
+model supplied separately. Each command sends a separate paid request.
+Replace the example URLs with public files or authorized TOS objects.
+The CLI returns file URLs, track labels and usage in JSON.
+
+```sh
+model=ark:doubao-seed-audio-1-5-261128
+modelbay generate --native audio-generation --model "$model" --params '{"prompt":"Four seconds of birdsong."}'
+modelbay generate --native audio-generation --model "$model" --params '{"prompt":"Score the scene.","reference_video":"https://example.org/scene.mp4","include":["video_url"]}'
+modelbay generate --native audio-generation --model "$model" --params '{"prompt":"Separate voice and music.","separate_audio":"https://example.org/mix.wav"}'
+modelbay generate --native audio-generation --model "$model" --params '{"dubbing_video":"tos://your-bucket/demo.mp4","dubbing_config":{"target_language":"en"},"include":["video_url","subtitles.srt","subtitles_source.srt"]}'
 ```
 
 ## Exit codes

@@ -64,14 +64,20 @@ export function generateTools(
   }))
 
   const all: GeneratedTool[] = []
+  const channel = options.channel ?? platform.primaryChannel
   for (const entry of entries) {
-    const tool = buildTool(
-      entry,
-      options.channel ?? platform.primaryChannel,
-      models,
-      defaultCapability,
-      nodeOnly,
-    )
+    // 绑定专用模型的原生工具只能走当前渠道。管理、查询等无模型的工具仍照常提供。
+    if (entry.native) {
+      const supports = (model: ModelDeclaration) => model.native?.some((op) => op === entry.native)
+      if (
+        declared.some(supports) &&
+        !models.some(
+          (model) => supports(model) && model.channels.some((ref) => ref.channel === channel),
+        )
+      )
+        continue
+    }
+    const tool = buildTool(entry, channel, models, defaultCapability, nodeOnly)
     // 能力下的声明全部归档：工具不再提供
     if (tool.route.kind === 'submit' && archivedOnly(declared, models, tool.route.capability)) {
       continue

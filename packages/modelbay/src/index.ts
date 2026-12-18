@@ -30,6 +30,8 @@ import type {
   JobOutcome,
   JobStore,
   ModelbayHooks,
+  NativeOperation,
+  NativeOperationName,
   NormalizedCapability,
   PlatformAdapter,
   PlatformDescriptor,
@@ -97,6 +99,13 @@ export interface GenerateRequest<C extends Capability = Capability> {
   signal?: AbortSignal
 }
 
+/** A model-bound operation with provider-specific inputs and result shape. */
+export interface NativeModelRequest extends NativeOperation {
+  model: string
+  op: NativeOperationName
+  signal?: AbortSignal
+}
+
 export interface DoctorEntry {
   platform: string
   /** 该平台的必填密钥名（任选一组配齐即可）；只给名字，不给值 */
@@ -123,6 +132,8 @@ export interface Modelbay {
   capabilities(): NormalizedCapability[]
   /** 提交 + 轮询由 core 的 runJob() 处理；结果只含 URL 或字节 */
   generate<C extends Capability>(request: GenerateRequest<C>): Promise<JobOutcome>
+  /** Run an operation declared by the selected model on its resolved channel. */
+  native(request: NativeModelRequest): Promise<unknown>
   /** 检查 key 配置，不打印 key 本身 */
   doctor(): DoctorReport
 }
@@ -226,6 +237,22 @@ export function createModelbay(options: ModelbayOptions = {}): Modelbay {
     })
   }
 
+  async function native({ model, op, params, signal }: NativeModelRequest): Promise<unknown> {
+    const resolved = registry.resolve(model)
+    if (
+      !resolved ||
+      !isSelectable(resolved.declaration) ||
+      !resolved.declaration.native?.includes(op)
+    )
+      throw new ProviderError('invalid_input', `所选模型不可用或不支持操作 ${op}`)
+    const adapter = byChannel.get(resolved.channel.channel)
+    if (!adapter?.native || !adapter.nativeOperations?.includes(op))
+      throw new ProviderError('unavailable', `所选渠道不支持操作 ${op}`)
+    if (!params || typeof params !== 'object' || Array.isArray(params) || 'model' in params)
+      throw new ProviderError('invalid_input', 'params 必须是不含 model 的对象')
+    return adapter.native(op, { ...params, model: resolved.channel.id }, contextFor(signal))
+  }
+
   function capabilities(): NormalizedCapability[] {
     const set = new Set<NormalizedCapability>()
     for (const adapter of adapters) {
@@ -250,5 +277,5 @@ export function createModelbay(options: ModelbayOptions = {}): Modelbay {
     return { entries, ok: entries.some((entry) => entry.configured) }
   }
 
-  return { registry, adapters, capabilities, generate, doctor }
+  return { registry, adapters, capabilities, generate, native, doctor }
 }

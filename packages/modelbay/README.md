@@ -45,16 +45,17 @@ environment is set up.
 
 ## API
 
-| Export                                                            | Description                                                   |
-| ----------------------------------------------------------------- | ------------------------------------------------------------- |
-| `createModelbay(options)`                                         | Build a `Modelbay` with a registered model registry           |
-| `defaultAdapters(platforms?)`                                     | Runtime-agnostic adapters of every registered platform        |
-| `PLATFORMS`, `findPlatform(key)`                                  | Platform registry (`PlatformDescriptor` per platform)         |
-| `Modelbay.generate(request)`                                      | Submit and poll for a `JobOutcome` with typed outputs         |
-| `Modelbay.registry`                                               | `ModelRegistry` (`all`, `resolve`, `defaultFor`, `list`, ...) |
-| `Modelbay.capabilities()`                                         | Deduplicated normalized capabilities                          |
-| `Modelbay.doctor()`                                               | Key configuration report with missing names; never values     |
-| `ark`, `bailian`, `minimax`, `doubaoSpeech`, `openai`, `deepseek` | Namespace re-exports of the platform packages                 |
+| Export                                                            | Description                                                            |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `createModelbay(options)`                                         | Build a `Modelbay` with a registered model registry                    |
+| `defaultAdapters(platforms?)`                                     | Runtime-agnostic adapters of every registered platform                 |
+| `PLATFORMS`, `findPlatform(key)`                                  | Platform registry (`PlatformDescriptor` per platform)                  |
+| `Modelbay.generate(request)`                                      | Submit and poll for a `JobOutcome` with typed outputs                  |
+| `Modelbay.native({ model, op, params, signal? })`                 | Run a model-declared operation and return its provider-specific result |
+| `Modelbay.registry`                                               | `ModelRegistry` (`all`, `resolve`, `defaultFor`, `list`, ...)          |
+| `Modelbay.capabilities()`                                         | Deduplicated normalized capabilities                                   |
+| `Modelbay.doctor()`                                               | Key configuration report with missing names; never values              |
+| `ark`, `bailian`, `minimax`, `doubaoSpeech`, `openai`, `deepseek` | Namespace re-exports of the platform packages                          |
 
 Everything exported by `@modelbay/core` is re-exported here as well, so a
 consumer can import the SDK and core types from `modelbay`.
@@ -84,6 +85,29 @@ For [MiniMax function calls](https://github.com/hoobnn/modelbay/blob/main/packag
 pass `input.tools` and handle any `tool_calls` output in your application.
 Return each result with its `toolCallId` and keep the assistant's optional
 `continuation` with its calls.
+
+## Seed Audio 1.5
+
+With `ARK_API_KEY`, select the Ark model explicitly. Use `mb.generate` for
+`audio.music` or `audio.sfx`, and `mb.native` for all four tasks including
+prompt-free video dubbing. Set the model once, outside `params`.
+
+```ts
+const model = 'ark:doubao-seed-audio-1-5-261128'
+const clip = await mb.generate({
+  model,
+  capability: 'audio.sfx',
+  input: { prompt: 'Four seconds of gentle rain in a forest.' },
+})
+const stems = await mb.native({
+  model,
+  op: 'audio-generation',
+  params: { separate_audio: 'https://example.org/mix.wav', prompt: 'Separate speech and background music.' },
+})
+```
+
+The call completes synchronously. See the [Ark audio guide](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#seed-audio-15)
+for reference inputs, dubbing, track labels and subtitle outputs.
 
 ## Keys
 

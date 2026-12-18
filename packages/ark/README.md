@@ -43,17 +43,18 @@ The two Turbo models use fixed sampling settings, so the adapter omits
 
 ## Capabilities and endpoints
 
-| Capability                 | Endpoint                                               | Result                                |
-| -------------------------- | ------------------------------------------------------ | ------------------------------------- |
-| `text.chat`                | `POST /chat/completions`                               | streamed text / tool calls / JSON     |
-| `text.chat` (pay-per-use)  | `POST /responses`                                      | search or continuation, non-streaming |
-| `text.embed` (pay-per-use) | `POST /embeddings/multimodal`                          | JSON vectors and usage                |
-| `image.generate`           | `POST /images/generations`                             | `b64_json` or URL file outputs        |
-| `image.process`            | `POST /images/generations`                             | Seedream layer decomposition (cutout) |
-| `video.generate`           | `POST /contents/generations/tasks`                     | asynchronous task (`remoteId`)        |
-| `poll` / `cancel`          | `GET`/`DELETE /contents/generations/tasks/{id}`        | task lifecycle                        |
-| `native('listModels')`     | `GET /models` on `ark`, signed directory on `ark-plan` | remote catalog                        |
-| `native('listTasks')`      | `GET /contents/generations/tasks?page_size=1`          | task list for connection checks       |
+| Capability                                               | Endpoint                                               | Result                                                 |
+| -------------------------------------------------------- | ------------------------------------------------------ | ------------------------------------------------------ |
+| `text.chat`                                              | `POST /chat/completions`                               | streamed text / tool calls / JSON                      |
+| `text.chat` (pay-per-use)                                | `POST /responses`                                      | search or continuation, non-streaming                  |
+| `text.embed` (pay-per-use)                               | `POST /embeddings/multimodal`                          | JSON vectors and usage                                 |
+| `image.generate`                                         | `POST /images/generations`                             | `b64_json` or URL file outputs                         |
+| `image.process`                                          | `POST /images/generations`                             | Seedream layer decomposition (cutout)                  |
+| `audio.music`, `audio.sfx`, `native('audio-generation')` | `POST /contents/generations`                           | synchronous audio tracks, optional video and subtitles |
+| `video.generate`                                         | `POST /contents/generations/tasks`                     | asynchronous task (`remoteId`)                         |
+| `poll` / `cancel`                                        | `GET`/`DELETE /contents/generations/tasks/{id}`        | task lifecycle                                         |
+| `native('listModels')`                                   | `GET /models` on `ark`, signed directory on `ark-plan` | remote catalog                                         |
+| `native('listTasks')`                                    | `GET /contents/generations/tasks?page_size=1`          | task list for connection checks                        |
 
 The SDK polls video tasks with `runJob()` from `modelbay`. The adapter
 returns `{ state: 'pending', remoteId, pollAfterMs: 5000 }` and parses
@@ -76,6 +77,65 @@ It delegates synthesis to the Doubao Speech implementation, selecting
 `/api/v3/plan/tts/unidirectional`. Streaming `audio.transcribe` requires
 the Node helpers below. For multimodal embeddings, explicitly select
 `ark:doubao-embedding-vision-251215`. Embeddings require the pay-per-use channel.
+
+## Seed Audio 1.5
+
+Select `ark:doubao-seed-audio-1-5-261128` with `ARK_API_KEY`. The
+[Ark audio endpoint](https://docs.volcengine.com/docs/ark/generate-audio-api?lang=zh)
+is synchronous and only available on the pay-per-use channel. Doubao Speech
+continues to serve `doubao-speech:seed-audio-1.0` with its own credentials.
+
+Use `mb.native({ model, op: 'audio-generation', params })` in the SDK.
+The MCP tool `generate_audio` accepts the same parameters as top-level fields.
+
+| Task                              | Parameters                                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Generate sound, music or dialogue | Write a `prompt` including any timing instructions.                                                                   |
+| Generate from references          | Add `reference_audios` in prompt order, `reference_video`, or both. Use `reference_image` on its own with the prompt. |
+| Separate tracks                   | Supply `separate_audio` and a `prompt` describing which tracks to isolate or combine.                                 |
+| Dub a video                       | Supply `dubbing_video` and `dubbing_config.target_language`. Omit `prompt`.                                           |
+
+```ts
+import { createModelbay } from 'modelbay'
+
+const mb = createModelbay()
+const model = 'ark:doubao-seed-audio-1-5-261128'
+const result = await mb.native({
+  model,
+  op: 'audio-generation',
+  params: {
+    dubbing_video: 'tos://your-bucket/interview.mp4',
+    dubbing_config: {
+      target_language: 'en',
+      dialogue_enhancement: 'low',
+      glossaries: [{ source: '火山方舟', target: 'ModelArk' }],
+    },
+    output_format: 'mp3',
+    include: ['video_url', 'subtitles.srt', 'subtitles_source.srt'],
+  },
+})
+```
+
+For custom dubbing, replace `glossaries` with
+`custom_subtitle: { format: 'srt', url: 'https://example.org/translation.srt' }`.
+Ark reads that UTF-8 subtitle track directly and omits subtitle files in the response.
+For automatic translation, a glossary item containing only `source` is a hotword.
+
+Use public HTTP(S) URLs, audio/image data URIs or authorized `tos://` video
+and subtitle objects. Reference audio also accepts `speaker://` presets and
+`file://file-v-…` voice IDs. Local paths require an asset source and local
+videos require an uploader. MCP injects both when storage is configured.
+See the [official examples](https://docs.volcengine.com/docs/ark/seed-audio-1-5?lang=zh).
+
+Audio formats are WAV, MP3, PCM and Ogg Opus. Use `audio_config.sample_rate`
+to set the sample rate. Speed, pitch and loudness adjustments apply only
+to generation. Each stem keeps its `role` and `description`. Translated
+and original subtitles have separate names (`subtitles` and `subtitles_source`)
+with SRT or JSONL extensions. Download URLs expire after 24 hours. The JSON
+output includes the request ID, effective settings and original usage.
+`usage.seconds` uses the billed duration across all tracks, which can differ
+from the final playback time. Allow enough time for the HTTP response.
+If the connection drops, check the request in Ark before resubmitting.
 
 ## Seedream 5.5
 

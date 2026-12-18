@@ -1,0 +1,58 @@
+{
+  "request": {
+    "url": "https://ark.cn-beijing.volces.com/api/v3/contents/generations",
+    "method": "POST",
+    "headers": {
+      "Authorization": "Bearer <redacted>",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "doubao-seed-audio-1-5-261128",
+      "content": [
+        {
+          "type": "text",
+          "text": "约 5 秒，参考音频1的语气，清晰地用普通话读出：“清晨的海边，阳光照在白色的帆船上。”"
+        },
+        {
+          "type": "audio_url",
+          "role": "reference_audio",
+          "audio_url": {
+            "url": "https://arkdocs.tos-cn-beijing.volces.com/files/audio-generation/seed-audio-1-5-tav2a-reference-audio.wav"
+          }
+        }
+      ],
+      "include": ["subtitles.srt", "subtitles.jsonl"],
+      "output_format": "mp3"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "<redacted>",
+      "model": "doubao-seed-audio-1-5-261128",
+      "content": {
+        "audios": [
+          {
+            "url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/redacted/track-1.mp3"
+          }
+        ],
+        "subtitles": [
+          {
+            "format": "srt",
+            "url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/redacted/subtitles.srt"
+          },
+          {
+            "format": "jsonl",
+            "url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/redacted/subtitles.jsonl"
+          }
+        ]
+      },
+      "output_format": "mp3",
+      "created": 1797562470,
+      "usage": {
+        "duration_ms": 4360,
+        "final_duration_ms": 4185
+      }
+    }
+  }
+}

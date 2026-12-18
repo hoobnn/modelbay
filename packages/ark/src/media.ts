@@ -163,8 +163,10 @@ export async function imageBody(
   return body
 }
 
+type RemoteFile = Extract<ProviderOutput, { type: 'file' }>
+
 /** Validate a product URL against the download allow-list. */
-function remoteFile(url: unknown, kind: 'image' | 'video', mime: string): ProviderOutput {
+export function remoteFile(url: unknown, kind: RemoteFile['kind'], mime: string): RemoteFile {
   if (typeof url !== 'string' || !url)
     throw new ProviderError('unknown', '火山方舟响应缺少产物 URL')
   let parsed: URL
