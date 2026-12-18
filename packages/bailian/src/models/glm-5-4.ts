@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/glm-5.4',
@@ -13,15 +14,8 @@ export default {
   maxOutputTokens: 131072,
   channels: [
     { channel: 'bailian', id: 'glm-5.4' },
-    {
-      channel: 'bailian-plan',
-      id: 'glm-5.4',
-      agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-12-12',
-      },
-    },
+    { channel: 'bailian-plan', id: 'glm-5.4', agentOnly: true, source: bailianPersonalSource },
+    { channel: 'qwen-plan', id: 'glm-5.4', agentOnly: true, source: qwenPersonalSource },
   ],
   aliases: { official: [], short: [] },
   lifecycle: {

@@ -109,6 +109,37 @@ const stems = await mb.native({
 The call completes synchronously. See the [Ark audio guide](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#seed-audio-15)
 for reference inputs, dubbing, track labels and subtitle outputs.
 
+## Alibaba Cloud Bailian and Qwen Token Plan
+
+Use `bailian-plan:` with `BAILIAN_TOKEN_PLAN_API_KEY` or `qwen-plan:` with
+`QWEN_TOKEN_PLAN_API_KEY` in interactive coding and agent tools. An explicit
+prefix keeps requests on that subscription. The pay-per-use channel is `bailian:`.
+Read `mb.registry.list(undefined, 'qwen-plan')` to inspect the catalog.
+Channel entries mark team-only models with `teamOnly`.
+
+```ts
+import { createModelbay } from 'modelbay'
+
+const mb = createModelbay()
+const answer = await mb.native({
+  model: 'qwen-plan:decision-model',
+  op: 'decision',
+  params: {
+    state: '登录按钮没有反应',
+    questions: {
+      report: {
+        type: 'choice',
+        instructions: '判断反馈类型',
+        criteria: { bug: '功能异常', request: '新功能建议' },
+      },
+    },
+  },
+})
+```
+
+See the [Token Plan guide](https://github.com/hoobnn/modelbay/blob/main/packages/bailian/README.md#token-plan)
+for chat, images, video, speech synthesis, transcription and the Node voice session.
+
 ## Keys
 
 Keys are supplied by the host and are never stored, logged or printed by the
@@ -116,14 +147,14 @@ SDK. The environment variable names come from each platform's descriptor
 (`PLATFORMS[i].secrets`). The table lists alternatives per platform. Each key
 only authorizes its own channel.
 
-| Platform        | Variables                                                                      |
-| --------------- | ------------------------------------------------------------------------------ |
-| Volcengine Ark  | `ARK_API_KEY`, or `ARK_AGENT_PLAN_API_KEY`                                     |
-| Alibaba Bailian | `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), or `BAILIAN_TOKEN_PLAN_API_KEY` |
-| MiniMax         | `MINIMAX_API_KEY`                                                              |
-| Doubao Speech   | `DOUBAO_API_KEY`, or `DOUBAO_APP_ID` + `DOUBAO_ACCESS_TOKEN`                   |
-| OpenAI          | `OPENAI_API_KEY`, or `OPENAI_COMPATIBLE_API_KEY`                               |
-| DeepSeek        | `DEEPSEEK_API_KEY`                                                             |
+| Platform        | Variables                                                                                                |
+| --------------- | -------------------------------------------------------------------------------------------------------- |
+| Volcengine Ark  | `ARK_API_KEY`, or `ARK_AGENT_PLAN_API_KEY`                                                               |
+| Alibaba Bailian | `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), `BAILIAN_TOKEN_PLAN_API_KEY` or `QWEN_TOKEN_PLAN_API_KEY` |
+| MiniMax         | `MINIMAX_API_KEY`                                                                                        |
+| Doubao Speech   | `DOUBAO_API_KEY`, or `DOUBAO_APP_ID` + `DOUBAO_ACCESS_TOKEN`                                             |
+| OpenAI          | `OPENAI_API_KEY`, or `OPENAI_COMPATIBLE_API_KEY`                                                         |
+| DeepSeek        | `DEEPSEEK_API_KEY`                                                                                       |
 
 ## Platform-specific exports
 

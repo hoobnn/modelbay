@@ -142,7 +142,10 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
   })
   const groups = resolveGroups(env)
   const channel = effectiveChannel(platform, (name) => Boolean(secrets[name]))
-  const set = generateTools(platform, { ...(adapter ? { adapter } : {}), channel })
+  const channels = Object.entries(platform.channelSecrets ?? {})
+    .filter(([, keys]) => keys.some((name) => Boolean(secrets[name])))
+    .map(([name]) => name)
+  const set = generateTools(platform, { ...(adapter ? { adapter } : {}), channel, channels })
   const handlers = createHandlers({
     set,
     adapter,

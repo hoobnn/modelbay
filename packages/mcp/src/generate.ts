@@ -17,6 +17,8 @@ export interface GenerateOptions {
   models?: readonly ModelDeclaration[]
   /** 在哪个渠道里派生默认模型；缺省取平台主渠道（只配了套餐 key 时传套餐渠道）。 */
   channel?: string
+  /** Channels available in this connection, in priority order. */
+  channels?: readonly string[]
 }
 
 /** 去掉内部字段，得到 MCP tools/list 的公开工具形状。 */
@@ -52,7 +54,13 @@ export function generateTools(
   if (!platform?.mcp) throw new Error(`平台「${String(target)}」没有 MCP 工具目录`)
   const declared = options.models ?? options.adapter?.models ?? platform.models ?? []
   // 已归档（retired）的模型不进工具 schema 和说明；list_declared_models 仍能查到记录
-  const models = declared.filter(isSelectable)
+  const channel = options.channel ?? platform.primaryChannel
+  const available = options.channels?.length ? options.channels : [channel]
+  const models = declared.filter(isSelectable).flatMap((model) => {
+    if (!options.channels?.length) return [model]
+    const channels = model.channels.filter((ref) => available.includes(ref.channel))
+    return channels.length ? [{ ...model, channels }] : []
+  })
   const nodeOnly = new Set(options.adapter?.nodeOnly ?? [])
   const capabilities = models.flatMap((model) => model.capabilities)
   // 兜底能力仅用于派生无明确能力映射的工具；不是模型参数/上下限/默认值/生命周期。
@@ -64,20 +72,23 @@ export function generateTools(
   }))
 
   const all: GeneratedTool[] = []
-  const channel = options.channel ?? platform.primaryChannel
   for (const entry of entries) {
-    // 绑定专用模型的原生工具只能走当前渠道。管理、查询等无模型的工具仍照常提供。
+    if (entry.channels && !available.some((id) => entry.channels!.includes(id))) continue
+    // 专用模型可以只在次选渠道提供。工具默认值和原生调用都绑定到有凭证的渠道。
+    let toolChannel = channel
     if (entry.native) {
       const supports = (model: ModelDeclaration) => model.native?.some((op) => op === entry.native)
-      if (
-        declared.some(supports) &&
-        !models.some(
-          (model) => supports(model) && model.channels.some((ref) => ref.channel === channel),
+      if (declared.some(supports)) {
+        const eligible = available.find((id) =>
+          models.some(
+            (model) => supports(model) && model.channels.some((ref) => ref.channel === id),
+          ),
         )
-      )
-        continue
+        if (!eligible) continue
+        toolChannel = eligible
+      }
     }
-    const tool = buildTool(entry, channel, models, defaultCapability, nodeOnly)
+    const tool = buildTool(entry, toolChannel, models, defaultCapability, nodeOnly)
     // 能力下的声明全部归档：工具不再提供
     if (tool.route.kind === 'submit' && archivedOnly(declared, models, tool.route.capability)) {
       continue

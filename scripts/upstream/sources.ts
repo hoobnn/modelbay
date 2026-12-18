@@ -15,6 +15,8 @@ export interface CatalogPage {
   role: 'list' | 'deprecation'
   /** list 页对应的渠道（`ChannelRef.channel`）。 */
   channel?: string
+  /** 套餐清单按渠道和版本逐项比对。 */
+  planTier?: 'personal' | 'team'
   /** 继续抓取页面里匹配这个正则的链接（只用于公告索引页）。 */
   follow?: RegExp
 }
@@ -134,6 +136,30 @@ export const SOURCES: PlatformSources[] = [
   {
     key: 'bailian',
     pages: [
+      {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-personal-overview',
+        role: 'list',
+        channel: 'bailian-plan',
+        planTier: 'personal',
+      },
+      {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-team-overview',
+        role: 'list',
+        channel: 'bailian-plan',
+        planTier: 'team',
+      },
+      {
+        url: 'https://platform.qianwenai.com/docs/token-plan/personal/token-plan-personal-overview',
+        role: 'list',
+        channel: 'qwen-plan',
+        planTier: 'personal',
+      },
+      {
+        url: 'https://platform.qianwenai.com/docs/token-plan/team/token-plan-team-overview',
+        role: 'list',
+        channel: 'qwen-plan',
+        planTier: 'team',
+      },
       { url: 'https://help.aliyun.com/zh/model-studio/models', role: 'list', channel: 'bailian' },
       // 总览页只挑几个展示，完整的文本 / 视觉理解模型清单在这一页（总览页「查看更多」）
       {
@@ -410,6 +436,7 @@ export const RENDER_SELECTORS: Record<string, string> = {
 export const OFFICIAL_HOST_SUFFIXES = [
   'volcengine.com',
   'aliyun.com',
+  'qianwenai.com',
   'alibabacloud.com',
   'minimax.cn',
   'minimaxi.com',

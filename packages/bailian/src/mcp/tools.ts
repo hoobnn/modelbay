@@ -29,6 +29,7 @@ const RERANK_ITEM = {
 export const bailianTools: ToolSpec[] = [
   {
     name: 'animate_portrait',
+    channels: ['bailian'],
     native: 'digital-human-lipsync',
     capability: 'video.generate',
     mapArguments: mapPortraitArguments,
@@ -56,7 +57,7 @@ export const bailianTools: ToolSpec[] = [
     name: 'chat',
     description:
       '调用百炼语言或视觉模型（千问及 DeepSeek、Kimi、GLM 等第三方）；豆包 Seed 模型用 volcengine-ark 的 chat。' +
-      '不确定ID用list_models。history为OpenAI消息列表，不含本轮prompt；images支持本地路径或URL，模型须支持视觉。' +
+      '按量、百炼套餐和千问套餐分别使用 bailian:、bailian-plan:、qwen-plan: 前缀。可用 list_declared_models 查看渠道和团队版限制。history为OpenAI消息列表，不含本轮prompt；images支持本地路径或URL，模型须支持视觉。' +
       'thinking（enable_thinking）/thinking_budget控制思考，max_tokens限制回答，json_mode要求输出JSON，web_search（enable_search）联网计费，部分模型不支持。' +
       '返回content、usage；未列出的官方字段放parameters。完整用法见get_tool_help。\n',
     capability: 'text.chat',
@@ -95,6 +96,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'clone_voice',
+    channels: ['bailian'],
     description:
       '声音复刻：用 voice-enrollment（action=create_voice）从一段录音创建自定义音色，返回 voice（音色 ID）。创建免费。\n' +
       '- audio：本地文件、公网 http/https URL 或 Base64 Data URI（WAV 16bit/MP3/M4A，≤10MB，≥16kHz，推荐10–20秒、最长60秒，含至少5秒清晰朗读）。\n' +
@@ -124,6 +126,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'design_voice',
+    channels: ['bailian'],
     description:
       '声音设计：用 voice-enrollment（action=create_voice）按文字描述创建音色，返回 voice（音色 ID）并保存试听音频。创建免费。\n' +
       '- voice_prompt：声音描述，仅中英文，≤500 字符，如「沉稳的中年男性，语速缓慢，音色低沉有磁性」。描述声音特质，不要求模仿真人。\n' +
@@ -151,6 +154,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'embed',
+    channels: ['bailian'],
     description:
       '百炼文本/多模态向量化。texts为文本列表；contents用[{"text":"猫"},{"image":"https://example.com/cat.png"}]等官方结构。方舟 Doubao 向量模型用 volcengine-ark 的 embed。\n' +
       '必须且只能选一项。多模态请显式指定对应模型；图片、视频用公网URL或Data URI，不读本地路径。\n' +
@@ -185,6 +189,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_audio',
+    channels: ['bailian'],
     native: 'audio-generation',
     capability: 'audio.speech',
     mapArguments: mapGenerateAudioArguments,
@@ -218,10 +223,10 @@ export const bailianTools: ToolSpec[] = [
     name: 'generate_image',
     description:
       '百炼生成或编辑图片；中英文字渲染选 qwen，多图融合选 wan，图层拆分/透明背景用 volcengine-ark。' +
-      'images为本地路径或URL，size为档位或宽*高，默认不加watermark。返回job_id、job_state、files、artifacts、usage，交付失败可recover_job补下载。' +
+      'images 为本地路径或 URL，resolution 选分辨率档位，size 填宽*高。默认不加 watermark。返回job_id、job_state、files、artifacts、usage，交付失败可recover_job补下载。' +
       '多张按生成数量计费。未列出的官方字段放parameters。完整参数与限制见get_tool_help。\n',
     capability: 'image.generate',
-    modelParams: { size: 'resolution', n: 'count', seed: 'seed' },
+    modelParams: { resolution: 'resolution', n: 'count', seed: 'seed' },
     inputSchema: {
       type: 'object',
       title: 'generate_imageArguments',
@@ -253,7 +258,7 @@ export const bailianTools: ToolSpec[] = [
     description:
       '生成视频，本地参考视频/音频会自动上传（volcengine-ark 的 Seedance 需公网 URL）。' +
       '支持文生、首帧、首尾帧、图片/视频/音频参考，参考素材与首尾帧互斥。' +
-      '素材可用本地路径或URL，本地文件自动上传临时存储。wait默认0只提交，最多90秒轮询。' +
+      '套餐的全能参考模型可用 reference_task_type 选择参考生成、编辑或延长。支持的媒体用公网 URL 或本地路径，wait 默认 0 只提交，最多 90 秒轮询。' +
       '返回task_id/job_id，之后用get_job查进度并自动下载。按输出秒数计费。参考数量与完整模型参数见get_tool_help。\n',
     capability: 'video.generate',
     modelParams: {
@@ -356,6 +361,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'get_voice',
+    channels: ['bailian'],
     description:
       '查询自定义音色详情（voice-enrollment query_voice）：status（DEPLOYING 审核中 / OK 可用 / UNDEPLOYED 未通过）、\n' +
       'target_model（合成时必须用的模型）、创建时间等。kind 旧值 clone/design/cosyvoice 等价；max_pages 仅为兼容旧调用保留，不再使用。\n',
@@ -406,6 +412,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'list_voices',
+    channels: ['bailian'],
     description:
       '分页查询 voice-enrollment 下的全部自定义音色，复刻和设计音色在同一列表。\n' +
       'kind 旧值 clone/design/cosyvoice 仍可传，均等价于 enrollment（已下线的 Qwen 复刻/设计音色无法再用于合成）。\n' +
@@ -434,6 +441,18 @@ export const bailianTools: ToolSpec[] = [
         wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
       },
       required: ['job_id'],
+    },
+  },
+  {
+    name: 'make_decision',
+    native: 'decision',
+    description:
+      '通过 Token Plan 对 state 中的文本、对象或数组做结构化决策。questions 按问题 ID 给出 type、instructions 和可选 criteria。返回各问题的 answers、概率及用量。',
+    inputSchema: {
+      type: 'object',
+      title: 'make_decisionArguments',
+      properties: { model: { type: 'string' } },
+      required: ['state', 'questions'],
     },
   },
   {
@@ -473,7 +492,7 @@ export const bailianTools: ToolSpec[] = [
       '- itn：是否把口语数字转成阿拉伯数字（仅 qwen3-asr-flash），默认不转。\n' +
       '- parameters：官方请求体里本工具没单独列出的字段。qwen3-asr-flash 合并到 OpenAI 兼容接口顶层，不能覆盖 model/messages/stream；' +
       'qwen-audio-3.1-asr-flash 合并到官方 parameters（如 format、sample_rate、keep_dialect、speaker_diarization_enabled、vocabulary），' +
-      'format 不传时从文件类型推断。\n' +
+      'Token Plan 支持非实时转写。format 不传时从文件类型推断。\n' +
       '\n返回 ok、model、text、language、emotion、sentences、usage、error。\n',
     native: 'asr',
     mapArguments: mapTranscribeArguments,
@@ -500,7 +519,7 @@ export const bailianTools: ToolSpec[] = [
       '用百炼非实时 TTS 把文字合成语音。多数模型返回音频文件的 24 小时有效链接；' +
       'MiniMax 语音模型返回的是音频本身（内容块里的 audio 块，或 out_dir 下的文件）。按模型名自动选择协议。\n' +
       '中文系统音色、方言、SRT 字幕、超长文本也可用 doubao-speech 的 text_to_speech。\n' +
-      '\n- model（别名或完整 ID）：不传用默认模型 qwen-audio-3.1-tts-flash；用复刻/设计生成的自定义音色时，' +
+      '\n- model（别名或完整 ID）：按量渠道可省略。Token Plan 需显式填写套餐模型和 voice。用复刻/设计生成的自定义音色时，' +
       '须同时传生成该音色的 target_model，音色只能用于该模型。其余情况见下面的模型清单。\n' +
       '- text：要朗读的文字。CosyVoice 与 Qwen-Audio-TTS 一次合成一段，不超过 250 字符，更长的文本需自己分段多次调用；' +
       'qwen3-tts-flash 不超过 600 字符；MiniMax 语音模型一次最多 9999 字符。\n' +

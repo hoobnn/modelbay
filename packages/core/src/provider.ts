@@ -345,14 +345,14 @@ export interface ModelLimits {
       maxPixels: number
       maxPixelsWithReferences?: number
       maxPixelsSequential?: number
-      minRatio: number
-      maxRatio: number
+      minRatio?: number
+      maxRatio?: number
       auto?: boolean
       tiers?: string[]
     }
   }
-  /** 时长范围（秒，整数）；false 表示时长由模型决定，表单隐藏，宿主不传 */
-  duration?: { min: number; max: number } | false
+  /** 时长范围（秒，整数），adaptive 是请求自适应时长的特殊值。false 表示表单隐藏，宿主不传。 */
+  duration?: { min: number; max: number; adaptive?: number } | false
   /** 一次最多生成几张 */
   count?: { max: number }
   /**
@@ -451,6 +451,8 @@ export interface ModelSpec {
   maxInputTokens?: number
   /** 仅供内置 Agent 使用，不用于普通画布生成。 */
   agentOnly?: boolean
+  /** Requires a team subscription on the selected channel. */
+  teamOnly?: boolean
   limits?: ModelLimits
   /** 每次提交的大致费用：影响分析据此估算重做的花费；不填算作未知 */
   price?: { amount: number; currency: string }

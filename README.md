@@ -60,6 +60,10 @@ Video generation takes `input.prompt` with `video.generate`. For speech, use
 `audio.speech` with `input.text` and a speech model such as
 `doubao-speech:seed-tts-2.0`.
 
+For [Alibaba Cloud Bailian and Qwen Token Plan](packages/bailian/README.md#token-plan),
+select `bailian-plan:` or `qwen-plan:` with its own subscription key.
+Both use the `bailian` MCP server in interactive coding and agent tools.
+
 [Ark Seed Audio 1.5](packages/ark/README.md#seed-audio-15) supports text and
 reference generation, stem separation and video dubbing with subtitles.
 

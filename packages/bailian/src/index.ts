@@ -111,4 +111,14 @@ export {
   runBailianNative,
 } from './native'
 export { bailianPlatform } from './platform'
-export { createBailianPlanAdapter, PLAN_API_KEY, PLAN_BASE_URL, PLAN_CHANNEL } from './plan'
+export {
+  createBailianPlanAdapter,
+  PLAN_API_KEY,
+  PLAN_BASE_URL,
+  PLAN_CHANNEL,
+  createQwenPlanAdapter,
+  QWEN_PLAN_API_KEY,
+  QWEN_PLAN_BASE_URL,
+  QWEN_PLAN_CHANNEL,
+  type TokenPlanChannel,
+} from './plan'

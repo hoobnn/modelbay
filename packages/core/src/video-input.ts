@@ -76,7 +76,7 @@ const VIDEO_MODE_LABELS: Record<string, string> = {
 function videoLabelStyle(modelId: string): ReferenceLabelStyle {
   if (modelId.startsWith('MiniMax-H3')) return 'minimax-video'
   if (modelId.startsWith('doubao-seedance-')) return 'ark-video'
-  if (modelId.startsWith('wan3.0-video')) return 'bailian-video'
+  if (modelId.startsWith('wan3.0-video') || modelId === 'happywan') return 'bailian-video'
   if (modelId.startsWith('happyhorse-')) return 'happyhorse-video'
   return 'video'
 }
@@ -140,8 +140,11 @@ export function videoModelProblem(
   const format = extra?.output_format
   if (formats && typeof format === 'string' && !formats.includes(format))
     return `${model.title} 不支持 ${format} 输出，请改用 ${formats.join(' 或 ')}`
-  if (extra?.omni_reference_task_type && !refs) return '参考任务类型需要使用多模态参考模式'
-  if (['edit', 'extend'].includes(String(extra?.omni_reference_task_type)) && !counts.video)
+  const task = extra?.omni_reference_task_type ?? extra?.reference_task_type
+  if (task && task !== 'auto' && !refs) return '参考任务类型需要使用多模态参考模式'
+  if (extra?.reference_task_type === 'extend' && (counts.image || counts.audio))
+    return '视频延长只能使用参考视频'
+  if (['edit', 'extend'].includes(String(task)) && !counts.video)
     return '编辑或延长任务需要参考视频'
   return null
 }
@@ -154,9 +157,15 @@ export function videoTaskOverrides(params: Record<string, unknown>) {
     ['image', 'lastFrame', 'frames'].includes(String(params.mode))
   )
     return { aspectRatio: 'auto' }
-  if (/^aliyun\/bailian:wan3\.0-video(?:-prime)?$/.test(model)) {
+  if (
+    /^aliyun\/(?:bailian(?:-plan)?|qwen-plan):(?:wan3\.0-video(?:-prime)?|happywan)$/.test(model)
+  ) {
     const extra = (params.options as Record<string, Record<string, unknown>> | undefined)?.[model]
-    return extra?.adaptive_duration === true ? { duration: -1 } : {}
+    const task = extra?.reference_task_type
+    return {
+      ...(extra?.adaptive_duration === true || task === 'edit' ? { duration: -1 } : {}),
+      ...(task === 'edit' || task === 'extend' ? { aspectRatio: 'auto' } : {}),
+    }
   }
   // Agent Plan 与按量平台共用 Seedance 模型 ID
   if (!/^volc\/ark(-plan)?:doubao-seedance-2-/.test(model)) return {}

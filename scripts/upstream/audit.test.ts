@@ -36,6 +36,75 @@ function run(snapshots: Snapshot[], declared: DeclaredModel[], extra: Partial<Au
   return audit({ platform: 'p', today: TODAY, snapshots, declared, ...extra })
 }
 
+describe('Token Plan 套餐清单', () => {
+  const personal: Snapshot = {
+    role: 'list',
+    channel: 'qwen-plan',
+    planTier: 'personal',
+    url: 'personal',
+    markdown: [
+      '## <span id="support" /> 支持的模型',
+      '### 对话',
+      '<table><tr><th>模型 ID（Model ID）</th><th>模型能力</th></tr>',
+      '<tr><td><p>auto</p></td><td>对话</td></tr>',
+      '<tr><td><code>MiniMax-M2.5</code></td><td>对话</td></tr></table>',
+      '## 支持的模型内置工具',
+      '| 模型 | 工具 |',
+      '|---|---|',
+      '| other-1 | tool |',
+    ].join('\n'),
+  }
+  const team: Snapshot = {
+    role: 'list',
+    channel: 'qwen-plan',
+    planTier: 'team',
+    url: 'team',
+    markdown: [
+      '## 支持的模型',
+      '| 品牌 | 模型 | 模型能力 |',
+      '| - | - | - |',
+      '| A | `auto` | 对话 |',
+      '| M | MiniMax-M2.5 | 对话 |',
+      '| B | glm-5 | 对话 |',
+    ].join('\n'),
+  }
+  const plan = (id: string, teamOnly = false) =>
+    model(id, {
+      channels: [{ channel: 'qwen-plan', id, ...(teamOnly ? { teamOnly: true } : {}) }],
+      sources: ['team'],
+    })
+
+  it('同一版本逐字匹配，不用按量 ID、其他套餐、大小写不同的声明或跳过清单补位', () => {
+    const gaps = run(
+      [personal, team],
+      [
+        model('auto', { channels: [{ channel: 'bailian-plan', id: 'auto' }] }),
+        model('MiniMax-M2.5'),
+        plan('minimax-m2.5'),
+        plan('glm-5', true),
+      ],
+      { skipped: ['auto'] },
+    )
+    expect(gaps).toMatchObject([
+      { kind: 'unlisted', id: 'minimax-m2.5', pages: ['personal'] },
+      { kind: 'unlisted', id: 'minimax-m2.5', pages: ['team'] },
+      { kind: 'undeclared', channel: 'qwen-plan', id: 'auto', evidence: { url: 'personal' } },
+      { kind: 'undeclared', channel: 'qwen-plan', id: 'MiniMax-M2.5' },
+    ])
+  })
+
+  it('团队版有记录不能证明个人版可用，团队版专属标记双向核对', () => {
+    const declared = [plan('auto'), plan('MiniMax-M2.5')]
+    expect(run([personal, team], [...declared, plan('glm-5', true)])).toEqual([])
+    expect(run([personal, team], [...declared, plan('glm-5')])).toMatchObject([
+      { kind: 'unlisted', id: 'glm-5', pages: ['personal'] },
+    ])
+    expect(
+      run([personal, team], [plan('auto', true), declared[1]!, plan('glm-5', true)]),
+    ).toMatchObject([{ kind: 'undeclared', id: 'auto', evidence: { url: 'personal' } }])
+  })
+})
+
 describe('markdown', () => {
   it('组件标签的 title 属性保留下来（百炼总览页的卡片）', () => {
     const card =
@@ -105,6 +174,34 @@ describe('markdown', () => {
 })
 
 describe('生命周期', () => {
+  it('百炼局部部署下线和推荐替换方案不影响仍在供应的套餐模型', () => {
+    const notice: Snapshot = {
+      url: 'https://www.aliyun.com/notice/118917',
+      role: 'deprecation',
+      contextDates: ['2027-03-01'],
+      markdown: [
+        '## 计划下线模型',
+        '| 日期 | 模型 |',
+        '|---|---|',
+        '| 2027-03-01 | old-1、flash-2（仅美东（弗吉尼亚）的美国部署模式） |',
+        '2. 以下模型仅美东（弗吉尼亚）地域的美国部署模式下线',
+        '| 模型名称 | 推荐替换模型 |',
+        '|---|---|',
+        '| flash-2 | new-3 |',
+        '推荐替换方案：',
+        '推荐 new-3，性能比过去有所提升。',
+        '## 其他下线计划',
+        'old-4 将于 2027-03-01 停止服务。',
+      ].join('\n'),
+    }
+    expect(
+      run(
+        [notice],
+        ['old-1', 'flash-2', 'new-3', 'old-4'].map((id) => model(id)),
+      ).map((gap) => gap.kind === 'lifecycle' && gap.canonicalId),
+    ).toEqual(['v/old-1', 'v/old-4'])
+  })
+
   it('只对照受影响的模型与停服日期，不把迁移建议、功能限制和通知日期当成模型下线', () => {
     const page: Snapshot = {
       url: 'https://x/deprecations',

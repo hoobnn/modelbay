@@ -16,7 +16,7 @@
  */
 import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { audit, type Gap, type LifecycleGap, type Snapshot } from './audit'
+import { audit, planCatalog, type Gap, type LifecycleGap, type Snapshot } from './audit'
 import {
   applyLifecycles,
   coverageProblems,
@@ -56,6 +56,7 @@ function plannedPages(platform: string, declaredSources: string[]): PageEntry[] 
     url: page.url,
     role: page.role,
     ...(page.channel ? { channel: page.channel } : {}),
+    ...(page.planTier ? { planTier: page.planTier } : {}),
   }))
   const known = new Set(pages.map((page) => page.url))
   for (const url of [...new Set(declaredSources)].sort()) {
@@ -126,7 +127,13 @@ async function captureAll(
   planned: PageEntry[],
   load: LoadPage,
 ): Promise<CapturedPage[]> {
-  const first = await mapLimit(planned, 4, load)
+  const first = await mapLimit(planned, 4, async (entry): Promise<CapturedPage> => {
+    const page = await load(entry)
+    if (entry.planTier && page.markdown !== undefined && !planCatalog(page.markdown).size) {
+      return { entry: page.entry, error: '未识别套餐模型清单' }
+    }
+    return page
+  })
   const extra = first.flatMap((item) =>
     item.markdown ? followed(platform, item.entry, item.markdown) : [],
   )

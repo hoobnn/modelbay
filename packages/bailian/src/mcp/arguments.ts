@@ -31,6 +31,8 @@ const RESERVED = new Set([
   'n',
   'seed',
   'duration',
+  'reference_task_type',
+  'adaptive_duration',
   'resolution',
   'ratio',
   'audio',
@@ -58,7 +60,22 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
     if (flat.count === undefined && typeof flat.n === 'number') patch.count = flat.n
     patch.mcpParameters = parameters
   } else if (capability === 'video.generate') {
-    lifted = defined(flat, ['prompt_extend', 'watermark'])
+    lifted = {
+      ...defined(parameters, [
+        'reference_task_type',
+        'adaptive_duration',
+        'output_format',
+        'return_last_frame',
+      ]),
+      ...defined(flat, [
+        'prompt_extend',
+        'watermark',
+        'reference_task_type',
+        'adaptive_duration',
+        'output_format',
+        'return_last_frame',
+      ]),
+    }
     if (flat.aspectRatio === undefined && typeof flat.ratio === 'string')
       patch.aspectRatio = flat.ratio
     patch.mcpParameters = parameters
@@ -127,7 +144,16 @@ export const mapRerankArguments = withModel
  * itn 默认关闭（与工具说明一致）。
  */
 export function mapTranscribeArguments(args: Args): Args {
-  return { ...withModel(args), audio: assetOrUrl(args.audio, 'audio'), itn: args.itn === true }
+  const parameters = {
+    ...(isObject(args.parameters) ? args.parameters : {}),
+    ...defined(args, ['format', 'sample_rate', 'language_hints']),
+  }
+  return {
+    ...withModel(args),
+    audio: assetOrUrl(args.audio, 'audio'),
+    itn: args.itn === true,
+    ...(Object.keys(parameters).length ? { parameters } : {}),
+  }
 }
 
 /**

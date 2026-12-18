@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/wan2.7-image-pro',
@@ -51,7 +52,16 @@ export default {
       watermark: { title: '水印', type: 'boolean' },
     },
   },
-  channels: [{ channel: 'bailian', id: 'wan2.7-image-pro' }],
+  channels: [
+    { channel: 'bailian', id: 'wan2.7-image-pro' },
+    {
+      channel: 'bailian-plan',
+      id: 'wan2.7-image-pro',
+      agentOnly: true,
+      source: bailianPersonalSource,
+    },
+    { channel: 'qwen-plan', id: 'wan2.7-image-pro', agentOnly: true, source: qwenPersonalSource },
+  ],
   aliases: { official: [], short: [] },
   lifecycle: {
     status: 'active',

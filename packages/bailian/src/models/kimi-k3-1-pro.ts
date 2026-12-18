@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianTeamSource, qwenTeamSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/kimi-k3.1-pro',
@@ -14,7 +15,23 @@ export default {
   contextWindow: 1048576,
   maxInputTokens: 1048576,
   maxOutputTokens: 1048576,
-  channels: [{ channel: 'bailian', id: 'kimi-k3.1-pro' }],
+  channels: [
+    { channel: 'bailian', id: 'kimi-k3.1-pro' },
+    {
+      channel: 'bailian-plan',
+      id: 'kimi-k3.1-pro',
+      agentOnly: true,
+      teamOnly: true,
+      source: bailianTeamSource,
+    },
+    {
+      channel: 'qwen-plan',
+      id: 'kimi-k3.1-pro',
+      agentOnly: true,
+      teamOnly: true,
+      source: qwenTeamSource,
+    },
+  ],
   // 月之暗面直供的同款模型：https://help.aliyun.com/zh/model-studio/kimi-k3-1-pro-by-moonshot
   // （2026-11-24 核对原文）。
   aliases: { official: ['kimi/kimi-k3.1-pro'], short: [] },

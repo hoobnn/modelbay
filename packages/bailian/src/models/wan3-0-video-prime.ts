@@ -9,7 +9,7 @@ export default {
     aspectRatios: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     resolutions: ['480P', '720P', '1080P'],
     defaultResolution: '720P',
-    duration: { min: 2, max: 30 },
+    duration: { min: 2, max: 30, adaptive: -1 },
     references: { max: 10 },
     referenceMedia: { video: 5, audio: 5 },
     videoModes: ['text', 'image', 'frames', 'reference'],

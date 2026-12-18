@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/deepseek-v4.1-flash',
@@ -19,12 +20,14 @@ export default {
     {
       channel: 'bailian-plan',
       id: 'deepseek-v4.1-flash',
-      // Token Plan 套餐文本模型只给 AI 编程 / 智能体工具交互式使用
       agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-12-15',
-      },
+      source: bailianPersonalSource,
+    },
+    {
+      channel: 'qwen-plan',
+      id: 'deepseek-v4.1-flash',
+      agentOnly: true,
+      source: qwenPersonalSource,
     },
   ],
   // 快照有独立的渠道 ID，不能作为滚动版的别名。

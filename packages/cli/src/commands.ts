@@ -15,7 +15,9 @@ export interface CliIO {
 export interface CliDeclaration {
   canonicalId: string
   capabilities: readonly string[]
-  channels: readonly { channel: string }[]
+  channels: readonly { channel: string; teamOnly?: true }[]
+  native?: readonly string[]
+  session?: string
   lifecycle: { status: string }
 }
 
@@ -73,7 +75,7 @@ export interface CliDeps {
   generate(request: CliGenerateRequest): Promise<CliOutcome>
   native?(request: {
     model: string
-    op: 'audio-generation'
+    op: 'audio-generation' | 'decision'
     params: Record<string, unknown>
   }): Promise<unknown>
 }
@@ -83,7 +85,8 @@ export type Command =
   | { kind: 'capabilities' }
   | { kind: 'doctor' }
   | { kind: 'generate'; capability: string; model?: string; prompt: string }
-  | { kind: 'audio-generation'; model: string; params: Record<string, unknown> }
+  | { kind: 'generate-input'; capability: string; model: string; input: Record<string, unknown> }
+  | { kind: 'audio-generation' | 'decision'; model: string; params: Record<string, unknown> }
   | { kind: 'help' }
   | { kind: 'error'; message: string }
 
@@ -107,11 +110,14 @@ Usage:
   modelbay capabilities            List capabilities
   modelbay doctor                  Check key configuration (never prints keys)
   modelbay generate --capability <cap> --prompt <text> [--model <ref>]
+  modelbay generate --capability <cap> --model <ref> --input '<json>'
   modelbay generate --native audio-generation --model <ref> --params '<json>'
+  modelbay generate --native decision --model <ref> --params '<json>'
   modelbay help                    Show this help
 
 Supported --capability values:
   ${GENERATE_CAPABILITIES.join(', ')}
+  audio.transcribe (requires --input)
 `
 
 /** Pure argument parser; no side effects, safe to call in tests. */
@@ -165,14 +171,15 @@ function parseGenerate(args: string[]): Command {
 
   if ('native' in flags || 'params' in flags) {
     if (
-      flags.native !== 'audio-generation' ||
+      (flags.native !== 'audio-generation' && flags.native !== 'decision') ||
       !flags.model ||
       !flags.params ||
       Object.keys(flags).some((key) => !['native', 'model', 'params'].includes(key))
     )
       return {
         kind: 'error',
-        message: 'use --native audio-generation with --model and --params only',
+        message:
+          'use --native audio-generation or --native decision with --model and --params only',
       }
     let params: unknown
     try {
@@ -183,7 +190,7 @@ function parseGenerate(args: string[]): Command {
     if (typeof params !== 'object' || params === null || Array.isArray(params) || 'model' in params)
       return { kind: 'error', message: '--params needs a JSON object without model' }
     return {
-      kind: 'audio-generation',
+      kind: flags.native,
       model: flags.model,
       params: params as Record<string, unknown>,
     }
@@ -191,6 +198,27 @@ function parseGenerate(args: string[]): Command {
   const capability = flags['capability']
   const prompt = flags['prompt']
   if (!capability) return { kind: 'error', message: 'generate needs --capability' }
+  if ('input' in flags) {
+    if (
+      !flags.model ||
+      Object.keys(flags).some((key) => !['capability', 'model', 'input'].includes(key))
+    )
+      return { kind: 'error', message: 'use --input with --capability and --model only' }
+    let input: unknown
+    try {
+      input = JSON.parse(flags.input!)
+    } catch {
+      return { kind: 'error', message: '--input needs valid JSON' }
+    }
+    if (typeof input !== 'object' || input === null || Array.isArray(input) || 'model' in input)
+      return { kind: 'error', message: '--input needs a JSON object without model' }
+    return {
+      kind: 'generate-input',
+      capability,
+      model: flags.model,
+      input: input as Record<string, unknown>,
+    }
+  }
   if (!prompt) return { kind: 'error', message: 'generate needs --prompt' }
   return {
     kind: 'generate',
@@ -214,9 +242,18 @@ function listModels(platform: string | undefined, io: CliIO, deps: CliDeps): num
     io.stdout(platform ? `no models for platform ${platform}\n` : 'no registered models\n')
     return 0
   }
-  const lines = models.map(
-    (model) => `${model.canonicalId}\t${model.lifecycle.status}\t${model.capabilities.join(', ')}`,
-  )
+  const lines = models.map((model) => {
+    const operations = [
+      ...model.capabilities,
+      ...(model.native ?? []).map((op) => `native:${op}`),
+      ...(model.session ? [`session:${model.session}`] : []),
+    ]
+    const selected = model.channels.find((ref) => platform === ref.channel)
+    const teamOnly = selected
+      ? selected.teamOnly
+      : model.channels.length > 0 && model.channels.every((ref) => ref.teamOnly)
+    return `${model.canonicalId}\t${model.lifecycle.status}\t${operations.join(', ')}${teamOnly ? '\tteam-only' : ''}`
+  })
   io.stdout(`${lines.join('\n')}\n`)
   return 0
 }
@@ -241,21 +278,26 @@ function formatOutput(output: CliOutput): string {
 }
 
 async function runGenerate(
-  command: Extract<Command, { kind: 'generate' }>,
+  command: Extract<Command, { kind: 'generate' | 'generate-input' }>,
   io: CliIO,
   deps: CliDeps,
 ): Promise<number> {
-  if (!GENERATE_CAPABILITIES.includes(command.capability)) {
+  if (
+    !GENERATE_CAPABILITIES.includes(command.capability) &&
+    !(command.kind === 'generate-input' && command.capability === 'audio.transcribe')
+  ) {
     io.stderr(`error: unsupported capability: ${command.capability}\n`)
     return 1
   }
   // 对话要 messages，配音用 text 字段，其余能力用 prompt 字段
   const input: Record<string, unknown> =
-    command.capability === 'text.chat'
-      ? { messages: [{ role: 'user', content: command.prompt }] }
-      : command.capability === 'audio.speech'
-        ? { text: command.prompt }
-        : { prompt: command.prompt }
+    command.kind === 'generate-input'
+      ? command.input
+      : command.capability === 'text.chat'
+        ? { messages: [{ role: 'user', content: command.prompt }] }
+        : command.capability === 'audio.speech'
+          ? { text: command.prompt }
+          : { prompt: command.prompt }
   try {
     const outcome = await deps.generate({
       capability: command.capability,
@@ -287,11 +329,13 @@ export async function runCli(argv: string[], io: CliIO, deps: CliDeps): Promise<
       return 0
     case 'doctor':
       return showDoctor(io, deps)
+    case 'generate-input':
     case 'generate':
       return runGenerate(command, io, deps)
+    case 'decision':
     case 'audio-generation':
       try {
-        if (!deps.native) throw new Error('native audio generation is unavailable')
+        if (!deps.native) throw new Error(`native ${command.kind} is unavailable`)
         const value = await deps.native({
           model: command.model,
           op: command.kind,

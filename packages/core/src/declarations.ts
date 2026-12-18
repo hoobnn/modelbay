@@ -56,6 +56,8 @@ export interface ChannelRef {
   source?: ModelSource
   /** 这个渠道里该模型只给内置 Agent 用（同一模型在别的渠道可以是普通生成模型）。 */
   agentOnly?: true
+  /** Requires a team subscription on this channel. */
+  teamOnly?: true
   /** 这个渠道里该模型的显示名；不填用声明的 `title`。 */
   title?: string
   /** 这个渠道里该模型的说明；不填用声明的 `description`。 */
@@ -114,6 +116,8 @@ export interface ModelDeclaration extends Omit<
   optionsSchema?: Record<string, unknown>
   /** 只有一家平台有的能力，走 native(op, params) */
   native?: NativeOperationName[]
+  /** Long-lived protocols use a session instead of submit/poll. */
+  session?: 'realtime-voice'
   voices?: VoicePreset[]
 }
 
@@ -157,7 +161,8 @@ export function validateDeclaration(model: ModelDeclaration): string[] {
   const problems: string[] = []
   if (!model.canonicalId?.includes('/')) problems.push('canonicalId 应为 厂商/模型')
   if (!model.title) problems.push('缺少 title')
-  if (model.capabilities.length === 0) problems.push('没有声明能力')
+  if (!model.capabilities.length && !model.native?.length && !model.session)
+    problems.push('没有声明能力')
   if (model.channels.length === 0) problems.push('至少要有一个渠道')
   if (!model.source?.url?.startsWith('https://')) problems.push('source.url 缺失或不是 https 链接')
   if (!model.source?.checkedAt || !DATE.test(model.source.checkedAt)) {
@@ -410,6 +415,7 @@ export function toModelInfo(declaration: ModelDeclaration, channel?: ChannelRef)
     ...(declaration.voices ? { voices: declaration.voices } : {}),
     ...(optionsSchema ? { optionsSchema } : {}),
     ...(declaration.agentOnly || channel?.agentOnly ? { agentOnly: true } : {}),
+    ...(declaration.teamOnly || channel?.teamOnly ? { teamOnly: true } : {}),
     ...(DEPRECATED_STATUSES.includes(declaration.lifecycle.status)
       ? { deprecated: true as const }
       : {}),

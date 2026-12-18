@@ -1,7 +1,7 @@
-/** 百炼 Token Plan 渠道：套餐 Key 与域名、别名、只接对话，按量渠道拒绝套餐独有模型。 */
+/** 百炼 Token Plan 渠道：套餐 Key 与域名、别名、能力校验，按量渠道拒绝套餐独有模型。 */
 import { describe, expect, it } from 'vite-plus/test'
 import { bailianAdapter, bailianPlatform, models } from '../src/index'
-import { createBailianPlanAdapter, PLAN_API_KEY } from '../src/plan'
+import { createBailianPlanAdapter, PLAN_API_KEY, QWEN_PLAN_API_KEY } from '../src/plan'
 import { fakeContext, sse } from './helpers'
 
 const DONE = sse(
@@ -46,7 +46,7 @@ describe('百炼 Token Plan 渠道', () => {
     },
   )
 
-  it('没配套餐 Key 报 auth；非对话能力和套餐外模型在发请求前拒绝', async () => {
+  it('没配套餐 Key 报 auth；不兼容能力和套餐外模型在发请求前拒绝', async () => {
     const { ctx, fetch } = fakeContext([], { secrets: { BAILIAN_API_KEY: 'api-key' } })
     await expect(plan.submit(chat('qwen4-max'), ctx)).rejects.toMatchObject({
       code: 'auth',
@@ -54,7 +54,7 @@ describe('百炼 Token Plan 渠道', () => {
     const keyed = fakeContext([], { secrets: { [PLAN_API_KEY]: 'plan-key' } })
     await expect(
       plan.submit(
-        { capability: 'image.generate', model: 'qwen-image-3.0-pro', input: { prompt: '猫' } },
+        { capability: 'image.generate', model: 'qwen-image-3.0', input: { prompt: '猫' } },
         keyed.ctx,
       ),
     ).rejects.toMatchObject({ code: 'invalid_input' })
@@ -142,11 +142,16 @@ describe('百炼 Token Plan 渠道', () => {
     })
   })
 
-  it('平台登记两个渠道：任一渠道的 Key 都能启动', () => {
+  it('平台登记三个渠道：任一渠道的 Key 都能启动', () => {
     expect(bailianPlatform.createAdapters().map((item) => item.channels)).toEqual([
       ['bailian'],
       ['bailian-plan'],
+      ['qwen-plan'],
     ])
-    expect(bailianPlatform.secrets.required).toEqual([['BAILIAN_API_KEY'], [PLAN_API_KEY]])
+    expect(bailianPlatform.secrets.required).toEqual([
+      ['BAILIAN_API_KEY'],
+      [PLAN_API_KEY],
+      [QWEN_PLAN_API_KEY],
+    ])
   })
 })

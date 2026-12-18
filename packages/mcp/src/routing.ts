@@ -179,6 +179,8 @@ function localResult(
           canonicalId: model.canonicalId,
           title: model.title,
           capabilities: model.capabilities,
+          ...(model.native ? { native: model.native } : {}),
+          ...(model.session ? { session: model.session } : {}),
           status: model.lifecycle.status,
           notice: lifecycleNotice(model),
           // 上下文窗口与最大输出按渠道给出：渠道声明优先，缺省沿用模型级；官方未公布的不出现
@@ -189,6 +191,8 @@ function localResult(
             return {
               channel: entry.channel,
               id: entry.id,
+              ...(entry.agentOnly || model.agentOnly ? { agentOnly: true } : {}),
+              ...(entry.teamOnly ? { teamOnly: true } : {}),
               ...(contextWindow !== undefined ? { contextWindow } : {}),
               ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
               ...(maxInputTokens !== undefined ? { maxInputTokens } : {}),
@@ -255,6 +259,11 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
       const prefix = model.slice(0, colon)
       const byPrefix = pool.find((item) => item.channels.includes(prefix))
       if (byPrefix) return byPrefix
+      if (
+        options.channelSecrets?.[prefix] ||
+        models.some((item) => item.channels.some((ref) => ref.channel === prefix))
+      )
+        throw new ProviderError('unavailable', `渠道 ${prefix} 没有注册适配器`)
     }
     const fallback = defaultAdapter()
     // 声明 ID、canonicalId、渠道 ID 和官方别名都认（resolveModel 同样处理）
@@ -436,13 +445,27 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
     // 工具 schema 里 `default: null` 表示「不指定」：null 不算传值，否则会被当成显式参数去校验
     const given = Object.fromEntries(Object.entries(args).filter(([, value]) => value !== null))
 
+    const givenModel = typeof args.model === 'string' ? args.model.trim() : ''
+    const archived = givenModel ? resolveModel(models, givenModel) : null
+    if (archived && !isSelectable(archived.declaration)) {
+      return errorResult(`模型 ${givenModel} 已归档（官方已下线），不再支持调用。`)
+    }
+    const defaultModel =
+      route.kind === 'native' ? tool.inputSchema.properties?.model?.default : null
+    const targetModel =
+      route.kind === 'native' && typeof args.target_model === 'string'
+        ? args.target_model.trim()
+        : ''
+    const ref = givenModel || targetModel || (typeof defaultModel === 'string' ? defaultModel : '')
+    const chosen = (ref ? adapterFor(ref) : target) ?? target
     if (route.kind === 'native') {
       const outDir = outputDirectory(given) ?? defaultOutDir
       const { out_dir: _o, output_directory: _d, ...rest } = given
+      if (givenModel) rest.model = stripChannel(givenModel, chosen.channels)
       const params = tool.mapArguments ? tool.mapArguments(rest, { model: '' }) : rest
-      if (target.native) {
-        const value = await target.native(route.op, params, context)
-        return nativeResult(name, value, outDir, target.channels[0])
+      if (chosen.native) {
+        const value = await chosen.native(route.op, params, context)
+        return nativeResult(name, value, outDir, chosen.channels[0])
       }
       // 适配器未实现 native()：退化成带 native 字段的 submit，仍按契约路由。
       const request = {
@@ -451,16 +474,10 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
         input: {},
         native: { op: route.op, params },
       } as unknown as AdapterRequest
-      const value = await target.submit(request, context)
+      const value = await chosen.submit(request, context)
       return result(value)
     }
 
-    const givenModel = typeof args.model === 'string' ? args.model.trim() : ''
-    const archived = givenModel ? resolveModel(models, givenModel) : null
-    if (archived && !isSelectable(archived.declaration)) {
-      return errorResult(`模型 ${givenModel} 已归档（官方已下线），不再支持调用。`)
-    }
-    const chosen = (givenModel ? adapterFor(givenModel) : target) ?? target
     const model = modelFor(args, route.capability, chosen, chosen.channels[0])
     const outDir = outputDirectory(given) ?? defaultOutDir
     const wait = waitSeconds(given)

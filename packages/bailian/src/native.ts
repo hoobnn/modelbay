@@ -11,13 +11,7 @@ import { openAiModelList } from '@modelbay/shared'
 import { generateAudio, referenceSources } from './audio-generation'
 import { asJson, arr, bailianSettings, requestJson, type Json } from './http'
 import { optionKeys, optionsProblem } from './options'
-import {
-  asrModels,
-  buildAsrRequest,
-  buildFiletransRequest,
-  parseAsrResponse,
-  resolveAudio,
-} from './asr'
+import { asrModels, buildFiletransRequest, transcribeAudio } from './asr'
 import {
   buildCloneRequest,
   buildDesignRequest,
@@ -636,20 +630,18 @@ export async function runBailianNative(
       return parseTtsResponse(await requestJson(ctx, path, body))
     }
     case 'asr': {
-      const audioData = await resolveAudio(audioSource(p.audio), ctx)
-      const { path, body } = buildAsrRequest(
+      return transcribeAudio(
+        ctx,
         {
-          audio: audioData,
+          audio: audioSource(p.audio),
           model: asString(p.model) || undefined,
           context: asString(p.context) || undefined,
           language: asString(p.language) || undefined,
           itn: p.itn === undefined ? undefined : p.itn === true,
           parameters: asRecord(p.parameters),
         },
-        audioData,
-        asrModels(models),
+        models,
       )
-      return parseAsrResponse(await requestJson(ctx, path, body))
     }
     case 'asr-filetrans':
       return asrFiletrans(p, ctx, models, upload)

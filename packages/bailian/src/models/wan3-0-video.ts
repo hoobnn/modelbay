@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/wan3.0-video',
@@ -9,7 +10,7 @@ export default {
     aspectRatios: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     resolutions: ['480P', '720P', '1080P'],
     defaultResolution: '720P',
-    duration: { min: 2, max: 30 },
+    duration: { min: 2, max: 30, adaptive: -1 },
     references: { max: 10 },
     referenceMedia: { video: 5, audio: 5 },
     videoModes: ['text', 'image', 'frames', 'reference'],
@@ -52,7 +53,11 @@ export default {
     },
   },
   default: true,
-  channels: [{ channel: 'bailian', id: 'wan3.0-video' }],
+  channels: [
+    { channel: 'bailian', id: 'wan3.0-video' },
+    { channel: 'bailian-plan', id: 'wan3.0-video', agentOnly: true, source: bailianPersonalSource },
+    { channel: 'qwen-plan', id: 'wan3.0-video', agentOnly: true, source: qwenPersonalSource },
+  ],
   aliases: { official: [], short: ['wan'] },
   lifecycle: {
     status: 'active',

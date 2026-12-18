@@ -38,6 +38,7 @@ export const NATIVE_OPERATIONS = [
   'hotword-table',
   'asr-filetrans',
   'audio-generation',
+  'decision',
   'raw-request',
 ] as const
 export type NativeOperationName = (typeof NATIVE_OPERATIONS)[number]

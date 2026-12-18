@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 export default {
   canonicalId: 'aliyun/qwen4-max',
@@ -13,15 +14,8 @@ export default {
   // 默认选型依据（2026-11-19）：https://help.aliyun.com/zh/model-studio/text-generation-model
   channels: [
     { channel: 'bailian', id: 'qwen4-max', default: true },
-    {
-      channel: 'bailian-plan',
-      id: 'qwen4-max',
-      agentOnly: true,
-      source: {
-        url: 'https://help.aliyun.com/zh/model-studio/token-plan-personal-overview',
-        checkedAt: '2026-12-12',
-      },
-    },
+    { channel: 'bailian-plan', id: 'qwen4-max', agentOnly: true, source: bailianPersonalSource },
+    { channel: 'qwen-plan', id: 'qwen4-max', agentOnly: true, source: qwenPersonalSource },
   ],
   aliases: { official: [], short: [] },
   lifecycle: {

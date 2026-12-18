@@ -21,6 +21,7 @@ export interface Snapshot {
   url: string
   role: PageRole
   channel?: string
+  planTier?: 'personal' | 'team'
   markdown: string
   /** 跟进抓取的公告：链接所在小节标题里的日期。 */
   contextDates?: string[]
@@ -38,7 +39,7 @@ export interface DeclaredModel {
   id: string
   title: string
   capabilities: string[]
-  channels: { channel: string; id: string }[]
+  channels: { channel: string; id: string; teamOnly?: true }[]
   /** 官方别名。调用方使用的简称不作为官方文档证据。 */
   aliases: string[]
   status: LifecycleStatus
@@ -214,6 +215,31 @@ export function candidatePrefixes(input: AuditInput): Set<string> {
 
 const FILE_LIKE = /\.(md|png|jpe?g|gif|svg|html?|json|ya?ml|py|js|ts|mp[34]|wav|zip)$/i
 const MODEL_ID_COLUMN = /^(?:模型\s*ID(?:\s*[(（]Model\s+ID[)）])?|Model\s+ID)$/i
+
+/** 套餐文档在同一节混用 HTML 和 Markdown 表格，仅取官方模型列，保留 ID 大小写。 */
+export function planCatalog(markdown: string): Map<string, Row> {
+  const tables = markdown.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (table) => {
+    const lines: string[] = []
+    for (const [row] of table.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
+      const cells = Array.from(row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi), (cell) =>
+        plainText(cell[1]!).replaceAll('|', ' '),
+      )
+      if (!cells.length) continue
+      lines.push(`|${cells.join('|')}|`)
+      if (lines.length === 1) lines.push(`|${cells.map(() => '-').join('|')}|`)
+    }
+    return `\n${lines.join('\n')}\n`
+  })
+  const models = new Map<string, Row>()
+  for (const row of parseRows(tables)) {
+    if (!row.path.some((heading) => heading.text === '支持的模型')) continue
+    const index = row.header.findIndex((name) => MODEL_ID_COLUMN.test(name) || name === '模型')
+    if (index < 0) continue
+    const id = plainText(row.cells[index] ?? '')
+    if (/^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/.test(id)) models.set(id, row)
+  }
+  return models
+}
 
 /**
  * 记号像不像模型 ID：含字母和连接符、前缀在候选前缀里、不是文件名。
@@ -411,7 +437,7 @@ export function audit(input: AuditInput): Gap[] {
 
   const parsed = input.snapshots.map((snapshot) => ({
     snapshot,
-    rows: snapshot.role === 'reference' ? [] : parseRows(snapshot.markdown),
+    rows: snapshot.role === 'reference' || snapshot.planTier ? [] : parseRows(snapshot.markdown),
   }))
 
   const isModelId = (token: string) =>
@@ -430,7 +456,19 @@ export function audit(input: AuditInput): Gap[] {
         )
         .map((row) => row.path.at(-1)),
     )
+    // 有些公告用一行正文引出替换建议或地域限定表，作用域只延续到同节的后续正文或紧随的表格。
+    let replacements: Row | undefined
+    let regionalTable: Row | undefined
     for (const row of rows) {
+      const section = row.path.at(-1)
+      const line = plainText(row.raw)
+      if (!row.header.length) {
+        if (/^推荐替换方案[：:]?$/.test(line)) replacements = row
+        regionalTable = /以下模型仅.+地域.+下线/.test(line) ? row : undefined
+      }
+      if (replacements && replacements.path.at(-1) !== section) replacements = undefined
+      if (replacements && !row.header.length) continue
+      if (regionalTable && regionalTable.path.at(-1) === section) continue
       if (purchaseOnly(row) || row.header.some((name) => FEATURE_COLUMN.test(name))) continue
       if (!row.header.length && row.path.some((heading) => MIGRATION_GUIDE.test(heading.text)))
         continue
@@ -440,10 +478,10 @@ export function audit(input: AuditInput): Gap[] {
       const embeddingPurchaseOnly =
         !retired && !SERVICE_END.test(plainText(text)) && eomEmbeddingSections.has(row.path.at(-1))
       // 同一格或正文中的路由目标是承接流量的模型。保留原文用于日期和引用。
-      const subjects = plainText(text).replace(
-        /(?:路由|切换|迁移)(?:至|到)\s*[a-z0-9][a-z0-9._/-]*/gi,
-        ' ',
-      )
+      const subjects = plainText(text)
+        // 同一行可以同时列出全地域下线和仅限美国部署的模型，后者不应全局退役。
+        .replace(/[a-z0-9][a-z0-9._/-]*\s*（仅[^、\n]+?部署模式）/gi, ' ')
+        .replace(/(?:路由|切换|迁移)(?:至|到)\s*[a-z0-9][a-z0-9._/-]*/gi, ' ')
       for (const token of tokens(subjects)) {
         const model = byName.get(lower(token))
         if (!model) continue
@@ -508,6 +546,47 @@ export function audit(input: AuditInput): Gap[] {
   for (const { snapshot, rows } of parsed) {
     if (snapshot.role !== 'list' || !snapshot.channel) continue
     const channel = snapshot.channel
+    if (snapshot.planTier) {
+      // 同名按量模型、其他平台的套餐或 API 示例都不能证明这个版本有权调用。
+      const actual = planCatalog(snapshot.markdown)
+      const expected = new Map<string, DeclaredModel>()
+      for (const model of input.declared) {
+        for (const ref of model.channels) {
+          if (ref.channel !== channel || (snapshot.planTier === 'personal' && ref.teamOnly))
+            continue
+          expected.set(ref.id, model)
+        }
+      }
+      for (const [id, model] of expected) {
+        if (model.status === 'retired' || actual.has(id)) continue
+        gaps.push({
+          kind: 'unlisted',
+          canonicalId: model.canonicalId,
+          channel,
+          id,
+          pages: [snapshot.url],
+        })
+      }
+      const tier = snapshot.planTier === 'personal' ? '个人版' : '团队版'
+      for (const [id, row] of actual) {
+        const key = `${channel}\n${id}`
+        if (expected.has(id) || candidates.has(key)) continue
+        const capability = guessCapability(row)
+        candidates.set(key, {
+          kind: 'undeclared',
+          channel,
+          id,
+          ...(capability ? { capability } : {}),
+          evidence: {
+            url: snapshot.url,
+            section: `${tier} › ${sectionOf(row)}`,
+            quote: quoteOf(row),
+            dates: [],
+          },
+        })
+      }
+      continue
+    }
     const aliases = catalogAliases.get(channel)
     const listed = listedByChannel.get(channel) ?? {
       names: new Set<string>(),

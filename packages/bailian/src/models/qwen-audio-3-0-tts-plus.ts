@@ -1,4 +1,5 @@
 import type { ModelDeclaration } from '@modelbay/core'
+import { bailianPersonalSource, qwenPersonalSource } from '../plan-sources'
 
 /**
  * Qwen-Audio-TTS 3.0 Plus
@@ -47,6 +48,22 @@ export default {
       channel: 'bailian',
       id: 'qwen-audio-3.0-tts-plus',
       endpoint: '/api/v1/services/audio/tts/SpeechSynthesizer',
+    },
+    {
+      channel: 'bailian-plan',
+      id: 'qwen-audio-3.0-tts-plus',
+      agentOnly: true,
+      endpoint: '/api/v1/services/audio/tts/SpeechSynthesizer',
+      limits: { speech: { voiceClone: false, voiceDesign: false } },
+      source: bailianPersonalSource,
+    },
+    {
+      channel: 'qwen-plan',
+      id: 'qwen-audio-3.0-tts-plus',
+      agentOnly: true,
+      endpoint: '/api/v1/services/audio/tts/SpeechSynthesizer',
+      limits: { speech: { voiceClone: false, voiceDesign: false } },
+      source: qwenPersonalSource,
     },
   ],
   aliases: { official: [], short: ['audio-plus'] },

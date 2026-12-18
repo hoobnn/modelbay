@@ -160,10 +160,15 @@ export function imageModelProblem(model: ModelInfo, params: ImageParams, referen
       !Number.isSafeInteger(width * height) ||
       width * height < rules.minPixels ||
       width * height > maxPixels ||
-      width / height < rules.minRatio ||
-      width / height > rules.maxRatio
-    )
-      return `${model.title} 自定义尺寸须在 ${rules.minPixels}–${maxPixels} 像素（宽×高）之间、宽高比 ${ratioLabel(rules.minRatio)}–${ratioLabel(rules.maxRatio)}，现在是 ${width}*${height}`
+      (rules.minRatio !== undefined && width / height < rules.minRatio) ||
+      (rules.maxRatio !== undefined && width / height > rules.maxRatio)
+    ) {
+      const ratio =
+        rules.minRatio !== undefined && rules.maxRatio !== undefined
+          ? `、宽高比 ${ratioLabel(rules.minRatio)}–${ratioLabel(rules.maxRatio)}`
+          : ''
+      return `${model.title} 自定义尺寸须在 ${rules.minPixels}–${maxPixels} 像素（宽×高）之间${ratio}，现在是 ${width}*${height}`
+    }
   }
   return null
 }
