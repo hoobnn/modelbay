@@ -31,6 +31,7 @@ import {
 } from '@modelbay/core'
 import { all } from './models/index'
 import { chatCompletion } from './chat'
+import { generateAudio } from './audio'
 import { embed } from './embed'
 import {
   cancelVideo,
@@ -102,6 +103,29 @@ function requireKey(plane: Plane, ctx: AdapterContext): string {
   const key = ctx.secret(SECRET[plane])
   if (!key) throw new ProviderError('auth', `请先配置 ${SECRET[plane]}`)
   return key
+}
+
+function runAudio(
+  plane: Plane,
+  models: ModelDeclaration[],
+  options: ArkAdapterOptions,
+  ctx: AdapterContext,
+  params: Record<string, unknown>,
+): Promise<SubmitResult> {
+  if (plane !== 'api')
+    throw new ProviderError('invalid_input', '方舟音频生成仅支持按量渠道，需要 ARK_API_KEY')
+  return generateAudio(
+    {
+      ctx,
+      models,
+      apiKey: requireKey(plane, ctx),
+      baseURL: planeBase(plane),
+      label: LABEL,
+      messages: TRANSPORT,
+      uploadVideo: options.uploadVideo,
+    },
+    params,
+  )
 }
 
 /**
@@ -199,6 +223,19 @@ async function submit(
   models: ModelDeclaration[],
   options: ArkAdapterOptions,
 ): Promise<SubmitResult> {
+  if (req.capability === 'audio.music' || req.capability === 'audio.sfx') {
+    const input = req.input as CapabilityInput<'audio.music'>
+    if (input.duration !== undefined)
+      throw new ProviderError('invalid_input', '方舟音频生成请在 prompt 中描述时长')
+    if (req.native && req.native.op !== 'audio-generation')
+      throw new ProviderError('invalid_input', '未知的音频操作')
+    if (input.extra && ('prompt' in input.extra || 'model' in input.extra))
+      throw new ProviderError('invalid_input', 'extra 不能覆盖 prompt 或 model')
+    if (req.native && 'model' in req.native.params)
+      throw new ProviderError('invalid_input', '原生参数不能覆盖 model')
+    const params = req.native?.params ?? { ...input.extra, prompt: input.prompt }
+    return runAudio(plane, models, options, ctx, { ...params, model: req.model })
+  }
   const resolved = resolveModelForPlane(req.model, plane, models, ctx)
   const { declaration, model } = resolved
   // 声明里有这个模型就按声明的能力放行；声明外的 ID 只有对话允许走远端模型
@@ -343,14 +380,15 @@ function makeAdapter(
     title: planeTitle(plane),
     channels: [planeChannel(plane)],
     models,
-    nativeOperations: ['listModels', 'listTasks'],
+    nativeOperations: ['listModels', 'listTasks', ...(plane === 'api' ? ['audio-generation'] : [])],
     docsUrl: DOCS,
     nodeOnly: ['tos', 'plan-directory', 'asr'],
     submit: (req, ctx) => submit(req, ctx, plane, models, options),
     poll: (remoteId, ctx) => pollVideo(remoteId, taskOptions(plane, ctx, requireKey(plane, ctx))),
     cancel: (remoteId, ctx) =>
       cancelVideo(remoteId, taskOptions(plane, ctx, requireKey(plane, ctx))),
-    native: async (op, _params, ctx) => {
+    native: async (op, params, ctx) => {
+      if (op === 'audio-generation') return runAudio(plane, models, options, ctx, params)
       if (op !== 'listModels' && op !== 'listTasks')
         throw new ProviderError('invalid_input', `未知的 native 操作：${op}`)
       if (op === 'listTasks') {

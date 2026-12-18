@@ -60,6 +60,9 @@ Video generation takes `input.prompt` with `video.generate`. For speech, use
 `audio.speech` with `input.text` and a speech model such as
 `doubao-speech:seed-tts-2.0`.
 
+[Ark Seed Audio 1.5](packages/ark/README.md#seed-audio-15) supports text and
+reference generation, stem separation and video dubbing with subtitles.
+
 See the [SDK guide](packages/modelbay/README.md) for the full API and key names,
 [how to select a billing channel](packages/modelbay/README.md#selecting-a-chat-model)
 and [how to handle MiniMax function calls](packages/minimax/README.md#function-tools-in-the-sdk).

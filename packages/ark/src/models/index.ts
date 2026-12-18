@@ -29,6 +29,7 @@ import kimiK31Pro from './kimi-k3-1-pro'
 import customChat from './custom-chat'
 import doubaoSeedTts20 from './doubao-seed-tts-2-0'
 import doubaoSeedAsr20 from './doubao-seed-asr-2-0'
+import doubaoSeedAudio15 from './doubao-seed-audio-1-5-261128'
 import doubaoSeed21Pro260628 from './doubao-seed-2-1-pro-260628'
 import doubaoSeed21Pro260915 from './doubao-seed-2-1-pro-260915'
 import doubaoSeed21Lite260915 from './doubao-seed-2-1-lite-260915'
@@ -71,6 +72,7 @@ export {
   customChat,
   doubaoSeedTts20,
   doubaoSeedAsr20,
+  doubaoSeedAudio15,
   doubaoSeed21Pro260628,
   doubaoSeed21Pro260915,
   doubaoSeed21Lite260915,
@@ -127,5 +129,6 @@ export const all: ModelDeclaration[] = [
   customVideo,
   doubaoSeedTts20,
   doubaoSeedAsr20,
+  doubaoSeedAudio15,
   doubaoEmbeddingVision,
 ]

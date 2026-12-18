@@ -256,3 +256,69 @@ describe('createModelbay 汇总入口', () => {
     ).rejects.toThrow(/active 默认模型/)
   })
 })
+
+describe('通过 SDK 选择音频生成渠道', () => {
+  it('保留原音频默认值，按模型和原生操作发起无需 prompt 的翻配', async () => {
+    const calls: string[] = []
+    const signal = new AbortController().signal
+    const sdk = createModelbay({
+      secrets: { ARK_API_KEY: 'test-key' },
+      fetch: async (url, init) => {
+        calls.push(String(url))
+        expect(init?.signal).toBe(signal)
+        expect(JSON.parse(String(init?.body))).toMatchObject({
+          model: 'doubao-seed-audio-1-5-261128',
+          content: [{ role: 'dubbing_video', video_url: { url: 'tos://bucket/input.mp4' } }],
+          dubbing_config: { target_language: 'en' },
+        })
+        return Response.json({
+          content: { audios: [{ url: 'https://example.volces.com/out.wav' }] },
+        })
+      },
+    })
+    for (const cap of ['audio.music', 'audio.sfx'] as const)
+      expect(sdk.registry.defaultFor(cap)?.channel).toMatchObject({
+        channel: 'doubao-speech',
+        id: 'seed-audio-1.0',
+      })
+    const result = await sdk.native({
+      op: 'audio-generation',
+      model: 'volc/doubao-seed-audio-1-5-261128',
+      signal,
+      params: {
+        dubbing_video: 'tos://bucket/input.mp4',
+        dubbing_config: { target_language: 'en' },
+      },
+    })
+    expect(result).toMatchObject({
+      state: 'succeeded',
+      outputs: [{ kind: 'audio' }, { type: 'json' }],
+    })
+    expect(calls).toEqual(['https://ark.cn-beijing.volces.com/api/v3/contents/generations'])
+  })
+
+  it('原生操作必须由在用模型与所选适配器共同声明，params 无法改道', async () => {
+    const adapter = makeImageAdapter({ fetches: 0, polls: 0 })
+    const model = 'test:active-image'
+    let calls = 0
+    adapter.native = async () => {
+      calls++
+    }
+    adapter.models[0]!.native = ['audio-generation']
+    adapter.models[2]!.native = ['audio-generation']
+    const sdk = createModelbay({ adapters: [adapter], secrets: {} })
+    const request = { model, op: 'audio-generation' as const, params: {} }
+    await expect(sdk.native(request)).rejects.toMatchObject({ code: 'unavailable' })
+    adapter.nativeOperations = ['audio-generation']
+    for (const change of [
+      { model: 'test:no-such-model' },
+      { model: 'test:retired-image' },
+      { op: 'raw-request' as const },
+      { params: { model: 'another' } },
+    ])
+      await expect(sdk.native({ ...request, ...change })).rejects.toMatchObject({
+        code: 'invalid_input',
+      })
+    expect(calls).toBe(0)
+  })
+})

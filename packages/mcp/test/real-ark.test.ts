@@ -2,6 +2,9 @@
  * 方舟 MCP 工具 → 真实适配器（注入 fetch，不联网）：
  * 断言需要平台换算的参数确实落进上游请求体（thinking、size、fast、watermark 等）。
  */
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { createAdapterContext, readSecrets } from '@modelbay/core'
 import { describe, expect, it } from 'vite-plus/test'
 import { createMcpAssetSource } from '../src/assets'
@@ -39,6 +42,122 @@ function handlersWith(reply: (url: string) => Response) {
   })
   return { handlers, captured }
 }
+
+describe('方舟 generate_audio', () => {
+  it('从声明派生四种任务的参数，翻配不强制传 prompt', async () => {
+    const { handlers } = handlersWith(() => Response.json({}))
+    const tool = (await handlers.listTools()).find((t) => t.name === 'generate_audio')!
+    expect(tool.inputSchema.required ?? []).not.toContain('prompt')
+    expect(tool.inputSchema.properties).toMatchObject({
+      prompt: { maxLength: 10000 },
+      reference_audios: { maxItems: 6 },
+      reference_image: { type: 'string' },
+      reference_video: { type: 'string' },
+      separate_audio: { type: 'string' },
+      dubbing_video: { type: 'string' },
+      dubbing_config: { required: ['target_language'] },
+      output_format: { default: 'wav' },
+    })
+  })
+
+  it('读取本地素材，分轨保留两条结果的描述', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'modelbay-stems-'))
+    try {
+      const file = join(dir, 'input.mp3')
+      await writeFile(file, new Uint8Array([1, 2, 3]))
+      const { handlers, captured } = handlersWith(() =>
+        Response.json({
+          content: {
+            audios: [
+              { url: 'https://example.volces.com/1.wav', type: 'bgm', description: '乐器' },
+              { url: 'https://example.volces.com/2.wav', type: 'sfx', description: '雨声' },
+            ],
+          },
+        }),
+      )
+      const response = await handlers.callTool('generate_audio', {
+        prompt: '分离配乐与音效',
+        separate_audio: file,
+      })
+      expect(captured).toHaveLength(1)
+      expect(captured[0]!.body.content).toEqual([
+        { type: 'text', text: '分离配乐与音效' },
+        {
+          type: 'audio_url',
+          role: 'separate_audio',
+          audio_url: { url: 'data:audio/mp3;base64,AQID' },
+        },
+      ])
+      expect(response.structuredContent).toMatchObject({
+        outputs: [
+          { role: 'bgm', description: '乐器' },
+          { role: 'sfx', description: '雨声' },
+          { type: 'json' },
+        ],
+      })
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('翻配视频、音轨、源字幕与目标字幕均独立落盘，不进入异步任务队列', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'modelbay-dub-'))
+    try {
+      const root = 'https://example.volces.com'
+      const { handlers, captured } = handlersWith((url) =>
+        url.startsWith(root)
+          ? new Response(url)
+          : Response.json({
+              id: 'request-1',
+              content: {
+                audios: [{ url: root + '/out.wav' }],
+                video_url: root + '/out.mp4',
+                subtitles: [{ format: 'srt', url: root + '/target.srt' }],
+                subtitles_source: [{ format: 'srt', url: root + '/source.srt' }],
+              },
+            }),
+      )
+      const config = { target_language: 'en', glossaries: [{ source: '方舟', target: 'Ark' }] }
+      const include = ['video_url', 'subtitles.srt', 'subtitles_source.srt']
+      const response = await handlers.callTool('generate_audio', {
+        dubbing_video: 'tos://bucket/input.mp4',
+        dubbing_config: config,
+        include,
+        out_dir: dir,
+      })
+      expect(captured[0]!.body).toEqual({
+        model: 'doubao-seed-audio-1-5-261128',
+        content: [
+          {
+            type: 'video_url',
+            role: 'dubbing_video',
+            video_url: { url: 'tos://bucket/input.mp4' },
+          },
+        ],
+        dubbing_config: config,
+        include,
+      })
+      const { outputs } = response.structuredContent as {
+        outputs: Array<{ path?: string; url?: string }>
+      }
+      expect(outputs).toMatchObject([
+        { path: expect.stringMatching(/audio-1-.*\.wav$/) },
+        { path: expect.stringMatching(/video-.*\.mp4$/) },
+        { path: expect.stringMatching(/subtitles-.*\.srt$/) },
+        { path: expect.stringMatching(/subtitles_source-.*\.srt$/) },
+        { type: 'json' },
+      ])
+      for (const file of outputs.slice(0, 4))
+        expect(await readFile(file.path!, 'utf8')).toBe(file.url)
+      expect((await handlers.callTool('list_jobs', {})).structuredContent).toMatchObject({
+        jobs: [],
+      })
+      expect(captured).toHaveLength(5)
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+})
 
 const chatSse = () =>
   new Response(

@@ -56,6 +56,28 @@ function restIntoExtra(
 
 export const arkTools: ToolSpec[] = [
   {
+    name: 'generate_audio',
+    capability: 'audio.music',
+    native: 'audio-generation',
+    description:
+      '方舟按量渠道同步生成音频，需要 ARK_API_KEY。文生音频传 prompt，可描述时长、对白、音乐或音效。' +
+      '参考生成另传 reference_audios、reference_video 或单独的 reference_image。' +
+      '音频分轨传 separate_audio 和分轨要求 prompt。视频翻配传 dubbing_video 和 dubbing_config，不传 prompt。' +
+      '图片和音频可用 HTTP(S)、Data URI 或本地路径，视频用 HTTP(S)、tos:// 或配置了对象存储的本地路径。' +
+      'include 可选视频及字幕，外部字幕翻配不会回传字幕。同步等待完成，长视频翻配可能需要数分钟，请勿重复提交。',
+    modelParams: { prompt: 'promptLength' },
+    inputSchema: {
+      type: 'object',
+      title: 'generate_audioArguments',
+      properties: {
+        model: { type: 'string' },
+        prompt: { type: 'string', description: '生成内容或分轨要求。视频翻配时省略。' },
+        out_dir: { type: 'string', description: '音轨、视频及字幕的本地保存目录' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
     name: 'chat',
     description:
       '调用方舟语言/多模态模型。其他方舟模型（含目录中的 DeepSeek）传完整ID。不同平台的型号与权限不可通用。\n' +

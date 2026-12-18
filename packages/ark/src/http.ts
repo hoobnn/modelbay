@@ -228,14 +228,14 @@ export function errorInfo(
   return new ProviderError(defaultClassify(status, `${name} ${message}`.toLowerCase()), message)
 }
 
-/** 请求体上限：平台超过 64 MiB 直接拒收，提前在本地给出可读的错误。 */
+/** 默认请求体上限。独立接口若有不同限制，由调用方从模型声明传入。 */
 export const MAX_BODY_BYTES = 64 * 1024 * 1024
 
-function bodyTooLarge(body: string): boolean {
+function bodyTooLarge(body: string, limit: number): boolean {
   // 字符数 × 3 不超过上限时不可能超；明显超过时不必再编码
-  if (body.length * 3 <= MAX_BODY_BYTES) return false
-  if (body.length > MAX_BODY_BYTES) return true
-  return new TextEncoder().encode(body).length > MAX_BODY_BYTES
+  if (body.length * 3 <= limit) return false
+  if (body.length > limit) return true
+  return new TextEncoder().encode(body).length > limit
 }
 
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -259,6 +259,7 @@ export interface RequestOptions {
   method: Method
   headers: Record<string, string>
   body?: string
+  maxBodyBytes?: number
   label: string
   messages: TransportMessages
   secrets: Array<string | undefined>
@@ -277,8 +278,12 @@ export interface RequestOptions {
  */
 export async function request(opts: RequestOptions): Promise<Json> {
   const { ctx, url, method, headers, body, label, messages, secrets, classify } = opts
-  if (body !== undefined && bodyTooLarge(body))
-    throw new ProviderError('invalid_input', `${label}请求体超过 64 MB，请缩小参考素材`)
+  const maxBytes = opts.maxBodyBytes ?? MAX_BODY_BYTES
+  if (body !== undefined && bodyTooLarge(body, maxBytes))
+    throw new ProviderError(
+      'invalid_input',
+      `${label}请求体超过 ${maxBytes / 1024 / 1024} MB，请缩小参考素材`,
+    )
   const retries = opts.retries ?? (method === 'GET' ? 2 : 0)
   const retryDelayMs = opts.retryDelayMs ?? 0
   let attempt = 0

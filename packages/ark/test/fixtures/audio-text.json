@@ -1,0 +1,46 @@
+{
+  "request": {
+    "url": "https://ark.cn-beijing.volces.com/api/v3/contents/generations",
+    "method": "POST",
+    "headers": {
+      "Authorization": "Bearer <redacted>",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "doubao-seed-audio-1-5-261128",
+      "content": [
+        {
+          "type": "text",
+          "text": "生成 4 秒环境音效。小雨轻轻落在树叶上，远处一声清脆鸟鸣。无音乐，无人声。"
+        }
+      ],
+      "output_format": "wav",
+      "audio_config": {
+        "sample_rate": 24000
+      }
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "<redacted>",
+      "model": "doubao-seed-audio-1-5-261128",
+      "content": {
+        "audios": [
+          {
+            "url": "https://ark-acg-cn-beijing.tos-cn-beijing.volces.com/redacted/track-1.wav"
+          }
+        ]
+      },
+      "output_format": "wav",
+      "audio_config": {
+        "sample_rate": 24000
+      },
+      "created": 1797562452,
+      "usage": {
+        "duration_ms": 4000,
+        "final_duration_ms": 4000
+      }
+    }
+  }
+}

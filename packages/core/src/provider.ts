@@ -140,7 +140,11 @@ export type ProviderOutput =
   | { type: 'tool_calls'; calls: ChatToolCall[]; continuation?: ChatMessage['continuation'] }
   | {
       type: 'file'
-      kind: 'image' | 'video' | 'audio'
+      kind: 'image' | 'video' | 'audio' | 'subtitle'
+      /** Track type or subtitle origin, when supplied by the provider. */
+      role?: string
+      /** Provider's description of an individual audio track. */
+      description?: string
       mime: string
       /** 远端地址（宿主会下载，需在清单 permissions.network 里声明域名）或直接给字节 */
       url?: string
@@ -275,6 +279,8 @@ export interface MediaRequirements {
   video?: MediaRequirement
   /** 参考音频 */
   audio?: MediaRequirement
+  /** Input for stem separation, independent of reference audio limits. */
+  separateAudio?: MediaRequirement
   /** image.process 的原图要求 */
   process?: MediaRequirement
   /** 按任务模式追加的参考视频要求（如编辑参考视频的最短时长） */
@@ -316,6 +322,8 @@ export interface SpeechLimits {
  * 没声明的项按节点自己的范围处理。
  */
 export interface ModelLimits {
+  /** Maximum serialized request size in MiB, including any base64 payloads. */
+  requestMaxMB?: number
   /** 最终提示词上限（含上游文本、参考图对应说明与分隔符，按 JS string.length 计数） */
   promptMaxLength?: number
   /** 支持的画幅（`16:9` 这种写法） */
@@ -395,6 +403,8 @@ export interface ModelLimits {
   speed?: { min: number; max: number } | false
   /** 音频输出可选的采样率（Hz）；不声明表示由平台决定 */
   sampleRates?: number[]
+  /** Format-specific sample rates, overriding the general list. */
+  sampleRatesByFormat?: Record<string, number[]>
   /** false 表示不支持自然语言语气指令，表单隐藏，宿主不传 */
   instruction?: boolean
   /** 语音合成（audio.speech）模型专属的约束与默认值 */

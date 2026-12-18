@@ -30,6 +30,12 @@ For compatibility, both `deepseek-v4.1-flash-1214` and its canonical ID
 `volc/deepseek-v4.1-flash-1214` still require the plan key. Use `ark:deepseek-v4-1-flash-261214`
 for pay-per-use or `ark-plan:deepseek-v4.1-flash-1214` for Agent Plan.
 
+Ark `generate_audio` uses Seed Audio 1.5 with `ARK_API_KEY`. A plan-only
+connection omits this tool. Use `prompt` alone or with references, add
+`separate_audio` for stems, or supply `dubbing_video` and `dubbing_config`
+without a prompt. Use `out_dir` to save every track, video and subtitle.
+The call returns files directly without a job ID. See the [parameter guide](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#seed-audio-15).
+
 For Bailian chat, `bailian-plan:qwen4-max` uses `BAILIAN_TOKEN_PLAN_API_KEY` and the Token Plan endpoint.
 Token Plan keys are for interactive use inside coding and agent tools only, so plan models are
 marked `agentOnly`.
