@@ -126,7 +126,11 @@ describe('模型声明自检', () => {
     const owners = new Map<string, string>()
     const problems: string[] = []
     for (const d of all) {
-      for (const alias of [...(d.aliases.official ?? []), ...(d.aliases.short ?? [])]) {
+      for (const alias of [
+        ...(d.aliases.official ?? []),
+        ...(d.aliases.short ?? []),
+        ...d.channels.flatMap((channel) => channel.legacyIds ?? []),
+      ]) {
         if (occupied.has(alias))
           problems.push(`${d.canonicalId}: 别名 ${alias} 与模型 / 渠道 ID 冲突`)
         const owner = owners.get(alias)

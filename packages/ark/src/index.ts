@@ -124,7 +124,10 @@ function resolveForPlane(
   const raw = colon >= 0 ? ref.slice(colon + 1) : ref
   const found = resolveModel(models, ref)
   const declaration =
-    found?.declaration ?? models.find((item) => item.channels.some((entry) => entry.id === raw))
+    found?.declaration ??
+    models.find((item) =>
+      item.channels.some((entry) => entry.id === raw || entry.legacyIds?.includes(raw)),
+    )
   if (!declaration) return null
   const entry = declaration.channels.find((item) => item.channel === channel)
   if (!entry)

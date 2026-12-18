@@ -115,6 +115,18 @@ describe('createModelbay 汇总入口', () => {
     expect(plan?.declaration).toBe(api?.declaration)
   })
 
+  it.each([
+    ['deepseek-v4-1-flash-1214-261214', 'deepseek-v4-1-flash-261214'],
+    ['deepseek-v4-1-flash-1214-economy-261214', 'deepseek-v4-1-flash-economy-261214'],
+  ])('旧快照 %s 保留按量渠道，标准版的规范 ID 仍选套餐', (legacy, id) => {
+    const { registry } = createModelbay({ secrets: {} })
+    for (const ref of [legacy, `ark:${legacy}`, id, `ark:${id}`]) {
+      expect(registry.resolve(ref)?.channel).toMatchObject({ channel: 'ark', id })
+    }
+    expect(registry.resolve(`ark-plan:${legacy}`)).toBeNull()
+    expect(registry.resolve('volc/deepseek-v4.1-flash-1214')?.channel.channel).toBe('ark-plan')
+  })
+
   it('十行调用路径：不传 model 时由 defaultFor 选 active 默认模型，结果只返回 URL', async () => {
     const rec: Recorder = { polls: 0, fetches: 0 }
     const mb = createModelbay({
