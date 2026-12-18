@@ -1,5 +1,17 @@
 # @modelbay/mcp
 
+## 0.8.4
+
+### Patch Changes
+
+- 631d93a: 更新方舟 DeepSeek V4.1 Flash 1214 标准版和经济版的按量 ID，分别使用 `deepseek-v4-1-flash-261214` 和 `deepseek-v4-1-flash-economy-261214`。兼容 0.8.3 的旧按量 ID，套餐 ID 和默认模型保持不变。
+- d8aeff8: 方舟按量渠道接入 Doubao Seed Audio 1.5，支持文生音频、多模态参考生成、音频分轨和视频翻配。SDK 提供模型绑定的 `native` 操作，MCP 使用 `generate_audio`，CLI 使用 `generate --native audio-generation`。保留音轨说明、视频和原译文字幕，原有豆包语音默认模型不变。
+- a43c6f7: 扩展百炼 `bailian-plan` 并新增千问 `qwen-plan`，各用独立密钥和域名。支持套餐对话、图片、视频、语音合成、语音识别、结构化决策和 Node 实时语音会话。模型目录标明团队版限制，MCP 原生工具按渠道路由，CLI 支持 `--input` 和 `--native decision`。固定快照 `deepseek-v4-pro-0813` 在各渠道保留完整 ID。
+- Updated dependencies [631d93a]
+- Updated dependencies [d8aeff8]
+- Updated dependencies [a43c6f7]
+  - modelbay@0.8.4
+
 ## 0.8.3
 
 ### Patch Changes
