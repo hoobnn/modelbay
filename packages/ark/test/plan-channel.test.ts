@@ -127,7 +127,7 @@ describe('套餐渠道：模型名从声明派生', () => {
       'doubao-seedance-2-0-fast-260128': 'doubao-seedance-2.0-fast',
       'doubao-seedance-2-0-mini-260615': 'doubao-seedance-2.0-mini',
       'deepseek-v4-1-flash-261017': 'deepseek-v4.1-flash',
-      'deepseek-v4-1-flash-1214-261214': 'deepseek-v4.1-flash-1214',
+      'deepseek-v4-1-flash-261214': 'deepseek-v4.1-flash-1214',
       'deepseek-v4-1-flash-economy-261017': 'deepseek-v4.1-flash-economy',
       'deepseek-v4-flash-ga-260731': 'deepseek-v4-flash',
       'deepseek-v4-pro-ga-260813': 'deepseek-v4-pro',

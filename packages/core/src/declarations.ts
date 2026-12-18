@@ -41,6 +41,8 @@ export interface Lifecycle {
 export interface ChannelRef {
   channel: string
   id: string
+  /** Previous IDs accepted on this channel only. Requests always use the current ID. */
+  legacyIds?: string[]
   /** Route this unprefixed ID and the canonical ID to this billing channel in MCP. */
   bindUnprefixedId?: true
   endpoint?: string
@@ -257,6 +259,7 @@ export function resolveModel(
       if (channelId !== undefined && channel.channel !== channelId) continue
       const candidates = [
         channel.id,
+        ...(channel.legacyIds ?? []),
         declaration.canonicalId,
         ...(declaration.aliases.official ?? []),
         ...(declaration.aliases.short ?? []),
@@ -484,7 +487,11 @@ export class ModelRegistry {
     const owners = new Map<string, string>()
     const conflicts: string[] = []
     for (const model of this.declarations) {
-      for (const alias of [...(model.aliases.official ?? []), ...(model.aliases.short ?? [])]) {
+      for (const alias of [
+        ...(model.aliases.official ?? []),
+        ...(model.aliases.short ?? []),
+        ...model.channels.flatMap((channel) => channel.legacyIds ?? []),
+      ]) {
         const owner = owners.get(alias)
         if (owner && owner !== model.canonicalId) conflicts.push(alias)
         else owners.set(alias, model.canonicalId)

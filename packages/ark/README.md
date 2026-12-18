@@ -25,15 +25,16 @@ gives a shutdown date for `ark-plan:kimi-k3`. Migrate to `ark-plan:kimi-k3.1-pro
 
 ## Choosing a chat snapshot
 
-| Model                            | Pay-per-use ID                                | Agent Plan ID                       |
-| -------------------------------- | --------------------------------------------- | ----------------------------------- |
-| Doubao Seed 2.2 Turbo            | `ark:doubao-seed-2-2-turbo-261215`            | —                                   |
-| Coze 2.2 Turbo                   | `ark:coze-2-2-turbo-261215`                   | —                                   |
-| DeepSeek V4.1 Flash 1214         | `ark:deepseek-v4-1-flash-1214-261214`         | `ark-plan:deepseek-v4.1-flash-1214` |
-| DeepSeek V4.1 Flash 1214 Economy | `ark:deepseek-v4-1-flash-1214-economy-261214` | —                                   |
+| Model                            | Pay-per-use ID                           | Agent Plan ID                       |
+| -------------------------------- | ---------------------------------------- | ----------------------------------- |
+| Doubao Seed 2.2 Turbo            | `ark:doubao-seed-2-2-turbo-261215`       | —                                   |
+| Coze 2.2 Turbo                   | `ark:coze-2-2-turbo-261215`              | —                                   |
+| DeepSeek V4.1 Flash 1214         | `ark:deepseek-v4-1-flash-261214`         | `ark-plan:deepseek-v4.1-flash-1214` |
+| DeepSeek V4.1 Flash 1214 Economy | `ark:deepseek-v4-1-flash-economy-261214` | —                                   |
 
 The [Ark catalog](https://docs.volcengine.com/docs/ark/model-list?lang=zh)
 lists separate pay-per-use IDs for the standard and Economy snapshots.
+The pay-per-use IDs from 0.8.3 are still accepted and resolve to the IDs above.
 The [Agent Plan catalog](https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview)
 also lists the rolling `ark-plan:deepseek-v4.1-flash` as updated to 1214.
 To pin the older October snapshot, use `ark:deepseek-v4-1-flash-261017`.

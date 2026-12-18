@@ -43,7 +43,7 @@ Filtering `models ark` only changes the listing. The displayed canonical ID
 `volc/deepseek-v4.1-flash-1214` still selects Agent Plan when passed to
 `generate`. Choose the channel explicitly with one of these flags.
 
-- Use `--model ark:deepseek-v4-1-flash-1214-261214` with `ARK_API_KEY` for pay-per-use.
+- Use `--model ark:deepseek-v4-1-flash-261214` with `ARK_API_KEY` for pay-per-use.
 - Use `--model ark-plan:deepseek-v4.1-flash-1214` with `ARK_AGENT_PLAN_API_KEY` for Agent Plan.
 
 ```sh

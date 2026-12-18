@@ -99,8 +99,8 @@ describe('方舟 MCP 按渠道路由', () => {
   it.each([
     'doubao-seed-2-2-turbo-261215',
     'coze-2-2-turbo-261215',
-    'deepseek-v4-1-flash-1214-261214',
-    'deepseek-v4-1-flash-1214-economy-261214',
+    'deepseek-v4-1-flash-261214',
+    'deepseek-v4-1-flash-economy-261214',
   ])('按量对话保留完整快照 ID %s', async (model) => {
     const { handlers, captured } = handlersWith(BOTH)
     const res = await handlers.callTool('chat', { model: `ark:${model}`, prompt: 'hi' })
@@ -110,17 +110,25 @@ describe('方舟 MCP 按渠道路由', () => {
     ])
   })
 
+  it.each([
+    ['ark:deepseek-v4-1-flash-1214-261214', 'deepseek-v4-1-flash-261214'],
+    ['deepseek-v4-1-flash-1214-economy-261214', 'deepseek-v4-1-flash-economy-261214'],
+  ])('0.8.3 的 %s 在按量请求里换成当前快照', async (legacy, model) => {
+    const { handlers, captured } = handlersWith(BOTH)
+    await handlers.callTool('chat', { model: legacy, prompt: 'hi' })
+    expect(captured).toEqual([
+      { url: expect.stringContaining('/api/v3/chat/completions'), auth: 'Bearer api-key', model },
+    ])
+  })
+
   it('DeepSeek 1214 允许显式切换渠道，不把标准版和经济版混用', async () => {
     const { handlers, captured } = handlersWith(BOTH)
-    for (const model of [
-      'ark-plan:deepseek-v4-1-flash-1214-261214',
-      'ark:deepseek-v4.1-flash-1214',
-    ]) {
+    for (const model of ['ark-plan:deepseek-v4-1-flash-261214', 'ark:deepseek-v4.1-flash-1214']) {
       expect((await handlers.callTool('chat', { model, prompt: 'hi' })).isError).toBeFalsy()
     }
     await expect(
       handlers.callTool('chat', {
-        model: 'ark-plan:deepseek-v4-1-flash-1214-economy-261214',
+        model: 'ark-plan:deepseek-v4-1-flash-economy-261214',
         prompt: 'hi',
       }),
     ).rejects.toMatchObject({ code: 'invalid_input' })
@@ -133,7 +141,7 @@ describe('方舟 MCP 按渠道路由', () => {
       {
         url: expect.stringContaining('/api/v3'),
         auth: 'Bearer api-key',
-        model: 'deepseek-v4-1-flash-1214-261214',
+        model: 'deepseek-v4-1-flash-261214',
       },
     ])
   })

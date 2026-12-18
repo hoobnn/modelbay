@@ -69,10 +69,10 @@ Use a channel prefix when a model has more than one billing option. For example,
 the default registry resolves the canonical ID `volc/deepseek-v4.1-flash-1214`
 to Ark Agent Plan. Set `model` explicitly to choose the channel.
 
-| Channel         | Model reference                       | Key                      |
-| --------------- | ------------------------------------- | ------------------------ |
-| Ark pay-per-use | `ark:deepseek-v4-1-flash-1214-261214` | `ARK_API_KEY`            |
-| Ark Agent Plan  | `ark-plan:deepseek-v4.1-flash-1214`   | `ARK_AGENT_PLAN_API_KEY` |
+| Channel         | Model reference                     | Key                      |
+| --------------- | ----------------------------------- | ------------------------ |
+| Ark pay-per-use | `ark:deepseek-v4-1-flash-261214`    | `ARK_API_KEY`            |
+| Ark Agent Plan  | `ark-plan:deepseek-v4.1-flash-1214` | `ARK_AGENT_PLAN_API_KEY` |
 
 Check `mb.registry.resolve(model)?.channel` before sending a request. This
 lookup is local. See the [Ark snapshot table](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#choosing-a-chat-snapshot)

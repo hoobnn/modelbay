@@ -58,7 +58,7 @@ describe('Responses 对话', () => {
     },
   )
 
-  it.each(['deepseek-v4-1-flash-1214-261214', 'deepseek-v4-1-flash-1214-economy-261214'])(
+  it.each(['deepseek-v4-1-flash-261214', 'deepseek-v4-1-flash-economy-261214'])(
     '%s 续接响应保留快照及可调参数',
     async (model) => {
       const { ctx, body } = fakeContext([completed()])
