@@ -56,14 +56,18 @@ export function plainText(markdown: string): string {
   )
 }
 
-const TABLE_SEPARATOR = /^\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*\\?$/
-
 function splitCells(line: string): string[] {
   let body = line.trim().replace(/\s*\\$/, '')
   if (body.startsWith('|')) body = body.slice(1)
   if (body.endsWith('|') && !body.endsWith('\\|')) body = body.slice(0, -1)
   // 转义的 \| 是单元格内容，不是分隔符
   return body.split(/(?<!\\)\|/).map((cell) => cell.trim())
+}
+
+function isTableSeparator(line: string): boolean {
+  // MiniMax 用单个短横线标记对齐（如 | :- | :- |）。没有竖线时仍要求至少两个短横线。
+  if (!line.includes('|') && !line.includes('--')) return false
+  return splitCells(line).every((cell) => /^:?-+:?$/.test(cell))
 }
 
 /** 把 Markdown 切成行；表格识别「表头行 + 分隔行」，之后连续的 `|` 行都算表格行。 */
@@ -101,7 +105,7 @@ export function parseRows(markdown: string): Row[] {
 
     const cells = trimmed.includes('|') ? splitCells(trimmed) : []
     const tableLine = cells.length > 1 || (cells.length === 1 && trimmed.startsWith('|'))
-    if (tableLine && TABLE_SEPARATOR.test(lines[index + 1]?.trim() ?? '')) {
+    if (tableLine && isTableSeparator(lines[index + 1] ?? '')) {
       header = cells.map(plainText)
       index += 1
       continue
