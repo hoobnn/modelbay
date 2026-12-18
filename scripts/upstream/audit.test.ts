@@ -309,6 +309,31 @@ describe('生命周期', () => {
     expect(gap!.proposed).toMatchObject({ status: 'sunsetting', sunsetOn: '2027-01-19' })
   })
 
+  it('短分隔行保留状态列和替代列，混合栏目只归档明确下线的行', () => {
+    const page: Snapshot = {
+      url: 'https://x/list',
+      role: 'list',
+      channel: 'c',
+      markdown: [
+        '## 已下线与停开模型',
+        '| 模型名称 | 状态 | 替代模型 |',
+        '| :- | :-: | -: |',
+        '| mx-1 | 已下线 | mx-4 |',
+        '| mx-2 | 已下线 | |',
+        '| mx-3 | 新用户停开（历史付费用户可用） | |',
+        '| mx-5 | 新用户停开 | |',
+      ].join('\n'),
+    }
+    expect(run([page], [model('mx-1'), model('mx-3')])).toEqual([
+      expect.objectContaining({
+        kind: 'lifecycle',
+        canonicalId: 'v/mx-1',
+        proposed: { status: 'retired', source: page.url },
+      }),
+      expect.objectContaining({ kind: 'undeclared', id: 'mx-5' }),
+    ])
+  })
+
   it('历史模型一律归档成 retired，未声明的历史模型不报', () => {
     const page: Snapshot = {
       url: 'https://x/list',

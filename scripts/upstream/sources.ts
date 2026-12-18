@@ -305,6 +305,14 @@ export const SOURCES: PlatformSources[] = [
       'MiniMax-Internal-Model',
       // 不是模型 ID：文档链接路径
       'speech-t2a-websocket',
+      'speech-t2a-http',
+      // 2026-12-18 核对 https://platform.minimax.cn/docs/faq/models
+      // 语音推荐文案中的系列名（具体型号为 hd / turbo）和开源权重仓库名。
+      'speech-2.8',
+      'MiniMax-Music3',
+      // 01 系列仅作历史兼容保留，新项目推荐使用已声明的 2.8 系列。
+      'speech-01-hd',
+      'speech-01-turbo',
       // 旧版本：已声明 MiniMax-H3 视频与 speech-2.8
       'MiniMax-Hailuo-2.3',
       'MiniMax-Hailuo-2.3-Fast',
