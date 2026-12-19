@@ -4,15 +4,15 @@
 
 ## 工具链
 
-| 项                          | 选择                                                                                    |
-| --------------------------- | --------------------------------------------------------------------------------------- |
-| Node                        | `>=24`，`.node-version` 写 `26`                                                         |
-| 包管理                      | pnpm workspace，`"packageManager": "pnpm@12.11.2"`                                      |
-| lint / 格式化 / 测试 / 打包 | Vite+（`vp check`、`vp test`、`vp pack`）；`vpx -s <file>.ts` 直接运行 TS，不用先 build |
-| TypeScript                  | `^7`，`strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax`                      |
-| 文档检查                    | `markdownlint-cli`                                                                      |
-| 提交检查                    | husky + commitlint；pre-commit 对暂存文件跑 `vp check --fix` 和 `markdownlint --fix`    |
-| 版本管理                    | changesets，所有包一个版本号                                                            |
+| 项                          | 选择                                                                                     |
+| --------------------------- | ---------------------------------------------------------------------------------------- |
+| Node                        | `>=24`，`.node-version` 写 `26`                                                          |
+| 包管理                      | pnpm workspace，`"packageManager": "pnpm@12.30.1"`                                       |
+| lint / 格式化 / 测试 / 打包 | Vite+（`vp check`、`vp test`、`vp pack`）；`vpx -s <file>.ts` 直接运行 TS，不用先 build  |
+| TypeScript                  | `^7.1.2`（工作区 catalog），`strict`、`noUncheckedIndexedAccess`、`verbatimModuleSyntax` |
+| 文档检查                    | `markdownlint-cli`                                                                       |
+| 提交检查                    | husky + commitlint；pre-commit 对暂存文件跑 `vp check --fix` 和 `markdownlint --fix`     |
+| 版本管理                    | changesets，所有包一个版本号                                                             |
 
 格式化：单引号、不加分号、行宽 100。lint 开启 `typeAware`。配置都在根 `vite.config.ts`。
 
