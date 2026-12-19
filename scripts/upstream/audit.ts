@@ -316,9 +316,12 @@ const CAPABILITY_HINTS: [RegExp, string][] = [
 export function guessCapability(row: Row, label = ''): string | undefined {
   // 实时交互结束后的录制视频是会话产物，不能据此生成 video.generate 声明。
   if (row.path.some((heading) => /世界生成|world generation/i.test(heading.text))) return undefined
+  // Live 模型介绍中的视频是实时语音对话的输入。新 ID 仍要报告，留给人工判定。
+  const text = relevantText(row)
+  if (/full[- ]duplex voice/i.test(text) && /video input/i.test(text)) return undefined
   const contexts = [
     label,
-    relevantText(row),
+    text,
     row.header.join(' '),
     ...row.path.map((heading) => heading.text).reverse(),
   ]
