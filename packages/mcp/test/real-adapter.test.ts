@@ -97,7 +97,7 @@ describe('MCP text_to_speech 经真实适配器', () => {
     expect((captured[0]!.body.voice_setting as { voice_id: string }).voice_id).toBe('female-shaonv')
     expect(result.content[1]).toEqual({ type: 'audio', mimeType: 'audio/mpeg', data: 'SUQz' })
     expect(result.content[0].text).not.toMatch(/"0":\s*73/)
-    expect(result.content[0].text).toContain('"bytes": 3')
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ outputs: [{ bytes: 3 }] })
   })
 })
 

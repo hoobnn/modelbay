@@ -31,7 +31,15 @@ export type { ModelParameterPart } from './derive'
 export { deriveMeta, EXTRA_TOOL_NAMES, isOptionalGroup } from './tool-meta'
 export type { ToolMeta } from './tool-meta'
 
-export { GROUP_ENV_VAR, OUT_DIR_ENV_VAR, MCP_TOOL_GROUPS, TOOL_GROUPS, TOOL_NATURES } from './types'
+export {
+  GROUP_ENV_VAR,
+  OUT_DIR_ENV_VAR,
+  TOOL_DETAIL_ENV_VAR,
+  TOOLS_ENV_VAR,
+  MCP_TOOL_GROUPS,
+  TOOL_GROUPS,
+  TOOL_NATURES,
+} from './types'
 export type {
   CallToolContent,
   CallToolResult,

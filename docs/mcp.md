@@ -15,6 +15,23 @@
 
 `modelParams` 写明哪些参数随模型变化（`duration`、`resolution`、`aspectRatio`、`count`、`seed`、`speed`、`promptLength`、`references`），由 core 的 `deriveModelParam()` 从 `ModelLimits` / `MediaRequirements` 翻译成 JSON Schema 约束。声明 `optionsSchema` 里的上下限和默认值只增不覆盖地并入。
 
+## 工具清单与上下文
+
+`modelbay-mcp` 默认精简 `tools/list`。平台工具用 `ToolSpec.summary` 说明用途、关键限制和计费方式，未写摘要时沿用平台说明。调用字段、必填项、默认值、取值约束和四个 hint 都保留。逐模型清单、别名和详细用法按需查询。帮助、任务查询和没有关联模型的原生服务只使用工具自己的参数，避免混入平台首个模型的选项。
+
+- `get_tool_help` 接收 `tool`，返回该工具的完整说明和模型限制。再传 `include_schema: true` 可同时取回完整输入 schema 与可选模型 ID。
+- `list_declared_models` 可组合 `capability`、`channel`、`keyword`。关键词忽略大小写，匹配名称、模型 ID 和别名。指定渠道时仅返回该渠道的记录。三个参数都省略时可以查完整目录，包括已归档的模型。
+- `MODELBAY_MCP_TOOL_DETAIL=full` 在工具清单中直接展开完整说明。编程接口 `listTools()` 和 `createHandlers()` 默认保留完整说明，后者传 `toolDetail: 'compact'` 可使用精简模式。
+
+连接只需要部分工具时，可在启动前设置 `MODELBAY_MCP_TOOLS`。多个工具名用逗号分隔，先按名称筛选，再应用渠道与工具组限制。`core` 组的 `get_tool_help` 和 `list_declared_models` 始终保留。未设置或留空会保留当前组的所有可用工具。名称筛选同时影响实际调用和 Skill 的工具引用。异步任务要保留用来查询进度和恢复交付的工具。
+
+```sh
+MODELBAY_MCP_TOOLS=chat modelbay-mcp bailian
+MODELBAY_MCP_TOOLS=generate_video,get_job,recover_job,list_jobs modelbay-mcp ark
+```
+
+修改启动环境后重新连接。希望避免把图片、音频等二进制结果直接送回客户端时，指定 `out_dir` 或设置 `MODELBAY_MCP_OUT_DIR`。
+
 ## 路由与元数据
 
 每个工具最终落到三种路由之一：

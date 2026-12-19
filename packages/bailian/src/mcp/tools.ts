@@ -29,6 +29,7 @@ const RERANK_ITEM = {
 export const bailianTools: ToolSpec[] = [
   {
     name: 'animate_portrait',
+    summary: '让图片中的人物跟随人声对口型，按输出秒数计费。',
     channels: ['bailian'],
     native: 'digital-human-lipsync',
     capability: 'video.generate',
@@ -55,6 +56,8 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'chat',
+    summary:
+      '百炼文本或看图对话。渠道为 bailian:、bailian-plan: 或 qwen-plan:，部分型号仅团队版。联网搜索另计费。',
     description:
       '调用百炼语言或视觉模型（千问及 DeepSeek、Kimi、GLM 等第三方）；豆包 Seed 模型用 volcengine-ark 的 chat。' +
       '按量、百炼套餐和千问套餐分别使用 bailian:、bailian-plan:、qwen-plan: 前缀。可用 list_declared_models 查看渠道和团队版限制。history为OpenAI消息列表，不含本轮prompt；images支持本地路径或URL，模型须支持视觉。' +
@@ -97,6 +100,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'clone_voice',
+    summary: '从录音复刻音色，创建后仅限对应 target_model 使用。未收到音色 ID 时勿重复创建。',
     channels: ['bailian'],
     description:
       '声音复刻：用 voice-enrollment（action=create_voice）从一段录音创建自定义音色，返回 voice（音色 ID）。创建免费。\n' +
@@ -127,6 +131,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'design_voice',
+    summary: '根据描述和试听文本创建音色，返回的音色仅适用于对应 target_model。',
     channels: ['bailian'],
     description:
       '声音设计：用 voice-enrollment（action=create_voice）按文字描述创建音色，返回 voice（音色 ID）并保存试听音频。创建免费。\n' +
@@ -155,6 +160,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'embed',
+    summary: '百炼文本或多模态向量化。texts、contents 二选一，按输入计费。',
     channels: ['bailian'],
     description:
       '百炼文本/多模态向量化。texts为文本列表；contents用[{"text":"猫"},{"image":"https://example.com/cat.png"}]等官方结构。方舟 Doubao 向量模型用 volcengine-ark 的 embed。\n' +
@@ -190,6 +196,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_audio',
+    summary: '根据提示词和可选参考素材生成音频，按 token 计费。指定音色朗读用 text_to_speech。',
     channels: ['bailian'],
     native: 'audio-generation',
     capability: 'audio.speech',
@@ -222,6 +229,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    summary: '生成或编辑图片，可传多张参考图。按生成张数计费，设 out_dir 保存文件。',
     description:
       '百炼生成或编辑图片；中英文字渲染选 qwen，多图融合选 wan，图层拆分/透明背景用 volcengine-ark。' +
       'images 为本地路径或 URL，resolution 选分辨率档位，size 填宽*高。默认不加 watermark。返回job_id、job_state、files、artifacts、usage，交付失败可recover_job补下载。' +
@@ -256,6 +264,8 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_video',
+    summary:
+      '文生、首尾帧或多模态参考生视频。本地参考音视频会上传，按输出秒数计费。用 get_job 查询。',
     description:
       '生成视频，本地参考视频/音频会自动上传（volcengine-ark 的 Seedance 需公网 URL）。' +
       '支持文生、首帧、首尾帧、图片/视频/音频参考，参考素材与首尾帧互斥。' +
@@ -306,6 +316,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'edit_video',
+    summary: '根据指令和可选参考图编辑已有视频。传原视频、prompt 和模型。',
     native: 'edit-video',
     capability: 'video.generate',
     mapArguments: mapEditVideoArguments,
@@ -335,6 +346,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'get_job',
+    summary: '用 job_id 或 task_id 查进度和结果。可用 wait 等待，超时后沿用原 ID。',
     description:
       '查任务进度和结果，job_id 或 task_id 二选一（都给时须属于同一任务）。\n' +
       '异步任务（generate_video/edit_video/animate_portrait/transcribe_file）还在生成时查询百炼一次（wait 1–90 秒可轮询），\n' +
@@ -362,6 +374,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'get_voice',
+    summary: '查询自定义音色详情，合成时使用返回的 target_model。',
     channels: ['bailian'],
     description:
       '查询自定义音色详情（voice-enrollment query_voice）：status（DEPLOYING 审核中 / OK 可用 / UNDEPLOYED 未通过）、\n' +
@@ -413,6 +426,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'list_voices',
+    summary: '分页查询自定义音色，可按前缀过滤。',
     channels: ['bailian'],
     description:
       '分页查询 voice-enrollment 下的全部自定义音色，复刻和设计音色在同一列表。\n' +
@@ -458,6 +472,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'rerank',
+    summary: '按与查询的相关性重排候选文档，返回索引和得分。按输入计费。',
     native: 'rerank',
     nature: 'query',
     description:
@@ -483,6 +498,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'speech_to_text',
+    summary: '同步转写短音频，长录音用 transcribe_file。语言与上下文选项随模型不同。',
     description:
       '用千问 ASR 把一段音频转成文字（同步返回）。超过 10MB / 5 分钟的录音用 transcribe_file（文件转写，最长 12 小时）。\n' +
       '\n- audio：本地绝对路径或 URL。本地文件支持 mp3、wav、m4a、aac、flac、ogg、opus、amr、webm，不超过 10MB，时长不超过 5 分钟。\n' +
@@ -516,6 +532,8 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'text_to_speech',
+    summary:
+      '百炼朗读文本。自定义音色须同时指定对应的 target_model 作为 model。用 get_tool_help 查询音色要求。',
     description:
       '用百炼非实时 TTS 把文字合成语音。多数模型返回音频文件的 24 小时有效链接；' +
       'MiniMax 语音模型返回的是音频本身（内容块里的 audio 块，或 out_dir 下的文件）。按模型名自动选择协议。\n' +
@@ -559,6 +577,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'transcribe_file',
+    summary: '异步转写录音文件。传公网 URL、OSS 地址或本地文件。按 token 计费，多音轨分别计费。',
     native: 'asr-filetrans',
     capability: 'audio.transcribe',
     mapArguments: mapTranscribeFileArguments,

@@ -81,6 +81,34 @@ environment: `ARK_REFERENCE_STORAGE` (`tos` / `oss` / `cos` / `s3`), `ARK_REFERE
 plus the key pair `ARK_TOS_ACCESS_KEY` / `ARK_TOS_SECRET_KEY`. These are optional: without them the
 server still starts and only the video-reference path is unavailable.
 
+## Reducing context use
+
+The stdio server lists concise descriptions by default. It keeps tool names,
+input constraints, defaults and annotations. To look up details locally, use
+`get_tool_help` with `tool` and optionally `include_schema: true`. Filter
+`list_declared_models` with `capability`, `channel` or a case-insensitive
+`keyword` to avoid loading the entire catalog.
+
+To narrow a connection further, set `MODELBAY_MCP_TOOLS` before starting it.
+For asynchronous tasks, include the tools you need to check progress and
+recover results.
+
+```sh
+MODELBAY_MCP_TOOLS=chat modelbay-mcp bailian
+MODELBAY_MCP_TOOLS=generate_video,get_job,recover_job,list_jobs modelbay-mcp ark
+```
+
+Tool selection also limits calls and Skill references. The `core` group keeps
+`get_tool_help` and `list_declared_models`. Tool selection cannot enable a
+disabled group or channel. Leave the variable unset to keep all enabled tools.
+For inline model lists and detailed descriptions, set
+`MODELBAY_MCP_TOOL_DETAIL=full`. Reconnect after changing the environment.
+Embedded callers can pass `tools` to `generateTools()` and
+`toolDetail: 'compact'` to `createHandlers()`. Their defaults retain full detail.
+
+For large media results, use an [output directory](#output-directory) to
+return file paths instead of inline media.
+
 ## Tool groups
 
 `MODELBAY_MCP_GROUPS` accepts a comma-separated list of groups. The selection applies to
@@ -105,7 +133,7 @@ and a `references/tools.md` derived from the same tools exposed by `tools/list`.
 
 Workflows cover model selection, image and video generation, audio, transcription, voice creation
 and async job recovery. A workflow appears when the connection exposes one of its entry tools.
-The platform argument and `MODELBAY_MCP_GROUPS` select which tools appear in its reference.
+The platform, `MODELBAY_MCP_GROUPS` and `MODELBAY_MCP_TOOLS` select which tools appear in its reference.
 
 See [Claude Code’s supported setups](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported) for session, model and connection requirements.
 Clients can also browse the Skill files through standard MCP resources.

@@ -10,6 +10,12 @@ import type { SkillCatalog } from './skills'
 /** 打开哪些工具组的环境变量（逗号分隔）。 */
 export const GROUP_ENV_VAR = 'MODELBAY_MCP_GROUPS'
 
+/** 启动时仅列调用所需的说明，设为 full 可直接展开逐模型文档。 */
+export const TOOL_DETAIL_ENV_VAR = 'MODELBAY_MCP_TOOL_DETAIL'
+
+/** 按名称缩小工具范围，仍遵守工具组与渠道限制。 */
+export const TOOLS_ENV_VAR = 'MODELBAY_MCP_TOOLS'
+
 /** 调用没给 `out_dir` 时的默认输出目录；结果落到 `<目录>/<平台>`。不设就不落盘。 */
 export const OUT_DIR_ENV_VAR = 'MODELBAY_MCP_OUT_DIR'
 
@@ -89,6 +95,8 @@ export type LocalHandler =
 
 /** 生成后的工具（含内部字段，供 server 路由与分组过滤用）。 */
 export interface GeneratedTool extends MCPTool {
+  /** 只用于清单展示，不改变完整帮助或实际调用。 */
+  summary?: string
   group: ToolGroup
   route: ToolRoute
   mapArguments?: ToolSpec['mapArguments']

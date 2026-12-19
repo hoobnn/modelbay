@@ -57,6 +57,7 @@ function restIntoExtra(
 export const arkTools: ToolSpec[] = [
   {
     name: 'generate_audio',
+    summary: '方舟按量生成音频、分轨或视频翻配。需 ARK_API_KEY，同步等待，请勿重复提交。',
     capability: 'audio.music',
     native: 'audio-generation',
     description:
@@ -79,6 +80,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'chat',
+    summary: '方舟文本或看图对话。按量用 ark:，套餐用 ark-plan:。联网需开通插件并另行计费。',
     description:
       '调用方舟语言/多模态模型。其他方舟模型（含目录中的 DeepSeek）传完整ID。不同平台的型号与权限不可通用。\n' +
       'images支持本地图片或URL。history用Chat消息格式，工具不保存对话。\n' +
@@ -139,6 +141,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'embed',
+    summary: '向量化文本、图像或视频，texts、contents、images、videos 四选一。按输入 token 计费。',
     description:
       '方舟多模态向量化（doubao-embedding-vision），把文本、图片、视频转成向量。百炼 text-embedding / qwen3-vl-embedding 及 rerank 用 ali-bailian。\n' +
       '必须且只能选一种输入：texts（文本列表）；contents（官方input结构，如[{"type":"text","text":"猫"},{"type":"image_url","image_url":{"url":"https://example.com/cat.png"}}]，也可写{"text":"猫"}、{"image":"URL"}、{"video":"URL"}，视频抽帧参数fps、max_video_tokens等放在video_url对象里）；或images/videos（可与texts混用，按文本、图片、视频顺序）。\n' +
@@ -181,6 +184,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    summary: 'Seedream 文生图或参考图编辑。按成功张数计费，设 out_dir 保存文件。',
     description:
       'Seedream 生成或编辑图片，海报文字渲染可改用 ali-bailian 的 qwen。' +
       'images为本地路径或URL。宽高比写入prompt。size取档位（如2K）或宽x高像素，具体可选值随模型。fast=true使用快速提示词优化（部分模型不支持）。按成功张数计费。' +
@@ -227,6 +231,8 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'generate_video',
+    summary:
+      'Seedance 生成、编辑或延长视频，支持首尾帧和多模态参考。按生成计费，提交后用 get_job 查询，勿重复提交。',
     description:
       '调用火山方舟 Seedance 生成视频，也可传完整模型或 Endpoint ID。本地参考视频/音频需改用 ali-bailian 的 generate_video（自动上传）。\n' +
       '支持文生、首帧、首尾帧、多模态参考。编辑时在 prompt 中指明待编辑的视频，辅助片段按普通参考视频处理。延长任务请明确说明延长方向。\n' +
@@ -297,6 +303,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'get_job',
+    summary: '用 job_id 或 task_id 查进度和结果。可用 wait 等待，超时后沿用原 ID。',
     description:
       '查任务进度和结果，job_id 或 task_id 二选一（都给时须属于同一任务）。\n' +
       '视频还在生成时查询方舟一次（wait 1–90 秒可轮询），完成即下载到原输出目录；已结束的任务只读本地记录。\n' +
@@ -343,6 +350,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'recover_job',
+    summary: '用原任务 ID 修复下载或交付，不重新生成。查进度用 get_job。',
     description:
       '修复已有任务的交付：图片只补下载；视频重新查询原task_id刷新结果URL再下载。跳过校验完整的本地文件。\n' +
       '正常查进度用 get_job；本工具用于 download_failed 或链接过期。\n' +

@@ -24,7 +24,7 @@ import type {
   SubmitResult,
 } from 'modelbay'
 import { normalizeArguments } from './arguments'
-import { toMCPTool, toolsInGroups } from './generate'
+import { compactTool, toMCPTool, toolsInGroups } from './generate'
 import { createSkillCatalog } from './skills'
 import {
   JobRegistry,
@@ -56,6 +56,8 @@ export interface RoutingOptions {
   channelSecrets?: Record<string, readonly string[]>
   context: AdapterContext
   groups: readonly ToolGroup[]
+  /** 编程接口保留完整说明。stdio 入口默认传 compact，只影响 tools/list 和 Skill 引用。 */
+  toolDetail?: 'compact' | 'full'
   /** 平台的密钥要求；缺必填密钥时 tools/call 返回清晰错误。 */
   secrets: PlatformSecrets
   serverInfo: ServerInfo
@@ -66,7 +68,7 @@ export interface RoutingOptions {
 }
 
 function toText(value: unknown): string {
-  return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
+  return typeof value === 'string' ? value : JSON.stringify(value)
 }
 
 /**
@@ -156,7 +158,10 @@ function localResult(
     case 'tool-help': {
       const name = typeof args.tool === 'string' ? args.tool : undefined
       const tool = name ? tools.get(name) : undefined
-      if (tool) return result(tool.description)
+      if (tool) {
+        const schema = args.include_schema === true ? `\n${JSON.stringify(tool.inputSchema)}` : ''
+        return result(tool.description + schema)
+      }
       return result(`可用工具：\n${[...tools.keys()].sort().join('\n')}`)
     }
     case 'capabilities': {
@@ -173,8 +178,28 @@ function localResult(
     }
     case 'models': {
       const filter = typeof args.capability === 'string' ? args.capability : undefined
+      const keyword = typeof args.keyword === 'string' ? args.keyword.trim().toLowerCase() : ''
+      const channel = typeof args.channel === 'string' ? args.channel.trim() : ''
       const list = models
         .filter((model) => !filter || model.capabilities.some((cap) => cap === filter))
+        .map((model) =>
+          channel
+            ? { ...model, channels: model.channels.filter((ref) => ref.channel === channel) }
+            : model,
+        )
+        .filter((model) => !channel || model.channels.length)
+        .filter(
+          (model) =>
+            !keyword ||
+            [
+              model.title,
+              model.canonicalId,
+              model.id,
+              ...model.channels.map((ref) => `${ref.channel}:${ref.id}`),
+              ...(model.aliases.official ?? []),
+              ...(model.aliases.short ?? []),
+            ].some((id) => id.toLowerCase().includes(keyword)),
+        )
         .map((model) => ({
           canonicalId: model.canonicalId,
           title: model.title,
@@ -496,12 +521,16 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
     return jobResult(name, id, await settle(chosen, submitted, context, wait), outDir)
   }
 
-  const listEnabledTools = () => enabled.map(toMCPTool)
+  const listEnabledTools = () =>
+    enabled.map(options.toolDetail === 'compact' ? compactTool : toMCPTool)
   const skills = createSkillCatalog(set.platform, listEnabledTools())
   return {
     serverInfo,
     ...(skills.entries.size > 0
-      ? { instructions: '根据任务加载本服务提供的 Skill。每份 Skill 都附有当前连接的工具清单。' }
+      ? {
+          instructions:
+            '按任务加载 Skill。用 get_tool_help 查单个工具的完整用法及限制，list_declared_models 可按能力、关键词和渠道筛选。',
+        }
       : {}),
     skills,
     listTools: listEnabledTools,

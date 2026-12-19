@@ -19,6 +19,8 @@ export interface GenerateOptions {
   channel?: string
   /** Channels available in this connection, in priority order. */
   channels?: readonly string[]
+  /** 只启用指定的业务工具。保留本地帮助与声明查询，仍受工具组和渠道限制。 */
+  tools?: readonly string[]
 }
 
 /** 去掉内部字段，得到 MCP tools/list 的公开工具形状。 */
@@ -31,6 +33,20 @@ export function toMCPTool(tool: GeneratedTool): MCPTool {
     ...(outputSchema ? { outputSchema } : {}),
     annotations,
   }
+}
+
+/** 保留所有可调用字段、约束和默认值。逐模型说明和 ID 列表由本地帮助按需提供。 */
+export function compactTool(tool: GeneratedTool): MCPTool {
+  const full = toMCPTool(tool)
+  const { title: _title, ...inputSchema } = full.inputSchema
+  const properties = inputSchema.properties
+  if (properties?.model?.description) {
+    inputSchema.properties = {
+      ...properties,
+      model: { ...properties.model, description: '渠道:模型 ID，见 list_declared_models' },
+    }
+  }
+  return { ...full, description: tool.summary ?? full.description, inputSchema }
 }
 
 /** 按启用的工具组过滤（MCP_TOOL_GROUPS 开关）。 */
@@ -72,7 +88,9 @@ export function generateTools(
   }))
 
   const all: GeneratedTool[] = []
+  const selected = options.tools?.length ? new Set(options.tools) : undefined
   for (const entry of entries) {
+    if (selected && entry.name !== 'get_tool_help' && !selected.has(entry.name)) continue
     if (entry.channels && !available.some((id) => entry.channels!.includes(id))) continue
     // 专用模型可以只在次选渠道提供。工具默认值和原生调用都绑定到有凭证的渠道。
     let toolChannel = channel
@@ -139,17 +157,32 @@ function buildTool(
   const group: ToolGroup = route.kind === 'native' && nodeOnly.has(route.op) ? 'node' : meta.group
 
   const nativeOp = route.kind === 'native' ? route.op : undefined
-  const inputSchema = deriveInputSchema(entry, models, capability, channel, nativeOp)
+  // 查询帮助、任务和余额等操作没有模型，不能把平台的第一个模型能力套在它们身上。
+  const hasModels =
+    route.kind === 'submit' ||
+    (route.kind === 'native' &&
+      (Boolean(entry.capability ?? meta.capability) ||
+        models.some((model) => model.native?.some((op) => op === route.op))))
+  const inputSchema = hasModels
+    ? deriveInputSchema(entry, models, capability, channel, nativeOp)
+    : structuredClone(entry.inputSchema)
+  if (route.kind === 'local' && route.handler === 'tool-help') {
+    inputSchema.properties = {
+      ...inputSchema.properties,
+      include_schema: { type: 'boolean', description: '附完整参数表及可选模型 ID' },
+    }
+  }
   const annotations = deriveAnnotations(meta.nature)
   // 工具说明里的模型清单与各模型上限由声明派生，改声明这段文字就跟着变。
-  const note = deriveDefaultNote(entry, models, capability, channel, nativeOp)
-  const description = `${deriveToolDescription(entry.description, models, capability, nativeOp)}${
-    note ? `\n${note}\n` : ''
-  }`
+  const note = hasModels ? deriveDefaultNote(entry, models, capability, channel, nativeOp) : ''
+  const description = hasModels
+    ? deriveToolDescription(entry.description, models, capability, nativeOp)
+    : entry.description
 
   const tool: GeneratedTool = {
     name: entry.name,
-    description,
+    description: description + (note ? `\n${note}\n` : ''),
+    summary: (entry.summary ?? entry.description).trim() + (note ? ' model 必须显式指定。' : ''),
     inputSchema,
     ...(entry.outputSchema ? { outputSchema: structuredClone(entry.outputSchema) } : {}),
     annotations,
@@ -176,6 +209,7 @@ function buildRoute(meta: ToolMeta, nativeOp: string | undefined, capability: st
 function buildExtraTool(name: string): GeneratedTool {
   return {
     name,
+    summary: '查模型 ID、渠道、状态和上下文限制。本地查询，建议先筛选。',
     description:
       '列出本平台声明的模型 ID、能力、生命周期提示与各渠道的上下文窗口 / 最大输出（从 ModelDeclaration 派生），不联网、不计费。',
     inputSchema: {
@@ -183,6 +217,8 @@ function buildExtraTool(name: string): GeneratedTool {
       title: 'listDeclaredModelsArguments',
       properties: {
         capability: { type: 'string', description: '按归一化能力筛选（可选）' },
+        keyword: { type: 'string', description: '按名称、模型 ID 或别名过滤' },
+        channel: { type: 'string', description: '仅返回指定渠道' },
       },
     },
     outputSchema: {

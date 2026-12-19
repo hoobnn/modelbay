@@ -40,6 +40,7 @@ function intoExtra(
 export const openaiTools: ToolSpec[] = [
   {
     name: 'chat',
+    summary: '通过 Responses API 进行文本或看图对话。history 传历史消息，按 token 计费。',
     description:
       '调用 OpenAI 官方对话模型（Responses API）。history 用 Chat 消息格式，不含本轮 prompt，工具不保存对话；images 支持本地路径或 URL。\n' +
       'reasoning_effort 控制思考强度，verbosity 控制回答详略；默认 store=false，不在 OpenAI 侧保存响应。\n' +
@@ -81,6 +82,8 @@ export const openaiTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    summary:
+      '按张数和画质计费生成图片。传 images 编辑，previous_request_id 续编。加密状态按需返回，详见 get_tool_help。',
     description:
       '调用 OpenAI 生图模型生成图片；传 images（本地路径或 URL）时按参考图编辑。\n' +
       'aspect_ratio 选画幅，size 填 auto 或 宽x高（优先于 aspect_ratio），n 为张数；quality、background（transparent 需 png/webp）、output_format（png/jpeg/webp/svg/gif）直接对应接口字段。\n' +

@@ -43,6 +43,8 @@ export type ToolGroup = 'core' | 'realtime' | 'management' | 'node'
  */
 export interface ToolSpec {
   name: string
+  /** 精简工具清单中的用途与关键限制。完整用法放在 description 中，按需读取。 */
+  summary?: string
   description: string
   inputSchema: ToolSchema
   outputSchema?: ToolSchema
