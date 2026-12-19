@@ -469,13 +469,50 @@ describe('launch', () => {
       }
       await waitUntil(() => messages.length === 2)
       const list = messages.find((response) => response.id === 1)?.result as { tools: MCPTool[] }
-      expect(list.tools.some((tool) => tool.name === 'generate_video')).toBe(true)
+      const video = list.tools.find((tool) => tool.name === 'generate_video')
+      expect(video).toBeDefined()
+      expect(video?.description).not.toContain('可用模型（由声明派生）')
+      expect(video?.inputSchema.properties?.model?.default).toBeTruthy()
       expect(messages.find((response) => response.id === 2)?.result).toMatchObject({
         skills: expect.arrayContaining([
           expect.objectContaining({ uri: 'skill://modelbay/ark/modelbay-video/SKILL.md' }),
           expect.objectContaining({ uri: 'skill://modelbay/ark/modelbay-audio/SKILL.md' }),
         ]),
       })
+    } finally {
+      started.detach()
+    }
+  })
+
+  it('stdio 按环境选工具和完整说明，未知名称与未启用的组不能扩大清单', async () => {
+    const input = new PassThrough()
+    const output = new PassThrough()
+    const messages: { result?: { tools?: MCPTool[] } }[] = []
+    const reader = new FramedReader()
+    output.on('data', (chunk: Uint8Array) => {
+      for (const decoded of reader.push(chunk))
+        messages.push(decoded.message as (typeof messages)[number])
+    })
+    const started = await startServer('minimax', {
+      input,
+      output,
+      env: {
+        MODELBAY_MCP_TOOLS: ' chat,unknown,chat,delete_video_task ',
+        MODELBAY_MCP_TOOL_DETAIL: 'full',
+      },
+    })
+    try {
+      input.write(encodeMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'line'))
+      await waitUntil(() => messages.length === 1)
+      const tools = messages[0]?.result?.tools ?? []
+      expect(tools.map((tool) => tool.name).sort()).toEqual([
+        'chat',
+        'get_tool_help',
+        'list_declared_models',
+      ])
+      expect(tools.find((tool) => tool.name === 'chat')?.description).toContain(
+        '可用模型（由声明派生）',
+      )
     } finally {
       started.detach()
     }

@@ -29,6 +29,7 @@ const string = { type: 'string' }
 export const doubaoSpeechTools: ToolSpec[] = [
   {
     name: 'clone_voice',
+    summary: '用录音训练已分配的 speaker_id，会消耗训练次数，勿自动重试。',
     native: 'voice-clone',
     mapArguments: mapCloneVoice,
     description:
@@ -51,6 +52,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'design_voice',
+    summary: '根据描述和试听台词设计音色。使用控制台分配的 speaker_id。',
     native: 'voice-design',
     mapArguments: mapDesignVoice,
     description:
@@ -103,6 +105,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'generate_podcast',
+    summary: '生成双人播客。文章、URL、主题或对话稿四选一，可仅生成脚本。按播客服务计费。',
     native: 'podcast',
     mapArguments: mapPodcast,
     description:
@@ -137,6 +140,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'get_speech_usage_examples',
+    summary: '按产品和场景查询豆包语音的参数示例与官方来源。',
     description:
       '查询官方示例的归纳、改写的MCP调用参数、使用技巧和来源；纯本地，无鉴权，不调用云服务。\n' +
       'product=audio/tts/voice/podcast/asr/translation/minutes。\n' +
@@ -163,6 +167,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'interpret_audio',
+    summary: '对本地音频做同声传译，输出双语字幕或译文语音，按同传服务计费。',
     native: 'simultaneous-interpretation',
     description:
       '同声传译 2.0，处理本地 16kHz / 16bit / 单声道 WAV 或 PCM 文件（本地路径，不读 URL）。source_language / target_language 如 zh / en。\n' +
@@ -258,6 +263,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'speech_to_text',
+    summary: '同步转写短录音，可加热词或上下文。需要转写与摘要用 summarize_meeting。',
     description:
       '用豆包录音文件识别大模型（极速版，同步返回）把音频转成文字。返回情绪和语种标签的千问 ASR 用 ali-bailian。\n' +
       '\n- audio：本地绝对路径或 http(s) URL。支持 wav、mp3、ogg（opus）、flac、m4a，大小与时长以模型声明为准。\n' +
@@ -284,6 +290,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'summarize_meeting',
+    summary: '会议或课程转写、摘要和待办。用 file_url 提交，后续只传 task_id 查询，勿重复提交。',
     native: 'meeting-notes',
     mapArguments: mapMeetingNotes,
     description:
@@ -317,6 +324,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'text_to_speech',
+    summary: '豆包语音合成，支持中文、方言及部分音色的语气指令。按字数计费，设 out_dir 保存文件。',
     description:
       '豆包语音合成（中文音色、方言、长文本首选；千问音色用 ali-bailian），text为文本，voice为官方音色ID或S_复刻ID。\n' +
       'instructions 为支持语气指令的 2.0 / 3.0 音色设置表达方式；language 指定语种（如 en、ja，可选值随模型和音色不同）。\n' +
@@ -345,6 +353,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'translate_text',
+    summary: '批量机器翻译，可给术语表。按 token 计费。',
     native: 'translation',
     mapArguments: mapTranslate,
     description:

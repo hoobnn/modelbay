@@ -16,6 +16,8 @@ import { createServer } from './server'
 import { attachStdioTransport } from './stdio-transport'
 import {
   GROUP_ENV_VAR,
+  TOOL_DETAIL_ENV_VAR,
+  TOOLS_ENV_VAR,
   OUT_DIR_ENV_VAR,
   MCP_TOOL_GROUPS,
   TOOL_GROUPS,
@@ -145,7 +147,11 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
   const channels = Object.entries(platform.channelSecrets ?? {})
     .filter(([, keys]) => keys.some((name) => Boolean(secrets[name])))
     .map(([name]) => name)
-  const set = generateTools(platform, { ...(adapter ? { adapter } : {}), channel, channels })
+  const tools = env[TOOLS_ENV_VAR]
+    ?.split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  const set = generateTools(platform, { ...(adapter ? { adapter } : {}), channel, channels, tools })
   const handlers = createHandlers({
     set,
     adapter,
@@ -153,6 +159,7 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
     ...(platform.channelSecrets ? { channelSecrets: platform.channelSecrets } : {}),
     context,
     groups,
+    toolDetail: env[TOOL_DETAIL_ENV_VAR] === 'full' ? 'full' : 'compact',
     secrets: platform.secrets,
     primaryChannel: channel,
     defaultOutDir: resolveOutDir(env, platform.key),

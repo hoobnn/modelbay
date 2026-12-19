@@ -23,6 +23,7 @@ const sampleMime = (file: string): string | undefined =>
 export const minimaxTools: ToolSpec[] = [
   {
     name: 'chat',
+    summary: 'MiniMax 文本或看图对话，可控制思考和回答长度。自定义函数调用请用 SDK。',
     capability: 'text.chat',
     description:
       '调用 MiniMax Chat Completions，返回最终回答。history 提供历史消息，images 随本轮 prompt 发送，工具不保存对话。自定义函数调用请用 SDK 的 input.tools。\n' +
@@ -79,6 +80,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'create_h3_context_ir_task',
+    summary: '为 H3 视频生成增强提示词，传 prompt 或多模态 content，按 token 计费。',
     native: 'context-ir',
     description:
       '创建 H3-Context-IR 任务（官方 POST /v2/h3_context_ir）：深度理解多模态输入，异步返回结构化增强提示词，不直接生成视频；按Token计费。\n' +
@@ -109,6 +111,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'h3_image_context_ir',
+    summary: '仅增强 MiniMax 图片提示词，可传参考图。按输入 token 计费，不生成图片。',
     native: 'image-context-ir',
     // POST /v1/h3_image_context_ir（2026-11-11 核对：
     // https://platform.minimax.cn/docs/api-reference/image-generation-h3-context-ir）
@@ -152,6 +155,8 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'generate_video',
+    summary:
+      'H3 生成音画视频，支持首尾帧和多模态参考，混合参考须指定 ratio。按量计费，超时勿重复提交。',
     description:
       'MiniMax H3 V2 音画视频生成，支持文生、首帧、尾帧、首尾帧和多模态参考。按量计费。\n' +
       '多模态参考须显式给具体ratio。prompt 为必填文本，可与首/尾帧或参考素材参数组合。\n' +
@@ -353,6 +358,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'text_to_speech',
+    summary: '按字符计费合成语音。用 list_voices 选 voice_id，设 output_directory 保存文件。',
     // 历史工具名保留兼容，同时注册跨平台统一命名
     description:
       '同步语音合成，按字符计费。voice_id用list_voices获取；speed=0.5–2，vol=(0,10]，pitch=-12–12，format=mp3/wav/flac/pcm。\n' +
@@ -382,6 +388,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    summary: 'MiniMax 文生图或参考图生图，按张计费。参考图参数随模型不同，见 get_tool_help。',
     // 历史工具名保留兼容，同时注册跨平台统一命名
     description:
       'MiniMax文生图/参考图生图，按张计费。\n' +
@@ -433,6 +440,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'upload_file',
+    summary: '上传本地绝对路径指向的文件，返回 file_id 供后续调用。',
     native: 'upload-file',
     // POST /v1/files/upload（2026-11-06 核对：
     // https://platform.minimax.cn/docs/api-reference/file-management-upload）；
