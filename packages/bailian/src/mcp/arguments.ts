@@ -126,6 +126,7 @@ export function mapChatArguments(args: Args): Args {
   if (typeof args.thinking === 'boolean') extra.enable_thinking = args.thinking
   if (typeof args.thinking_budget === 'number') extra.thinking_budget = args.thinking_budget
   if (typeof args.web_search === 'boolean') extra.enable_search = args.web_search
+  if (args.image_detail !== undefined) extra.image_detail = args.image_detail
   const out: Args = { ...args, extra }
   if (args.json_mode === true) out.jsonSchema = { type: 'object' }
   return out

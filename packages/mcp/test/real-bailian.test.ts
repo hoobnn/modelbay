@@ -77,6 +77,58 @@ const png = join(dir, 'a.png')
 writeFileSync(png, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]))
 
 describe('bailian chat', () => {
+  it.each(['deepseek-v4.1-flash', 'deepseek-v4.1-flash-1017'])(
+    '%s 把 image_detail 仅写进每张图的 image_url',
+    async (model) => {
+      const { captured, error } = await call(
+        'chat',
+        {
+          model: `bailian:${model}`,
+          prompt: '比较图片',
+          images: [png, png],
+          image_detail: 'original',
+          parameters: { top_p: 0.6 },
+        },
+        chatSse,
+      )
+      expect(error).toBeUndefined()
+      const body = captured[0]!.body
+      expect(body).not.toHaveProperty('image_detail')
+      expect(body).not.toHaveProperty('detail')
+      expect(body.top_p).toBe(0.6)
+      const image = {
+        type: 'image_url',
+        image_url: { detail: 'original', url: expect.stringMatching(/^data:image/) },
+      }
+      expect(body.messages).toMatchObject([
+        { role: 'user', content: [{ type: 'text' }, image, image] },
+      ])
+    },
+  )
+
+  it('省略精度时不为图片注入默认值', async () => {
+    const { captured } = await call(
+      'chat',
+      { model: 'bailian:deepseek-v4.1-flash', prompt: '看图', images: [png] },
+      chatSse,
+    )
+    expect(captured[0]!.body).not.toHaveProperty('messages.0.content.1.image_url.detail')
+  })
+
+  it.each([
+    ['deepseek-v4.1-flash-1214', 'original', [png]],
+    ['deepseek-v4.1-flash', 'invalid', [png]],
+    ['deepseek-v4.1-flash', 'high', []],
+  ] as const)('%s 拒绝未支持、无效或无图的精度设置 %s', async (model, detail, images) => {
+    const { captured, error } = await call(
+      'chat',
+      { model: `bailian:${model}`, prompt: '看图', images, parameters: { image_detail: detail } },
+      chatSse,
+    )
+    expect(String(error)).toContain('image_detail')
+    expect(captured).toHaveLength(0)
+  })
+
   it('thinking / thinking_budget / web_search / parameters 平铺进请求体顶层', async () => {
     const { captured, error } = await call(
       'chat',

@@ -73,6 +73,24 @@ describe.each(products)('$channel 端到端请求协议', ({ channel, key, base,
     }
   })
 
+  it('未声明图片精度的套餐在读取素材或提交前拒绝 image_detail', async () => {
+    const { ctx, calls } = fakeContext([], { secrets })
+    await expect(
+      adapter.submit(
+        {
+          capability: 'text.chat',
+          model: `${channel}:deepseek-v4.1-flash-1017`,
+          input: {
+            messages: [{ role: 'user', content: [{ type: 'image', image }] }],
+            extra: { image_detail: 'original' },
+          },
+        },
+        ctx,
+      ),
+    ).rejects.toThrow('image_detail')
+    expect(calls()).toHaveLength(0)
+  })
+
   it('套餐图片可直接用公网参考图，张数、总像素和参考数量在提交前校验', async () => {
     const result = {
       output: {

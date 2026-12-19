@@ -15,18 +15,33 @@ export default {
   contextWindow: 1000000,
   maxInputTokens: 1000000,
   maxOutputTokens: 393216,
+  // https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash（2026-12-19 核对）
+  // 图片精度仅列出滚动版和 1017，套餐文档未列出此选项。
+  optionsSchema: {
+    type: 'object',
+    properties: {
+      image_detail: {
+        title: '图片处理精度',
+        type: 'string',
+        enum: ['auto', 'low', 'high', 'original'],
+        description: '用于每张输入图片的 image_url.detail，original 与 high 的处理策略相同。',
+      },
+    },
+  },
   channels: [
     { channel: 'bailian', id: 'deepseek-v4.1-flash' },
     {
       channel: 'bailian-plan',
       id: 'deepseek-v4.1-flash',
       agentOnly: true,
+      omitOptions: ['image_detail'],
       source: bailianPersonalSource,
     },
     {
       channel: 'qwen-plan',
       id: 'deepseek-v4.1-flash',
       agentOnly: true,
+      omitOptions: ['image_detail'],
       source: qwenPersonalSource,
     },
   ],
@@ -41,6 +56,6 @@ export default {
   },
   source: {
     url: 'https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash',
-    checkedAt: '2026-12-15',
+    checkedAt: '2026-12-19',
   },
 } satisfies ModelDeclaration

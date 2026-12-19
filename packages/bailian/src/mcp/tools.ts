@@ -58,6 +58,7 @@ export const bailianTools: ToolSpec[] = [
     description:
       '调用百炼语言或视觉模型（千问及 DeepSeek、Kimi、GLM 等第三方）；豆包 Seed 模型用 volcengine-ark 的 chat。' +
       '按量、百炼套餐和千问套餐分别使用 bailian:、bailian-plan:、qwen-plan: 前缀。可用 list_declared_models 查看渠道和团队版限制。history为OpenAI消息列表，不含本轮prompt；images支持本地路径或URL，模型须支持视觉。' +
+      'image_detail 设置每张输入图片的处理精度，仅限声明支持的按量模型。' +
       'thinking（enable_thinking）/thinking_budget控制思考，max_tokens限制回答，json_mode要求输出JSON，web_search（enable_search）联网计费，部分模型不支持。' +
       '返回content、usage；未列出的官方字段放parameters。完整用法见get_tool_help。\n',
     capability: 'text.chat',

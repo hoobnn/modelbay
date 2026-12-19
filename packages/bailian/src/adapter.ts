@@ -772,6 +772,23 @@ export function createBailianAdapter(
             )
               throw new ProviderError('invalid_input', `${model} 不支持 ${field}`)
           }
+          const { image_detail: detail, ...extra } = input.extra ?? {}
+          if (detail !== undefined) {
+            const schema = resolved?.declaration.optionsSchema
+            if (!optionKeys(schema).includes('image_detail'))
+              throw new ProviderError('invalid_input', `${model} 不支持 image_detail`)
+            if (optionsProblem(schema, { image_detail: detail }))
+              throw new ProviderError('invalid_input', `${model} 的 image_detail 无效`)
+            if (
+              !input.messages.some(
+                (message) =>
+                  message.role === 'user' &&
+                  Array.isArray(message.content) &&
+                  message.content.some((part) => part.type === 'image'),
+              )
+            )
+              throw new ProviderError('invalid_input', 'image_detail 需要图片输入')
+          }
           return chatCompletion({
             ctx,
             label: '百炼',
@@ -782,6 +799,15 @@ export function createBailianAdapter(
               const body = JSON.parse(String(init?.body)) as Json
               // AI SDK 在带 tools 时会自动填入 tool_choice=auto。
               for (const field of omitted) delete body[field]
+              // 兼容接口要求 detail 在每张图片的 image_url 内，不能平铺到请求体。
+              if (detail !== undefined) {
+                for (const message of arr(body.messages)) {
+                  for (const part of arr(asJson(message).content)) {
+                    const item = asJson(part)
+                    if (item.type === 'image_url') asJson(item.image_url).detail = detail
+                  }
+                }
+              }
               return requireSseDone(
                 await requestResponse(ctx, path, body),
                 () =>
@@ -789,7 +815,7 @@ export function createBailianAdapter(
               )
             },
             model,
-            input,
+            input: { ...input, extra },
             image: async (ref) => (resolved && directMedia(ref, resolved)) ?? inlineImage(ctx, ref),
             structured: 'json_object',
             // 思考模型（qwen4-max 等）的工具调用多轮要回传 reasoning_content
