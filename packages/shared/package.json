@@ -29,10 +29,10 @@
     "build": "vp pack"
   },
   "dependencies": {
-    "@ai-sdk/openai": "4.0.106",
-    "@ai-sdk/openai-compatible": "3.0.81",
+    "@ai-sdk/openai": "4.0.140",
+    "@ai-sdk/openai-compatible": "3.0.109",
     "@modelbay/core": "workspace:*",
-    "ai": "7.0.157"
+    "ai": "7.1.14"
   },
   "peerDependencies": {
     "zod": "^4.6"
