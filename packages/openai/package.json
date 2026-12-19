@@ -47,9 +47,9 @@
     "@modelbay/shared": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
-    "sharp": "^0.35.5",
-    "typescript": "^7.0.2",
+    "@types/node": "^26.6.12",
+    "sharp": "^0.35.6",
+    "typescript": "catalog:",
     "zod": "catalog:"
   }
 }

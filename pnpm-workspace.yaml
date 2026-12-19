@@ -3,8 +3,9 @@ packages:
 
 # 工具链和 plein 保持一致：搬过来的代码不用改风格，也不用改测试
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@1.4.0
-  vite-plus: 1.4.0
+  typescript: ^7.1.2
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite-plus: 1.11.1
   # zod 供全部包的 schema 共用，装出两份会破坏 instanceof 判断
   zod: 4.6.7
 
@@ -14,9 +15,3 @@ overrides:
 # tos-sdk 的传递依赖 tos-crc64-js 有 postinstall；维护者已批准执行（2026-11-05）。
 allowBuilds:
   tos-crc64-js: true
-
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: "*"
