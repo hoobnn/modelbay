@@ -162,14 +162,29 @@ async function submit(
     })
   }
 
-  if (req.capability === 'image.generate') {
-    const built = await buildImageBody(
-      model,
-      input as CapabilityInput<'image.generate'>,
-      ctx,
-      tag,
-      resolveModel(models, req.model)?.declaration,
-    )
+  if (req.capability === 'image.generate' || req.capability === 'image.edit') {
+    const declaration = resolveModel(models, req.model)?.declaration
+    const built =
+      req.capability === 'image.edit'
+        ? await buildEditBody(
+            model,
+            input as CapabilityInput<'image.edit'>,
+            ctx,
+            tag,
+            options.editMask,
+            declaration,
+          )
+        : await buildImageBody(
+            model,
+            input as CapabilityInput<'image.generate'>,
+            ctx,
+            tag,
+            declaration,
+          )
+    const { store, previous_request_id: previous, encrypted_edit_state: state } = built.body
+    // 仅在调用方要求保存或续用已保存的编辑时返回请求 ID，不能以 ID 推断项目已开启保存。
+    const returnId = built.edit && (store === true || (previous !== undefined && store !== false))
+    let requestId: string | undefined
     const data = await request({
       ctx,
       url: `${base}${built.edit ? '/images/edits' : '/images/generations'}`,
@@ -178,35 +193,21 @@ async function submit(
       body: JSON.stringify(built.body),
       label: tag,
       messages: transport,
-      secrets: [key],
+      secrets: [
+        key,
+        typeof state === 'string' ? state : undefined,
+        typeof previous === 'string' ? previous : undefined,
+      ],
       classify: classifyOpenAI,
       retries: 0,
+      onHeaders(headers) {
+        if (returnId) requestId = headers.get('x-request-id')?.trim() || undefined
+      },
     })
-    return parseImageResponse(data, built.format)
-  }
-
-  if (req.capability === 'image.edit') {
-    const built = await buildEditBody(
-      model,
-      input as CapabilityInput<'image.edit'>,
-      ctx,
-      tag,
-      options.editMask,
-      resolveModel(models, req.model)?.declaration,
-    )
-    const data = await request({
-      ctx,
-      url: `${base}/images/edits`,
-      method: 'POST',
-      headers: authHeaders(key),
-      body: JSON.stringify(built.body),
-      label: tag,
-      messages: transport,
-      secrets: [key],
-      classify: classifyOpenAI,
-      retries: 0,
+    return parseImageResponse(data, built.format, {
+      requestId,
+      returnEditState: extra.return_edit_state === true,
     })
-    return parseImageResponse(data, built.format)
   }
 
   throw new ProviderError('invalid_input', `${tag} 不支持此能力：${req.capability}`)

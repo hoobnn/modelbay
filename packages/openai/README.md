@@ -28,14 +28,14 @@ Unknown official IDs require `remoteOnly: true`; known models validate their dec
 
 ## Capabilities and endpoints
 
-| Operation                        | Official endpoint              | Result                                                    |
-| -------------------------------- | ------------------------------ | --------------------------------------------------------- |
-| `text.chat`                      | `POST /responses` (SSE)        | Text, function calls or validated JSON                    |
-| Compatible `text.chat`           | `POST /chat/completions` (SSE) | Text, function calls or JSON                              |
-| `image.generate`                 | `POST /images/generations`     | Image bytes; references route to `/images/edits`          |
-| `image.edit`                     | `POST /images/edits`           | Mask-guided raster edit; injected mask converter required |
-| `native('listModels')`           | `GET /models`                  | Remote model list                                         |
-| Official `native('raw-request')` | Responses JSON endpoints       | Full response object, including IDs, items and status     |
+| Operation                        | Official endpoint              | Result                                                       |
+| -------------------------------- | ------------------------------ | ------------------------------------------------------------ |
+| `text.chat`                      | `POST /responses` (SSE)        | Text, function calls or validated JSON                       |
+| Compatible `text.chat`           | `POST /chat/completions` (SSE) | Text, function calls or JSON                                 |
+| `image.generate`                 | `POST /images/generations`     | References or a previous request ID route to `/images/edits` |
+| `image.edit`                     | `POST /images/edits`           | Mask-guided raster edit; injected mask converter required    |
+| `native('listModels')`           | `GET /models`                  | Remote model list                                            |
+| Official `native('raw-request')` | Responses JSON endpoints       | Full response object, including IDs, items and status        |
 
 Normalized `submit()` completes synchronously; `poll()` rejects because it has no
 normalized job lifecycle. Background Responses use the native interface below.
@@ -114,6 +114,29 @@ const result = await openaiAdapter.submit({
   },
 }, ctx)
 ```
+
+### Continuing an image edit
+
+Use `image.generate` with options in `input.extra`. MCP accepts the same options
+on `generate_image` and calls its reference list `images`. The first output is
+the image. When available, continuation data follows in a JSON output.
+
+- **Saved edits** use GPT Image 2.6 Sunburst. For projects with storage enabled,
+  start with `references` and `store: true`. Pass the latest `value.request_id`
+  as `previous_request_id` with a new prompt in the same project. Leave out
+  `references` to reuse the saved images. All IDs in the sequence expire 30 days
+  after the first save. Modelbay leaves `store` unset by default. OpenAI may save
+  eligible edits automatically. Send `store: false` to skip saving that edit.
+- **Edit state** works with GPT Image 2.6 Sunburst and Flare, including projects
+  with Zero Data Retention. Set `return_edit_state: true` on each generation or
+  edit whose state you need. Send `value.encrypted_edit_state` unchanged with the
+  corresponding output image as the first reference. One additional reference
+  is optional. Use the same organization, project and region, request one PNG,
+  JPEG or WebP, and omit masks and markup. State may be large. Protect it like
+  the image and keep it out of logs. If absent, start a new sequence.
+
+For storage eligibility and extra input token costs, see
+[OpenAI's guide to stable multi-turn edits](https://developers.openai.com/api/docs/guides/image-generation#stable-multi-turn-edits).
 
 ## Native Responses
 
