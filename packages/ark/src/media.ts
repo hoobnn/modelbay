@@ -399,8 +399,10 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
   const { plane, model, input, ctx, limits } = opts
   const title = opts.title ?? '当前模型'
   const options = optionNames(opts.optionsSchema)
-  if (!input.prompt.trim() && !input.firstFrame && !input.references?.length)
-    invalid('视频需要提示词或图片参考')
+  const prompt = input.prompt ?? ''
+  if (typeof prompt !== 'string') invalid('视频提示词须为文本')
+  if (!prompt.trim() && !input.firstFrame && !input.references?.length)
+    invalid('视频需要提示词、首帧或参考素材')
   if (input.lastFrame && !input.firstFrame) invalid('尾帧需要同时提供首帧')
   if ((input.firstFrame || input.lastFrame) && input.references?.length)
     invalid('首尾帧与参考图不能混用')
@@ -467,11 +469,24 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
   const counts = { image: 0, video: 0, audio: 0 }
   for (const ref of input.references ?? [])
     if (ref.kind === 'image' || ref.kind === 'video' || ref.kind === 'audio') counts[ref.kind]++
-  const referenceProblem = videoReferenceProblem(input.prompt, counts, 'ark-video')
+  // URL 与 asset:// 不经过 videoReferences 的文件校验，仍须在读取素材或提交前检查数量。
+  if (!hasFiles(ctx) && input.references?.length) {
+    const media = limits.referenceMedia
+    const maxima = { image: limits.references?.max, video: media?.video, audio: media?.audio }
+    const labels = { image: '图片', video: '视频', audio: '音频' }
+    for (const kind of ['image', 'video', 'audio'] as const) {
+      const max = maxima[kind]
+      if (max !== undefined && counts[kind] > max)
+        invalid(`${title} 的参考${labels[kind]}数量超过上限 ${max}`)
+    }
+    if (media?.audioOnly === false && counts.audio && !counts.image && !counts.video)
+      invalid('当前模型的音频参考需要搭配图片或视频')
+  }
+  const referenceProblem = videoReferenceProblem(prompt, counts, 'ark-video')
   if (referenceProblem) invalid(referenceProblem)
 
-  const content: Json[] = input.prompt.trim()
-    ? [{ type: 'text', text: videoReferencePrompt(input.prompt, 'ark') }]
+  const content: Json[] = prompt.trim()
+    ? [{ type: 'text', text: videoReferencePrompt(prompt, 'ark') }]
     : []
   for (const [ref, role] of [
     [input.firstFrame, 'first_frame'],

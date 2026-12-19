@@ -17,6 +17,7 @@ import { fakeContext } from './helpers'
 
 const IMAGE = 'ark:doubao-seedream-5-0-pro-260628'
 const V25 = 'ark:doubao-seedance-2-5-260628'
+const V26 = 'ark:doubao-seedance-2-6-261215'
 const V20 = 'ark:doubao-seedance-2-0-260128'
 const image = { assetId: 'source', kind: 'image' as const }
 const audio = { assetId: 'voice', kind: 'audio' as const }
@@ -132,7 +133,7 @@ describe('视频校验', () => {
     [{ prompt: 'cat', duration: 1 }],
     [{ prompt: 'cat', duration: 31 }],
     [{ prompt: 'cat', seed: 1 }],
-    [{ prompt: 'cat', resolution: '4k' }],
+    [{ prompt: 'cat', resolution: '8k' }],
     [{ prompt: 'cat', aspectRatio: '2:1' }],
     [{ prompt: 'cat', extra: { omni_reference_task_type: 'edit' } }],
     [{ prompt: 'cat', extra: { draft: true }, resolution: '720p' }],
@@ -145,6 +146,45 @@ describe('视频校验', () => {
         code: 'invalid_input',
       },
     )
+    expect(f.fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([V25, V26])('%s 接受 4K 输出，首尾帧跟随首帧画幅', async (model) => {
+    const f = setup([{ id: 'video' }])
+    await arkAdapter.submit(
+      gen('video.generate', model, {
+        prompt: '从日落到星空',
+        firstFrame: image,
+        lastFrame: image,
+        aspectRatio: '16:9',
+        resolution: '4k',
+        duration: 30,
+        extra: { output_format: 'mov' },
+      }),
+      f.ctx,
+    )
+    expect(f.body()).toMatchObject({
+      model: model.slice('ark:'.length),
+      ratio: 'adaptive',
+      resolution: '4k',
+      duration: 30,
+      output_format: 'mov',
+    })
+  })
+
+  it('Seedance 2.6 在提交前拒绝 480p 和样片模式，不能走套餐', async () => {
+    const f = setup([], {}, { ARK_API_KEY: 'k', ARK_AGENT_PLAN_API_KEY: 'p' })
+    for (const input of [{ resolution: '480p' }, { extra: { draft: true } }]) {
+      await expect(
+        arkAdapter.submit(gen('video.generate', V26, { prompt: '海边', ...input }), f.ctx),
+      ).rejects.toMatchObject({ code: 'invalid_input' })
+    }
+    await expect(
+      arkPlanAdapter.submit(
+        gen('video.generate', 'ark-plan:doubao-seedance-2-6-261215', { prompt: '海边' }),
+        f.ctx,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
     expect(f.fetch).not.toHaveBeenCalled()
   })
 
@@ -299,11 +339,11 @@ describe('视频校验', () => {
     ).rejects.toMatchObject({ code: 'invalid_input' })
   })
 
-  it.each([V25, 'ark:doubao-seedance-2-5-flash-261115'])(
+  it.each([V25, V26, 'ark:doubao-seedance-2-5-flash-261115'])(
     '%s 编辑允许短辅助视频，保留素材顺序并在上传前拒绝无合格目标的组合',
     async (model) => {
       const submit = (durations: number[]) => {
-        const f = setup([{ id: 'edited' }])
+        const f = setup([{ id: 'edited' }], { width: 4096, height: 2160 })
         const files = f.ctx.files!
         const read = files.read
         files.read = async (ref) => ({

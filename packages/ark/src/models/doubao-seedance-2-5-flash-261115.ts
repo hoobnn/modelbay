@@ -1,6 +1,6 @@
 import type { ModelDeclaration } from '@modelbay/core'
 
-// 输出规格和素材上限：https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5（2026-11-18 核对）
+// 输入输出规格：https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh（2026-12-19 核对）
 export default {
   canonicalId: 'volc/doubao-seedance-2-5-flash-261115',
   id: 'doubao-seedance-2-5-flash-261115',
@@ -58,7 +58,7 @@ export default {
         minRatio: 0.4,
         maxRatio: 2.5,
         minPixels: 407696,
-        maxPixels: 8295044,
+        maxPixels: 8847360,
         minDuration: 2,
         maxDuration: 30,
         totalDurationMax: 30,
@@ -75,7 +75,6 @@ export default {
         maxDuration: 30,
         totalDurationMax: 30,
       },
-      // https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5 （2026-12-16）
       // 仅「被模型判定为待编辑的视频」要求 4–30 秒，其他参考视频仍可短至 2 秒。
       videoTasks: { edit: { minDurationForOne: 4 } },
     },
@@ -135,7 +134,7 @@ export default {
     },
   },
   source: {
-    url: 'https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5',
-    checkedAt: '2026-12-16',
+    url: 'https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh',
+    checkedAt: '2026-12-19',
   },
 } satisfies ModelDeclaration

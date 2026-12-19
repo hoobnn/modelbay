@@ -177,7 +177,7 @@ export function videoTaskOverrides(params: Record<string, unknown>) {
     ...(extra?.adaptive_duration === true || task === 'edit' ? { duration: -1 } : {}),
     ...(task === 'edit' ||
     task === 'extend' ||
-    (/^volc\/ark(-plan)?:doubao-seedance-2-5-/.test(model) &&
+    (/^volc\/ark(-plan)?:doubao-seedance-2-[56]-/.test(model) &&
       ['image', 'frames'].includes(String(params.mode)))
       ? { aspectRatio: 'auto' }
       : {}),

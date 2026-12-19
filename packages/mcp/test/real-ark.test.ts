@@ -389,6 +389,33 @@ describe('MCP 方舟工具经真实适配器', () => {
     expect(captured[0]!.body.size).toBe('1536x1024')
   })
 
+  it('generate_video：Seedance 2.6 可只传音频，远程素材超限时不提交', async () => {
+    const { handlers, captured } = handlersWith(() => Response.json({ id: 'cgt-1' }))
+    const model = 'ark:doubao-seedance-2-6-261215'
+    const audio = 'https://example.org/voice.wav'
+    await handlers.callTool('generate_video', {
+      model,
+      reference_audios: [audio],
+      resolution: '4k',
+      output_format: 'mov',
+    })
+    expect(captured[0]!.body).toMatchObject({
+      model: 'doubao-seedance-2-6-261215',
+      resolution: '4k',
+      output_format: 'mov',
+      content: [{ type: 'audio_url', role: 'reference_audio', audio_url: { url: audio } }],
+    })
+    for (const refs of [
+      { reference_audios: Array(11).fill(audio) },
+      { reference_videos: Array(11).fill('asset://clip') },
+      { reference_images: Array(31).fill('https://example.org/image.png') },
+    ])
+      await expect(handlers.callTool('generate_video', { model, ...refs })).rejects.toThrow(
+        /数量超过上限/,
+      )
+    expect(captured).toHaveLength(1)
+  })
+
   it('generate_video：watermark、draft、return_last_frame、service_tier 与 audio 进请求体', async () => {
     const { handlers, captured } = handlersWith(() => Response.json({ id: 'cgt-1' }))
     await handlers.callTool('generate_video', {
