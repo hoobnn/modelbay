@@ -650,6 +650,17 @@ describe('列表对账', () => {
     expect(guessCapability(rows[0]!)).toBeUndefined()
   })
 
+  it('实时双工语音的视频输入不推断为视频生成，普通视频模型仍可识别', () => {
+    const rows = parseRows(
+      [
+        '- [GPT-Live-1.2](/api/docs/models/gpt-live-1.2.md): Full-duplex voice model with live video input.',
+        '- [Video 1](/api/docs/models/video-1.md): Video generation model.',
+      ].join('\n'),
+    )
+    expect(guessCapability(rows[0]!)).toBeUndefined()
+    expect(guessCapability(rows[1]!)).toBe('video.generate')
+  })
+
   it('厂商前缀写法（百炼的「厂商/模型」）也算候选 ID', () => {
     const prefixes = new Set(['kimi'])
     expect(isCandidateId('kimi/kimi-k3', prefixes)).toBe(true)

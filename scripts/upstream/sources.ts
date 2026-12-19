@@ -408,6 +408,9 @@ export const SOURCES: PlatformSources[] = [
       'gpt-audio-1.5',
       'gpt-live-1',
       'gpt-live-1.1',
+      // 2026-12-19 核对 https://developers.openai.com/api/docs/models/gpt-live-1.2
+      // Live 实时双工对话，可接收视频输入，输出为语音和文本。
+      'gpt-live-1.2',
       'gpt-realtime-1.5',
       'gpt-realtime-2',
       'gpt-realtime-2.1',
