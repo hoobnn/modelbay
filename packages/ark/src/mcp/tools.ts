@@ -244,6 +244,7 @@ export const arkTools: ToolSpec[] = [
         'watermark',
         'adaptive_duration',
         'return_last_frame',
+        'output_format',
         'service_tier',
         'omni_reference_task_type',
         'draft',

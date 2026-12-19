@@ -125,19 +125,19 @@ it.each(['volc/ark', 'volc/ark-plan'])('%s 的 Seedance 2.5 草稿模式只允�
   expect(videoModelProblem(model, params('720p'), counts, '预览')).toBeNull()
 })
 
-it.each(['volc/ark', 'volc/ark-plan'])(
-  '%s 的 Seedance 2.5 首帧跟随画幅、自动时长取 -1',
-  (provider) => {
-    const model = `${provider}:doubao-seedance-2-5-260628`
-    expect(
-      videoTaskOverrides({
-        model,
-        mode: 'image',
-        options: { [model]: { adaptive_duration: true } },
-      }),
-    ).toEqual({ duration: -1, aspectRatio: 'auto' })
-  },
-)
+it.each([
+  ['volc/ark:doubao-seedance-2-5-260628', 'image'],
+  ['volc/ark-plan:doubao-seedance-2-5-260628', 'image'],
+  ['volc/ark:doubao-seedance-2-6-261215', 'frames'],
+])('%s 的 %s 模式跟随首帧画幅、自动时长取 -1', (model, mode) => {
+  expect(
+    videoTaskOverrides({
+      model,
+      mode,
+      options: { [model]: { adaptive_duration: true } },
+    }),
+  ).toEqual({ duration: -1, aspectRatio: 'auto' })
+})
 
 describe('视频输出格式', () => {
   const v25: ModelInfo = {

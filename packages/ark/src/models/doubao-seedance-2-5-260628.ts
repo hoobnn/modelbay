@@ -1,8 +1,6 @@
 import type { ModelDeclaration } from '@modelbay/core'
 
-/**
- * output_format（mp4 / mov）来源：https://docs.volcengine.com/docs/ark/seedance-2-5?lang=zh（2026-11-06 核对）
- */
+// 输入输出规格：https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh（2026-12-19 核对）
 export default {
   canonicalId: 'volc/doubao-seedance-2-5-260628',
   id: 'doubao-seedance-2-5-260628',
@@ -10,7 +8,7 @@ export default {
   capabilities: ['video.generate'],
   limits: {
     aspectRatios: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
-    resolutions: ['480p', '720p', '1080p'],
+    resolutions: ['480p', '720p', '1080p', '4k'],
     defaultResolution: '720p',
     duration: { min: 4, max: 30 },
     seed: false,
@@ -60,7 +58,7 @@ export default {
         minRatio: 0.4,
         maxRatio: 2.5,
         minPixels: 407696,
-        maxPixels: 8295044,
+        maxPixels: 8847360,
         minDuration: 2,
         maxDuration: 30,
         totalDurationMax: 30,
@@ -77,7 +75,6 @@ export default {
         maxDuration: 30,
         totalDurationMax: 30,
       },
-      // https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5 （2026-12-16）
       // 仅「被模型判定为待编辑的视频」要求 4–30 秒，其他参考视频仍可短至 2 秒。
       videoTasks: { edit: { minDurationForOne: 4 } },
     },
@@ -130,7 +127,8 @@ export default {
     {
       channel: 'ark-plan',
       id: 'doubao-seedance-2.5',
-      // 套餐视频接口不支持草稿模式
+      // 套餐的 4K 输出见 https://docs.volcengine.com/docs/ark/agent-plan-personal-visual-models?lang=zh（2026-12-19）
+      // Modelbay 在套餐渠道仍禁用草稿模式。
       omitOptions: ['draft'],
       source: {
         url: 'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview',
@@ -147,7 +145,7 @@ export default {
     },
   },
   source: {
-    url: 'https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5',
-    checkedAt: '2026-12-16',
+    url: 'https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh',
+    checkedAt: '2026-12-19',
   },
 } satisfies ModelDeclaration

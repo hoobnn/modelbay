@@ -64,7 +64,23 @@ returns `{ state: 'pending', remoteId, pollAfterMs: 5000 }` and parses
 requires an invitation and a live interactive session. Modelbay's
 `video.generate` tasks do not support it.
 
-For [Seedance 2.5 and 2.5 Flash](https://ark.volcengine.com/region:cn-beijing/docs/seedance-2-5),
+## Seedance video generation
+
+Select `ark:doubao-seedance-2-6-261215` with `ARK_API_KEY` for Seedance 2.6.
+The [Agent Plan catalog](https://docs.volcengine.com/docs/ark/agent-plan-personal-visual-models?lang=zh)
+lists 2.5 and 2.5 Flash. The default and the `seedance` alias still select 2.5.
+
+| Model              | Output resolution             | Maximum image / video / audio references |
+| ------------------ | ----------------------------- | ---------------------------------------- |
+| Seedance 2.6       | `720p`, `1080p`, `4k`         | 30 / 10 / 10                             |
+| Seedance 2.5       | `480p`, `720p`, `1080p`, `4k` | 30 / 10 / 10                             |
+| Seedance 2.5 Flash | `480p`, `720p`                | 10 / 5 / 5                               |
+
+All three models support 4–30 seconds of MP4 or MOV output. For a first
+frame or a pair of frames, Ark follows the first frame's aspect ratio.
+Seedance 2.6 accepts audio alone as a reference and has no draft mode.
+
+For [Seedance 2.6, 2.5 and 2.5 Flash](https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh),
 each video reference must be 2–30 seconds long, with a combined limit of 30 seconds.
 When `extra.omni_reference_task_type` is `edit`, the **video being edited**
 must be at least 4 seconds long. A 2-second supporting clip can accompany it.
