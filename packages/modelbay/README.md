@@ -80,11 +80,24 @@ lookup is local. See the [Ark snapshot table](https://github.com/hoobnn/modelbay
 for Seed, Coze and DeepSeek IDs. On Bailian, use a
 [dated snapshot](https://github.com/hoobnn/modelbay/blob/main/packages/bailian/README.md#pinning-a-deepseek-snapshot)
 when you need the same revision across a rolling update.
+For pay-per-use `bailian:deepseek-v4.1-flash` and its `-1017` snapshot,
+`input.extra.image_detail` sets the processing level for every input image.
 
 For [MiniMax function calls](https://github.com/hoobnn/modelbay/blob/main/packages/minimax/README.md#function-tools-in-the-sdk),
 pass `input.tools` and handle any `tool_calls` output in your application.
 Return each result with its `toolCallId` and keep the assistant's optional
 `continuation` with its calls.
+
+## Video generation and image editing
+
+For [Seedance 2.6](https://github.com/hoobnn/modelbay/blob/main/packages/ark/README.md#seedance-video-generation),
+use `video.generate` with `ark:doubao-seedance-2-6-261215` and `ARK_API_KEY`.
+The `seedance` alias still selects 2.5. Both support 4K output.
+
+For [multi-turn OpenAI edits](https://github.com/hoobnn/modelbay/blob/main/packages/openai/README.md#continuing-an-image-edit),
+use `image.generate`. GPT Image 2.6 Sunburst can resume a saved edit with
+`input.extra.previous_request_id` and a new prompt. Sunburst and Flare also
+accept the last image and its matching `input.extra.encrypted_edit_state`.
 
 ## Seed Audio 1.5
 
@@ -115,7 +128,8 @@ Use `bailian-plan:` with `BAILIAN_TOKEN_PLAN_API_KEY` or `qwen-plan:` with
 `QWEN_TOKEN_PLAN_API_KEY` in interactive coding and agent tools. An explicit
 prefix keeps requests on that subscription. The pay-per-use channel is `bailian:`.
 Read `mb.registry.list(undefined, 'qwen-plan')` to inspect the catalog.
-Channel entries mark team-only models with `teamOnly`.
+Channel entries mark team-only models with `teamOnly`. Qwen Token Plan serves
+both personal and team subscriptions in China (Beijing) only.
 
 ```ts
 import { createModelbay } from 'modelbay'

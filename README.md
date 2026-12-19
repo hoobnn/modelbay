@@ -60,6 +60,11 @@ Video generation takes `input.prompt` with `video.generate`. For speech, use
 `audio.speech` with `input.text` and a speech model such as
 `doubao-speech:seed-tts-2.0`.
 
+For [Seedance 2.6](packages/ark/README.md#seedance-video-generation), select
+`ark:doubao-seedance-2-6-261215` on the pay-per-use channel. To continue an
+[OpenAI image edit](packages/openai/README.md#continuing-an-image-edit), use
+the latest saved request ID or the last image and its matching edit state.
+
 For [Alibaba Cloud Bailian and Qwen Token Plan](packages/bailian/README.md#token-plan),
 select `bailian-plan:` or `qwen-plan:` with its own subscription key.
 Both use the `bailian` MCP server in interactive coding and agent tools.
