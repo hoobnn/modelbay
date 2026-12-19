@@ -110,11 +110,16 @@ try {
 
 For DeepSeek V4.1 Flash, select `bailian:deepseek-v4.1-flash` to follow the rolling
 version. [Bailian's model page](https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash)
-lists the current snapshot as 1017 as of December 16, 2026 and estimates
+lists the current snapshot as 1017 as of December 19, 2026 and estimates
 the switch to 1214 for December 22, 2026. To pin a snapshot across the
 change, use the complete ID with its channel, for example
 `bailian:deepseek-v4.1-flash-1017` or `bailian-plan:deepseek-v4.1-flash-1214`.
 The snapshots keep their suffix on all three channels. The same applies to the pinned `deepseek-v4-pro-0813` snapshot.
+
+For `bailian:deepseek-v4.1-flash` and `bailian:deepseek-v4.1-flash-1017`, use
+`input.extra.image_detail` in the SDK or CLI, or `image_detail` in MCP chat.
+It sets `image_url.detail` on every input image. Bailian treats `original` like
+`high`. Omit this option to keep the provider's default processing.
 
 ## Capabilities
 
