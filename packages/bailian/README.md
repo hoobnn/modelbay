@@ -37,13 +37,19 @@ when polling a video job. A missing key fails before submission.
 
 [Alibaba Cloud Bailian](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-overview)
 and the [Qwen AI Platform](https://platform.qianwenai.com/docs/token-plan/overview)
-each list 28 personal and 38 team models as of December 18, 2026.
+each list 28 personal and 38 team models as of December 19, 2026.
 `ChannelRef.teamOnly` marks the ten additional team models. A key alone does
 not identify its tier. Both channels set `agentOnly`. Use them interactively
 inside coding or agent tools according to the
 [Bailian](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-permissions-and-usage)
 and [Qwen](https://platform.qianwenai.com/docs/token-plan/token-plan-permissions-and-usage)
 usage policies. Hosts decide which models to expose.
+
+Qwen's [personal](https://platform.qianwenai.com/docs/token-plan/personal/token-plan-personal-overview)
+and [team](https://platform.qianwenai.com/docs/token-plan/team/token-plan-team-overview)
+subscriptions both use China (Beijing) only. The other regions listed on
+[individual model pages](https://platform.qianwenai.com/docs/models/deepseek-v4-flash-0731)
+do not change the endpoint or service region for `qwen-plan:`.
 
 | Operation                   | Example model ID after the channel prefix | Input                                                                           |
 | --------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------- |
