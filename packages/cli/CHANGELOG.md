@@ -1,5 +1,15 @@
 # @modelbay/cli
 
+## 0.8.5
+
+### Patch Changes
+
+- Updated dependencies [1c9fabd]
+- Updated dependencies [0e7621b]
+- Updated dependencies [26426d2]
+- Updated dependencies [b12c56d]
+  - modelbay@0.8.5
+
 ## 0.8.4
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # modelbay
 
+## 0.8.5
+
+### Patch Changes
+
+- 1c9fabd: 更新对话调用依赖，使用 `ai` 7.1.14、`@ai-sdk/openai` 4.0.140 和 `@ai-sdk/openai-compatible` 3.0.109。
+- 0e7621b: 方舟按量渠道新增 `ark:doubao-seedance-2-6-261215`，支持 4–30 秒视频、4K 输出、多模态参考、编辑和延长。Seedance 2.5 增加 4K 输出，2.5 系列与 2.6 的参考视频上限提高到 8,847,360 像素。MCP 支持仅传参考音频和直接指定 `output_format`，远程参考素材超量时在提交前报错。默认视频模型仍为 2.5。
+- 26426d2: 百炼按量渠道的 DeepSeek V4.1 Flash 滚动版和 1017 快照支持通过 `image_detail` 指定图片处理精度，包括与 `high` 等效的 `original`。省略时沿用原有行为。
+- b12c56d: OpenAI 图片接口支持多轮编辑。GPT Image 2.6 Sunburst 可用 `previous_request_id` 继续已保存的编辑。Sunburst 和 Flare 均可通过 `return_edit_state` 取回加密状态，再与对应图片一起提交。普通生图保持原有输出。
+
 ## 0.8.4
 
 ### Patch Changes

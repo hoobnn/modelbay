@@ -1,5 +1,16 @@
 # @modelbay/mcp
 
+## 0.8.5
+
+### Patch Changes
+
+- 50bbd92: MCP 服务默认精简工具清单，保留调用参数和约束。通过 `get_tool_help` 按需查询完整说明和输入 schema，`list_declared_models` 支持按关键词和渠道筛选。可用 `MODELBAY_MCP_TOOLS` 限定当前连接的工具，或用 `MODELBAY_MCP_TOOL_DETAIL=full` 展开完整说明。修正了无关模型参数混入帮助、任务查询等工具的问题。
+- Updated dependencies [1c9fabd]
+- Updated dependencies [0e7621b]
+- Updated dependencies [26426d2]
+- Updated dependencies [b12c56d]
+  - modelbay@0.8.5
+
 ## 0.8.4
 
 ### Patch Changes
