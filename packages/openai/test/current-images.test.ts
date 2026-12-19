@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test'
+import { openaiAdapter } from '../src/index'
 import { buildImageBody, buildEditBody, parseImageResponse } from '../src/media'
 import { fakeContext } from './helpers'
 
@@ -10,6 +11,118 @@ const context = () =>
   }).ctx
 
 describe('GPT Image 2.6 请求与返回', () => {
+  it('保存首轮和继续编辑都使用 edits，响应头的 ID 随轮次更新，store=false 停止返回 ID', async () => {
+    const reply = (id: string) =>
+      Response.json(
+        { data: [{ b64_json: 'AQ==', encrypted_edit_state: 'hidden' }] },
+        { headers: { 'X-Request-Id': id } },
+      )
+    const call = fakeContext([reply('req_1'), reply('req_2'), reply('req_3')], {
+      assets: context().assets,
+    })
+    const edit = (extra: Record<string, unknown>, references?: (typeof ref)[]) =>
+      openaiAdapter.submit(
+        {
+          capability: 'image.generate',
+          model,
+          input: { prompt: 'Add a shadow', references, extra },
+        },
+        call.ctx,
+      )
+    expect(await edit({ store: true }, [ref])).toMatchObject({
+      outputs: [{ type: 'file' }, { type: 'json', value: { request_id: 'req_1' } }],
+      usage: { images: 1 },
+    })
+    expect(call.body()).toMatchObject({
+      store: true,
+      images: [{ image_url: 'data:image/png;base64,AQ==' }],
+    })
+    const next = await edit({ previous_request_id: 'req_1' })
+    expect(next).toMatchObject({
+      outputs: [{ type: 'file' }, { type: 'json', value: { request_id: 'req_2' } }],
+    })
+    expect(JSON.stringify(next)).not.toContain('hidden')
+    expect(call.body(1)).toMatchObject({ previous_request_id: 'req_1', prompt: 'Add a shadow' })
+    expect(call.body(1)).not.toHaveProperty('images')
+    expect(call.body(1)).not.toHaveProperty('store')
+    const last = await edit({ previous_request_id: 'req_2', store: false })
+    expect(last).toMatchObject({ outputs: [{ type: 'file' }] })
+    expect(call.body(2)).toMatchObject({ previous_request_id: 'req_2', store: false })
+    expect(call.fetch.mock.calls.map(([url]) => url)).toEqual(
+      Array(3).fill('https://api.openai.com/v1/images/edits'),
+    )
+  })
+
+  it.each([model, 'gpt-image-2.6-flare'])(
+    '%s 仅按需取回状态，下一轮原样发送并保留图片顺序',
+    async (id) => {
+      const response = { data: [{ b64_json: 'AQ==', encrypted_edit_state: 'state+1/==' }] }
+      const call = fakeContext([response, response, { data: [{ b64_json: 'Ag==' }] }], {
+        assets: {
+          load: async (assetId) => ({
+            data: new Uint8Array([assetId === 'source' ? 1 : 2]),
+            mime: 'image/png',
+          }),
+        },
+      })
+      const generate = (extra: Record<string, unknown>, references?: (typeof ref)[]) =>
+        openaiAdapter.submit(
+          {
+            capability: 'image.generate',
+            model: id,
+            input: { prompt: 'Change lighting', references, extra },
+          },
+          call.ctx,
+        )
+      expect(await generate({})).toMatchObject({ outputs: [{ type: 'file' }] })
+      expect(await generate({ return_edit_state: true })).toMatchObject({
+        outputs: [
+          { type: 'file' },
+          { type: 'json', value: { encrypted_edit_state: 'state+1/==' } },
+        ],
+        usage: { images: 1 },
+      })
+      expect(call.fetch.mock.calls[1]?.[0]).toMatch(/\/images\/generations$/)
+      expect(call.body(1)).not.toHaveProperty('return_edit_state')
+      const next = await generate(
+        { encrypted_edit_state: 'state+1/==', return_edit_state: true, output_format: 'webp' },
+        [ref, { ...ref, assetId: 'hint' }],
+      )
+      expect(call.fetch.mock.calls[2]?.[0]).toMatch(/\/images\/edits$/)
+      expect(call.body(2)).toMatchObject({
+        encrypted_edit_state: 'state+1/==',
+        images: [
+          { image_url: 'data:image/png;base64,AQ==' },
+          { image_url: 'data:image/png;base64,Ag==' },
+        ],
+      })
+      expect(call.body(2)).not.toHaveProperty('return_edit_state')
+      expect(next).toMatchObject({ outputs: [{ type: 'file', mime: 'image/webp' }] })
+    },
+  )
+
+  it('上游在异常中回显编辑状态时脱敏且不会自动重试', async () => {
+    const state = 'private-state'
+    const call = fakeContext(
+      [Response.json({ error: { message: 'invalid ' + state } }, { status: 400 })],
+      { assets: context().assets },
+    )
+    await expect(
+      openaiAdapter.submit(
+        {
+          capability: 'image.generate',
+          model,
+          input: { prompt: 'Edit', references: [ref], extra: { encrypted_edit_state: state } },
+        },
+        call.ctx,
+      ),
+    ).rejects.toMatchObject({
+      message: 'invalid [redacted]',
+      cause: { message: 'invalid [redacted]' },
+    })
+    expect(call.fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('GIF 参数、SVG MIME 与 token 用量', async () => {
     const built = await buildImageBody(
       model,
@@ -82,6 +195,17 @@ describe('GPT Image 2.6 请求与返回', () => {
   })
 
   it.each([
+    { store: true },
+    { previous_request_id: '  ' },
+    { previous_request_id: 'x'.repeat(129) },
+    { encrypted_edit_state: 'state' },
+    { encrypted_edit_state: ' ', references: [ref] },
+    { encrypted_edit_state: 'state', previous_request_id: 'req_1', references: [ref] },
+    { encrypted_edit_state: 'state', references: [ref, ref, ref] },
+    { encrypted_edit_state: 'state', references: [ref], markup: { file_id: 'file_1' } },
+    { return_edit_state: true, count: 2 },
+    { return_edit_state: true, output_format: 'svg' },
+    { return_edit_state: true, output_format: 'gif' },
     { output_format: 'svg', count: 2 },
     { output_format: 'svg', references: [ref], count: 2 },
     { output_format: 'gif', references: [ref], output_compression: 20 },
@@ -140,11 +264,15 @@ describe('GPT Image 2.6 请求与返回', () => {
     ).rejects.toMatchObject({ code: 'invalid_input', message: expect.stringMatching(/GIF.*蒙版/) })
   })
 
-  it('蒙版编辑与 markup 互斥', async () => {
+  it.each([
+    { markup: { file_id: 'file_1' } },
+    { encrypted_edit_state: 'state' },
+    { return_edit_state: true },
+  ])('蒙版编辑不能使用 %j', async (extra) => {
     await expect(
       buildEditBody(
         model,
-        { prompt: 'cat', image: ref, mask: ref, extra: { markup: { file_id: 'file_1' } } },
+        { prompt: 'cat', image: ref, mask: ref, extra },
         context(),
         'OpenAI',
         async (_ctx, { source, mask }) => ({ original: source, mask, width: 1, height: 1 }),

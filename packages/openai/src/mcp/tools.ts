@@ -84,6 +84,7 @@ export const openaiTools: ToolSpec[] = [
     description:
       '调用 OpenAI 生图模型生成图片；传 images（本地路径或 URL）时按参考图编辑。\n' +
       'aspect_ratio 选画幅，size 填 auto 或 宽x高（优先于 aspect_ratio），n 为张数；quality、background（transparent 需 png/webp）、output_format（png/jpeg/webp/svg/gif）直接对应接口字段。\n' +
+      '多轮编辑可用 previous_request_id 复用已保存的图片，或把上轮图片和 encrypted_edit_state 一起传入。需要取回加密状态时才开启 return_edit_state。\n' +
       '其他声明支持的字段（complexity、output_compression、moderation、frame_count 等）可直接传或放 parameters，声明外的字段会报错。\n' +
       '同步返回结果，不建任务记录；给 out_dir 时落盘。按张数与画质计费。完整用法见 get_tool_help。\n',
     capability: 'image.generate',

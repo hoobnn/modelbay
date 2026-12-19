@@ -162,6 +162,26 @@ describe('MCP OpenAI 工具经真实适配器', () => {
     })
   })
 
+  it('generate_image：续编按请求 ID 复用上轮图片，默认不回传加密状态', async () => {
+    const { handlers, captured } = handlersWith(() =>
+      Response.json(
+        { data: [{ b64_json: PNG, encrypted_edit_state: 'sensitive-state' }] },
+        { headers: { 'x-request-id': 'req_next' } },
+      ),
+    )
+    const result = await handlers.callTool('generate_image', {
+      model: 'openai:gpt-image-2.6-sunburst',
+      prompt: '改成白色背景',
+      previous_request_id: 'req_first',
+    })
+    expect(result.isError).toBeFalsy()
+    expect(captured[0]?.url).toBe('https://api.openai.com/v1/images/edits')
+    expect(captured[0]?.body).toMatchObject({ previous_request_id: 'req_first' })
+    expect(captured[0]?.body).not.toHaveProperty('images')
+    expect(JSON.stringify(result)).toContain('req_next')
+    expect(JSON.stringify(result)).not.toContain('sensitive-state')
+  })
+
   it.each([
     ['gpt-image-2.6-sunburst', 'svg', 'max', { svg: { model: 'gpt-6.1-sol' } }],
     ['gpt-image-2.6-flare', 'gif', 'xhigh', { frame_count: 4, frame_duration_ms: 250 }],

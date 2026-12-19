@@ -88,8 +88,9 @@ const MAX_BYTES = 14 * 1024 * 1024
 function imageOptions(
   extra: Json,
   declaration: ModelDeclaration | undefined,
-  edit: boolean,
+  operation: 'generate' | 'edit' | 'mask',
   count: number,
+  references: number,
 ): { options: Json; format: string } {
   validateOptions(declaration, extra)
   const properties = asJson(declaration?.optionsSchema?.properties)
@@ -108,7 +109,8 @@ function imageOptions(
         (declaration
           ? keys.includes(key)
           : !['aspectRatio', 'model', 'prompt', 'n', 'images', 'mask', 'baseURL'].includes(key)) &&
-        key !== 'size',
+        key !== 'size' &&
+        key !== 'return_edit_state',
     ),
   )
   const format = String(extra.output_format ?? optionDefault(declaration, 'output_format') ?? 'png')
@@ -131,7 +133,7 @@ function imageOptions(
   )
     invalid('归一化图片接口不支持 stream / partial_images / prompt_rewriter')
   if (extra.markup !== undefined) {
-    if (!edit) invalid('markup 需要参考图')
+    if (!references) invalid('markup 需要参考图')
     const markup = asJson(extra.markup)
     if (
       Object.keys(markup).length !== 1 ||
@@ -140,6 +142,29 @@ function imageOptions(
         .length !== 1
     )
       invalid('markup 必须包含且只包含一个非空 file_id 或 image_url')
+  }
+  if (extra.store !== undefined && operation === 'generate') invalid('store 只适用于图片编辑')
+  if (extra.previous_request_id !== undefined) {
+    if (typeof extra.previous_request_id !== 'string' || !extra.previous_request_id.trim())
+      invalid('previous_request_id 不能为空')
+    if (extra.encrypted_edit_state !== undefined)
+      invalid('请在 previous_request_id 和 encrypted_edit_state 中选择一种续编方式')
+  }
+  if (extra.encrypted_edit_state !== undefined || extra.return_edit_state === true) {
+    const rules = asJson(asJson(properties.encrypted_edit_state)['x-editState'])
+    if (operation === 'mask' || extra.markup !== undefined)
+      invalid('加密编辑状态不支持蒙版或标记层')
+    if (extra.encrypted_edit_state !== undefined) {
+      if (!references) invalid('encrypted_edit_state 需要上轮图片作为第一张参考图')
+      if (typeof extra.encrypted_edit_state !== 'string' || !extra.encrypted_edit_state.trim())
+        invalid('encrypted_edit_state 不能为空')
+    }
+    if (Array.isArray(rules.formats) && !rules.formats.includes(format))
+      invalid('加密编辑状态不支持当前输出格式')
+    if (typeof rules.count === 'number' && count !== rules.count)
+      invalid(`加密编辑状态要求每轮输出 ${rules.count} 张图片`)
+    if (typeof rules.maxImages === 'number' && references > rules.maxImages)
+      invalid(`加密编辑状态每轮最多输入 ${rules.maxImages} 张图片`)
   }
   return { options, format }
 }
@@ -182,11 +207,14 @@ export async function buildImageBody(
 ): Promise<BuiltImage> {
   const count = validateImageInput(input, declaration)
   const references = input.references ?? []
+  const extra = asJson(input.extra)
+  const edit = references.length > 0 || extra.previous_request_id !== undefined
   const { options, format } = imageOptions(
-    asJson(input.extra),
+    extra,
     declaration,
-    references.length > 0,
+    edit ? 'edit' : 'generate',
     count,
+    references.length,
   )
 
   const body: Json = {
@@ -201,9 +229,8 @@ export async function buildImageBody(
     body.images = await Promise.all(
       references.map(async (ref) => ({ image_url: await imageDataUrl(ctx, ref, label) })),
     )
-    return { body, format, edit: true }
   }
-  return { body, format, edit: false }
+  return { body, format, edit }
 }
 
 /** The `/images/edits` body, shared by the root path and the Node subpath. */
@@ -252,7 +279,7 @@ export async function buildEditBody(
         '再用 createOpenAIAdapter(models, { editMask }) 注入',
     )
   const count = validateImageInput(input, declaration)
-  const { options, format } = imageOptions(asJson(input.extra), declaration, true, count)
+  const { options, format } = imageOptions(asJson(input.extra), declaration, 'mask', count, 1)
   // https://developers.openai.com/api/reference/resources/images/methods/edit （2026-12-15）
   // GIF 接受静态参考图，但 frame_count 参数说明明确排除蒙版。
   if (format === 'gif') invalid('GIF 输出不支持蒙版编辑')
@@ -322,7 +349,11 @@ function unknownImage(): ProviderError {
 }
 
 /** Parse an image response (`data: [{ b64_json }]`) into file outputs. */
-export function parseImageResponse(data: Json, format: string): SubmitResult {
+export function parseImageResponse(
+  data: Json,
+  format: string,
+  continuation?: { requestId?: string; returnEditState?: boolean },
+): SubmitResult {
   const items = Array.isArray(data.data) ? data.data : []
   if (!items.length) throw unknownImage()
   const outputs: ProviderOutput[] = items.map((item) => {
@@ -335,6 +366,13 @@ export function parseImageResponse(data: Json, format: string): SubmitResult {
       data: fromBase64(encoded),
     }
   })
+  const metadata: Json = {}
+  if (continuation?.requestId) metadata.request_id = continuation.requestId
+  if (continuation?.returnEditState && items.length === 1) {
+    const state = asJson(items[0]).encrypted_edit_state
+    if (typeof state === 'string' && state.trim()) metadata.encrypted_edit_state = state
+  }
+  if (Object.keys(metadata).length) outputs.push({ type: 'json', value: metadata })
   const usage = asJson(data.usage)
   const svgUsage = asJson(data.svg_usage)
   const tokens = (key: string) => {
@@ -347,7 +385,7 @@ export function parseImageResponse(data: Json, format: string): SubmitResult {
     state: 'succeeded',
     outputs,
     usage: {
-      images: outputs.length,
+      images: items.length,
       ...(tokens('input_tokens') !== undefined ? { inputTokens: tokens('input_tokens') } : {}),
       ...(tokens('output_tokens') !== undefined ? { outputTokens: tokens('output_tokens') } : {}),
     },

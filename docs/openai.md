@@ -24,6 +24,15 @@
 
 归一化图片接口返回完整文件，不接受流式或局部图片参数。验证使用注入的离线响应，覆盖请求端点、参数、格式、用量和错误路径，未调用付费接口。
 
+### 多轮图片编辑
+
+2026-12-19 核对[多轮编辑指南](https://developers.openai.com/api/docs/guides/image-generation#stable-multi-turn-edits)和[编辑接口](https://developers.openai.com/api/reference/resources/images/methods/edit)。SDK 和 CLI 通过 `image.generate` 的 `input.extra` 传参数，MCP 用 `generate_image` 的同名顶层字段，参考图用 `images`。
+
+- **按请求 ID 续编**。项目支持保存时，使用 GPT Image 2.6 Sunburst，首轮传参考图和 `store: true`。从附加的 JSON 输出取 `request_id`，下一轮在同一项目用 `previous_request_id` 和新提示词调用，省略参考图即可复用已保存的图片。每次都用最近一轮的 ID。整条序列在首次保存 30 天后过期。
+- **随图传递状态**。GPT Image 2.6 Sunburst 和 Flare 都可从生成或编辑开始。设 `return_edit_state: true` 后，若返回的 JSON 含 `encrypted_edit_state`，下一轮原样回传，并将同一响应的图片放在参考图首位。可再带一张辅助图，需要时逐轮重传。每轮输出一张 PNG、JPEG 或 WebP，不用蒙版或标记层。保持组织、项目和区域一致。状态和图片应同等保管，缺少状态时可用最新图片开始新序列。
+
+Modelbay 默认不添加 `store`。支持保存的项目会按 OpenAI 默认策略保存符合条件的编辑，可用 `store: false` 跳过本轮。零数据保留（ZDR）项目忽略保存和请求 ID 参数，应使用随图传递状态的方式。收到请求 ID 并不保证服务端已经保存。续编会增加输入 token 用量。
+
 ## 官方依据
 
 | 内容                            | 来源                                                                                                                                                                                                                                                                                                                                                   |

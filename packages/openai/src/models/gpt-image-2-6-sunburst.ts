@@ -29,6 +29,35 @@ export default {
   optionsSchema: {
     type: 'object',
     properties: {
+      // 2026-12-19 核对多轮编辑与 JSON 字段限制：
+      // https://developers.openai.com/api/docs/guides/image-generation#stable-multi-turn-edits
+      // https://developers.openai.com/api/reference/resources/images/methods/edit
+      store: {
+        title: '保存本轮图片编辑',
+        type: 'boolean',
+        description: '仅限编辑请求。项目须支持保存。设为 false 可跳过本轮保存。',
+      },
+      previous_request_id: {
+        title: '上次保存的编辑请求 ID',
+        type: 'string',
+        minLength: 1,
+        maxLength: 128,
+        description: '取同项目最近一次保存的 request_id，省略参考图可复用上次图片。',
+      },
+      encrypted_edit_state: {
+        title: '上轮图片的加密编辑状态',
+        type: 'string',
+        minLength: 1,
+        maxLength: 33555456,
+        description: '与上轮返回的图片一起原样提交，图片放在参考图首位。',
+        'x-editState': { formats: ['png', 'jpeg', 'webp'], count: 1, maxImages: 2 },
+      },
+      return_edit_state: {
+        title: '返回本轮加密编辑状态',
+        type: 'boolean',
+        description:
+          'Modelbay 本地选项。仅在需要继续编辑时开启，状态可能很大，需与图片一同妥善保管。',
+      },
       quality: {
         title: '画质',
         type: 'string',
@@ -112,6 +141,6 @@ export default {
   },
   source: {
     url: 'https://developers.openai.com/api/docs/guides/image-generation',
-    checkedAt: '2026-12-15',
+    checkedAt: '2026-12-19',
   },
 } satisfies ModelDeclaration

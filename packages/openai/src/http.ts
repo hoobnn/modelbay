@@ -224,6 +224,8 @@ function pause(ms: number, signal: AbortSignal): Promise<void> {
 }
 
 export interface RequestOptions {
+  /** 只向调用方提供成功响应的头，例如图片编辑的 x-request-id。 */
+  onHeaders?: (headers: Headers) => void
   ctx: AdapterContext
   url: string
   method: Method
@@ -267,6 +269,7 @@ export async function request(opts: RequestOptions): Promise<Json> {
           ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
           retryable: false,
         })
+      opts.onHeaders?.(response.headers)
       return root
     }
     const error = httpError({
