@@ -46,17 +46,25 @@ function toolReference(tools: readonly MCPTool[]): string {
     const summary = description.split('\n', 1)[0]?.trim() ?? ''
     return `- \`${name}\`${fields} ${summary}`.trimEnd()
   })
-  return `# 当前连接的工具\n\n${lines.join('\n')}\n`
+  return `# 当前连接的工具\n\n${lines.join('\n')}\n\n其他 Modelbay 连接提供同类工具时，步骤同样适用，参数以该连接的工具 schema 为准。\n`
 }
 
-/** 启动时固定清单与文件字节，后续读取和清单中的摘要始终对应。 */
-export function createSkillCatalog(platform: string, tools: readonly MCPTool[]): SkillCatalog {
+/**
+ * 启动时固定清单与文件字节，后续读取和清单中的摘要始终对应。
+ * 传 `selected` 时只发布其中的 Skill，不影响工具。
+ */
+export function createSkillCatalog(
+  platform: string,
+  tools: readonly MCPTool[],
+  selected?: readonly string[],
+): SkillCatalog {
   const available = new Map(tools.map((tool) => [tool.name, tool]))
   const entries = new Map<string, SkillEntry>()
   const files = new Map<string, SkillFile>()
   const names = readdirSync(skillRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
+    .filter((name) => !selected || selected.includes(name))
     .sort()
 
   for (const name of names) {

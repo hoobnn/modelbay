@@ -61,6 +61,8 @@ export interface RoutingOptions {
   groups: readonly ToolGroup[]
   /** 编程接口保留完整说明。stdio 入口默认传 compact，只影响 tools/list 和 Skill 引用。 */
   toolDetail?: 'compact' | 'full'
+  /** 只发布这些名称的 Skill；缺省发布当前工具支持的全部，空数组不发布。 */
+  skills?: readonly string[]
   /** 平台的密钥要求；缺必填密钥时 tools/call 返回清晰错误。 */
   secrets: PlatformSecrets
   serverInfo: ServerInfo
@@ -519,7 +521,7 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
 
   const listEnabledTools = () =>
     enabled.map(options.toolDetail === 'compact' ? compactTool : toMCPTool)
-  const skills = createSkillCatalog(set.platform, listEnabledTools())
+  const skills = createSkillCatalog(set.platform, listEnabledTools(), options.skills)
   return {
     serverInfo,
     ...(skills.entries.size > 0

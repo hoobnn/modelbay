@@ -135,6 +135,15 @@ Workflows cover model selection, image and video generation, audio, transcriptio
 and async job recovery. A workflow appears when the connection exposes one of its entry tools.
 The platform, `MODELBAY_MCP_GROUPS` and `MODELBAY_MCP_TOOLS` select which tools appear in its reference.
 
+When several platforms are connected, each one publishes its own copy of the Skills. Set
+`MODELBAY_MCP_SKILLS` to a comma-separated list of Skill names to choose which ones a connection
+publishes, or to `none` to publish no Skills. Tools are not affected. Leave it unset to publish all.
+
+```sh
+MODELBAY_MCP_SKILLS=modelbay-video,modelbay-audio modelbay-mcp minimax
+MODELBAY_MCP_SKILLS=none modelbay-mcp ark
+```
+
 See [Claude Code’s supported setups](https://code.claude.com/docs/en/mcp#where-mcp-skills-are-supported) for session, model and connection requirements.
 Clients can also browse the Skill files through standard MCP resources.
 
