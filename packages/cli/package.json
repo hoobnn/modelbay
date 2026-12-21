@@ -60,7 +60,6 @@
   "devDependencies": {
     "@types/node": "^26.6.12",
     "typescript": "catalog:",
-    "zod": "catalog:",
-    "@modelbay/core": "workspace:*"
+    "zod": "catalog:"
   }
 }

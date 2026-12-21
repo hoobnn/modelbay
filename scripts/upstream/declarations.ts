@@ -11,7 +11,7 @@ import type { DeclaredModel, LifecycleGap, UndeclaredGap } from './audit'
 
 export const ROOT = join(import.meta.dirname, '..', '..')
 
-export function modelsDir(platform: string): string {
+function modelsDir(platform: string): string {
   return join(ROOT, 'packages', platform, 'src', 'models')
 }
 
@@ -52,7 +52,7 @@ export function toDeclared(declaration: ModelDeclaration): DeclaredModel {
 }
 
 /** 按 canonicalId 找声明文件。 */
-export function declarationFile(platform: string, canonicalId: string): string | null {
+function declarationFile(platform: string, canonicalId: string): string | null {
   const dir = modelsDir(platform)
   for (const name of readdirSync(dir)) {
     if (!name.endsWith('.ts') || name === 'index.ts') continue

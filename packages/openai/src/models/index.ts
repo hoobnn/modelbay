@@ -12,20 +12,6 @@ import gptImage25Flare from './gpt-image-2-5-flare'
 import gptImage26Sunburst from './gpt-image-2-6-sunburst'
 import gptImage26Flare from './gpt-image-2-6-flare'
 
-export {
-  gpt63Astra,
-  gpt62Astra,
-  gpt62Sol,
-  gpt61Sol,
-  gpt6Astra,
-  gpt61Terra,
-  gpt6Luna,
-  gptImage25Sunburst,
-  gptImage25Flare,
-  gptImage26Sunburst,
-  gptImage26Flare,
-}
-
 export const all: ModelDeclaration[] = [
   gpt63Astra,
   gpt62Astra,

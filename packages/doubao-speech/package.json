@@ -33,13 +33,7 @@
     "build": "vp pack"
   },
   "peerDependencies": {
-    "ws": "^8.18.0",
     "zod": "^4.6"
-  },
-  "peerDependenciesMeta": {
-    "ws": {
-      "optional": true
-    }
   },
   "dependencies": {
     "@modelbay/core": "workspace:*",
@@ -47,9 +41,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/ws": "^8.18.2",
     "typescript": "catalog:",
-    "ws": "^8.23.3",
     "zod": "catalog:"
   }
 }

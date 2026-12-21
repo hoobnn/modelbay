@@ -11,7 +11,7 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { chatCompletion as sharedChat, requireSseDone } from '@modelbay/shared'
+import { bearerJsonHeaders, chatCompletion as sharedChat, requireSseDone } from '@modelbay/shared'
 import { imageData } from './files'
 import {
   asJson,
@@ -29,7 +29,7 @@ import { responsesChat, usesResponses } from './responses'
  * 前四项是通用参数；`prompt_cache_key` 是缓存路由标识。联网搜索 / 续接响应 / 最大工具调用轮次只有
  * Responses API 有，带这些字段的请求改走 `./responses`，不经过这个白名单。
  */
-export const CHAT_EXTRA = [
+const CHAT_EXTRA = [
   'thinking',
   'top_p',
   'frequency_penalty',
@@ -117,14 +117,14 @@ export async function chatCompletion(call: ChatCall): Promise<SubmitResult> {
             throw new ProviderError('unknown', '方舟思考续传内容超过预算，未继续调用工具')
         }
       : undefined,
-    fetch: async (url, init) => {
+    post: async (body) => {
       const res = await send(
         ctx,
-        String(url),
+        `${call.baseURL}/chat/completions`,
         {
           method: 'POST',
-          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-          body: String(init?.body),
+          headers: bearerJsonHeaders(key),
+          body,
         },
         messages,
       )

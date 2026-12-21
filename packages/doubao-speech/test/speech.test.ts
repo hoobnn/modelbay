@@ -157,22 +157,30 @@ describe('decodeAudioStream / pcmWav / parseResponseBody', () => {
 })
 
 describe('synthesizeSpeech (the ark-facing export)', () => {
-  it('builds the recorded request and returns a file output', async () => {
-    const f = fixture('tts-success')
-    const { ctx, calls } = fakeContext([fixtureReply(f)])
-    const result = await synthesizeSpeech('seed-tts-2.0', { text: '你好' }, ctx)
-    expect(calls()[0]?.url).toBe(f.request.url)
-    expect(calls()[0]?.body).toEqual(f.request.body)
-    expect(result.state).toBe('succeeded')
-    expect(result.state === 'succeeded' && result.outputs[0]).toMatchObject({
-      type: 'file',
-      kind: 'audio',
-      mime: 'audio/mpeg',
-    })
-    expect([
-      ...(result.state === 'succeeded' ? (result.outputs[0] as { data: Uint8Array }).data : []),
-    ]).toEqual([1, 2, 3])
-  })
+  it.each(['submit', 'synthesizeSpeech'])(
+    '%s builds the recorded request and returns a file output',
+    async (entry) => {
+      const f = fixture('tts-success')
+      const { ctx, calls } = fakeContext([fixtureReply(f)])
+      const model = 'seed-tts-2.0'
+      const input = { text: '你好' }
+      const result =
+        entry === 'submit'
+          ? await createDoubaoAdapter(all).submit({ capability: 'audio.speech', model, input }, ctx)
+          : await synthesizeSpeech(model, input, ctx)
+      expect(calls()[0]?.url).toBe(f.request.url)
+      expect(calls()[0]?.body).toEqual(f.request.body)
+      expect(result.state).toBe('succeeded')
+      expect(result.state === 'succeeded' && result.outputs[0]).toMatchObject({
+        type: 'file',
+        kind: 'audio',
+        mime: 'audio/mpeg',
+      })
+      expect([
+        ...(result.state === 'succeeded' ? (result.outputs[0] as { data: Uint8Array }).data : []),
+      ]).toEqual([1, 2, 3])
+    },
+  )
   it('uses the plan endpoint when plan=true', async () => {
     const { ctx, calls } = fakeContext([fixtureReply(fixture('tts-success'))])
     await synthesizeSpeech('seed-tts-2.0', { text: '你好' }, ctx, true)

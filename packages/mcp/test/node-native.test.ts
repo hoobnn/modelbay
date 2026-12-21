@@ -5,7 +5,7 @@
  * 实现放在 `@modelbay/<平台>/node` 的 `nodeOptions` 里，由 `modelbay/node` 加载后注入适配器。
  */
 import { describe, expect, it } from 'vite-plus/test'
-import type { AdapterContext } from '@modelbay/core'
+import type { AdapterContext } from 'modelbay'
 import { loadAdapter } from '../src/launch'
 import { platformOf } from './fixtures'
 

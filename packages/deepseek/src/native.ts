@@ -1,5 +1,6 @@
 /** 独立工具及完整协议入口；来源：https://api-docs.deepseek.com/api/（2026-11-13）。 */
 import { ProviderError, type AdapterContext, type AssetRef } from '@modelbay/core'
+import { readAsset } from '@modelbay/shared'
 import { z } from 'zod'
 import { requestJson, sendRequest, readJsonResponse } from './http'
 import { synthesizeSpeech, type TtsOptions } from './speech'
@@ -54,10 +55,9 @@ export async function fileBlob(ctx: AdapterContext, file: unknown, mime?: string
         throw new ProviderError('invalid_input', 'file.base64 无效')
       }
     }
-    if ('assetId' in file && typeof file.assetId === 'string') {
-      const ref = file as AssetRef
-      const loaded = ctx.files ? await ctx.files.read(ref) : await ctx.assets?.load(ref.assetId)
-      if (loaded) return new Blob([new Uint8Array(loaded.data)], { type: loaded.mime })
+    if ('assetId' in file && typeof file.assetId === 'string' && (ctx.files || ctx.assets)) {
+      const loaded = await readAsset(ctx, file as AssetRef)
+      return new Blob([new Uint8Array(loaded.data)], { type: loaded.mime })
     }
   }
   throw new ProviderError('invalid_input', 'file 需要 Blob、Uint8Array、AssetRef 或 { base64 }')

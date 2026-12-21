@@ -19,12 +19,13 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
+import { bearerJsonHeaders } from '@modelbay/shared'
 import { imageData } from './files'
 import { asJson, isJson, request, type Json, type TransportMessages } from './http'
 import { optionKeys, validateOptions } from './options'
 
 /** 只有 Responses API 支持的字段；出现任一项就走 `/responses`。 */
-export const RESPONSES_ONLY = ['web_search', 'previous_response_id', 'max_tool_calls']
+const RESPONSES_ONLY = ['web_search', 'previous_response_id', 'max_tool_calls']
 
 /** Responses API 与 Chat API 都有、对话里放行的通用字段（`top_p` 等）。 */
 const SHARED_EXTRA = ['thinking', 'top_p', 'prompt_cache_key']
@@ -87,7 +88,7 @@ async function toInput(ctx: AdapterContext, messages: ChatMessage[]): Promise<Js
 }
 
 /** 按声明校验并构造 `/responses` 请求体。 */
-export async function responsesBody(call: ResponsesCall): Promise<Json> {
+async function responsesBody(call: ResponsesCall): Promise<Json> {
   const { input, declaration } = call
   if (call.plan) invalid('联网搜索 / 续接响应只支持按量渠道的 Responses API，套餐渠道不支持')
   if (!input.messages.length) invalid('对话至少需要一条消息')
@@ -157,12 +158,11 @@ export async function responsesChat(call: ResponsesCall): Promise<SubmitResult> 
     ctx,
     url: `${call.baseURL}/responses`,
     method: 'POST',
-    headers: { Authorization: `Bearer ${call.apiKey}`, 'Content-Type': 'application/json' },
+    headers: bearerJsonHeaders(call.apiKey),
     body: JSON.stringify(body),
     label,
     messages: call.messages,
     secrets: [call.apiKey],
-    retries: 0,
   })
   const filter = asJson(asJson(data.incomplete_details).content_filter)
   if (Object.keys(filter).length)

@@ -11,7 +11,7 @@ const isObject = (value: unknown): value is Args =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
 
 /** 深度合并：`patch` 覆盖 `base`，对象逐层合并，数组整体替换。 */
-export function deepMerge(base: Args, patch: unknown): Args {
+function deepMerge(base: Args, patch: unknown): Args {
   if (!isObject(patch)) return base
   const out: Args = { ...base }
   for (const [key, value] of Object.entries(patch))

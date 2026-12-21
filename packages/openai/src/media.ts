@@ -18,10 +18,16 @@ import {
   type ProviderOutput,
   type SubmitResult,
 } from '@modelbay/core'
-import { asJson, executeImage, type Json } from '@modelbay/shared'
+import {
+  asJson,
+  executeImage,
+  imageDataUrl as encodeImage,
+  readAsset,
+  type ImageRule,
+  type Json,
+} from '@modelbay/shared'
 import { all } from './models/index'
 import { optionDefault, validateOptions } from './options'
-import { imageDataUrl } from './chat'
 import type { EditMaskPreparer, ImageBytes } from './mask'
 
 export { openAiModelList } from '@modelbay/shared'
@@ -82,8 +88,40 @@ export function imageSize(
   return size
 }
 
-// 本地 data URL 请求体预算，不是上游模型的文件大小限制。
-const MAX_BYTES = 14 * 1024 * 1024
+// 本地 data URL 请求体预算。
+const MAX_IMAGE_BYTES = 14 * 1024 * 1024
+
+const IMAGE_RULE: ImageRule = {
+  notImage: 'OpenAI 只接受图片资产',
+  accept: (mime) => ['image/png', 'image/jpeg', 'image/webp'].includes(mime),
+  badMime: 'OpenAI 图片须为 PNG、JPEG 或 WebP',
+  maxBytes: MAX_IMAGE_BYTES,
+  tooLarge: 'OpenAI 图片为空或超过本地 14 MiB 限制',
+}
+
+/** 兼容渠道的图片规则：多接受 GIF，上限 20 MiB。 */
+const COMPATIBLE_IMAGE_RULE: ImageRule = {
+  notImage: '兼容渠道只接受图片资产',
+  accept: (mime) => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime),
+  badMime: '兼容渠道图片须为 PNG、JPEG、WebP 或 GIF',
+  maxBytes: 20 * 1024 * 1024,
+  tooLarge: '兼容渠道图片为空或超过 20 MiB',
+}
+
+/** 把资产引用变成平台能读的 data URL，本地按官方规则校验类型与大小。 */
+export function imageDataUrl(
+  ctx: AdapterContext,
+  ref: AssetRef,
+  label: string,
+  channel: 'openai' | 'compatible' = 'openai',
+): Promise<string> {
+  const rule = channel === 'compatible' ? COMPATIBLE_IMAGE_RULE : IMAGE_RULE
+  return encodeImage(
+    (image) => readAsset(ctx, image, `${label} 需要宿主注入 files 或 assets 才能发送图片`),
+    ref,
+    rule,
+  )
+}
 
 /** Validate declared options and protocol combinations before any asset/network work. */
 function imageOptions(
@@ -288,11 +326,12 @@ export async function buildEditBody(
   if (input.image.kind !== 'image' || input.mask.kind !== 'image')
     invalid('原图和蒙版必须是图片资产')
   options.size = imageSize({ prompt: input.prompt, extra: input.extra }, declaration)
+  const missingSource = `${label} 图片编辑需要宿主注入 files 或 assets 才能读取原图与蒙版`
   const [source, mask] = await Promise.all([
-    readFile(ctx, input.image, label),
-    readFile(ctx, input.mask, label),
+    readAsset(ctx, input.image, missingSource),
+    readAsset(ctx, input.mask, missingSource),
   ])
-  if (source.data.length > MAX_BYTES || mask.data.length > MAX_BYTES)
+  if (source.data.length > MAX_IMAGE_BYTES || mask.data.length > MAX_IMAGE_BYTES)
     invalid('原图或蒙版超过本地 14 MiB 限制')
   let prepared
   try {
@@ -310,7 +349,7 @@ export async function buildEditBody(
       },
     )
   }
-  if (Math.max(prepared.original.data.length, prepared.mask.data.length) > MAX_BYTES)
+  if (Math.max(prepared.original.data.length, prepared.mask.data.length) > MAX_IMAGE_BYTES)
     invalid(`${label} 原图或蒙版无法读取、尺寸不一致或转换后过大`)
   return {
     body: editRequestBody({
@@ -325,17 +364,6 @@ export async function buildEditBody(
     format,
     edit: true,
   }
-}
-
-/** 读资产：优先宿主的 `ctx.files`，回退到 `assets`。 */
-async function readFile(
-  ctx: AdapterContext,
-  ref: AssetRef,
-  label: string,
-): Promise<{ data: Uint8Array; mime: string }> {
-  if (ctx.files) return ctx.files.read(ref)
-  if (!ctx.assets) invalid(`${label} 图片编辑需要宿主注入 files 或 assets 才能读取原图与蒙版`)
-  return ctx.assets.load(ref.assetId)
 }
 
 // 不用 `(?:x{4})*` 分组重复：V8 对几 MB 的高分辨率图片会抛「Maximum call stack size exceeded」

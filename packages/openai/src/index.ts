@@ -24,8 +24,9 @@ import {
 import { responsesRequest } from './native'
 export { nativeOperationSchemas } from './native'
 import { all } from './models/index'
-import { classifyOpenAI, compatibleChat, responsesChat } from './chat'
+import { classifyOpenAI, compatibleChat, OPENAI_BASE, responsesChat } from './chat'
 import {
+  bearerJsonHeaders,
   asJson,
   openAiModelList,
   httpError,
@@ -42,7 +43,6 @@ export type { EditMaskInput, EditMaskPreparer, ImageBytes, PreparedEdit } from '
 export type { OpenAIAdapterOptions } from './mask'
 export { compatibleBaseURL, normalizedBase } from './config'
 
-const OPENAI_BASE = 'https://api.openai.com/v1'
 const DOCS = 'https://developers.openai.com/api/docs'
 
 type Kind = 'openai' | 'compatible'
@@ -112,10 +112,6 @@ function baseFor(kind: Kind, ctx: AdapterContext, extra: Json): string {
 function compatibleModel(ctx: AdapterContext, fallback: string): string {
   const configured = ctx.settings?.model
   return typeof configured === 'string' && configured ? configured : fallback
-}
-
-function authHeaders(key: string): Record<string, string> {
-  return { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
 }
 
 async function submit(
@@ -198,7 +194,7 @@ async function submit(
             send(
               ctx,
               base + '/images/generations',
-              { method: 'POST', headers: authHeaders(key), body },
+              { method: 'POST', headers: bearerJsonHeaders(key), body },
               transport,
             ),
           responseError: (status, body) =>
@@ -222,7 +218,7 @@ async function submit(
       ctx,
       url: `${base}${built.edit ? '/images/edits' : '/images/generations'}`,
       method: 'POST',
-      headers: authHeaders(key),
+      headers: bearerJsonHeaders(key),
       body: JSON.stringify(built.body),
       label: tag,
       messages: transport,
@@ -232,7 +228,6 @@ async function submit(
         typeof previous === 'string' ? previous : undefined,
       ],
       classify: classifyOpenAI,
-      retries: 0,
       onHeaders(headers) {
         if (returnId) requestId = headers.get('x-request-id')?.trim() || undefined
       },
@@ -273,13 +268,12 @@ function makeAdapter(
         return responsesRequest(asJson(params), ctx, requireKey(kind, ctx), messages(kind))
       if (op !== 'listModels') throw new ProviderError('invalid_input', `未知的 native 操作：${op}`)
       const key = requireKey(kind, ctx)
-      const extra = asJson({})
-      const base = baseFor(kind, ctx, extra)
+      const base = baseFor(kind, ctx, {})
       const data = await request({
         ctx,
         url: `${base}/models`,
         method: 'GET',
-        headers: authHeaders(key),
+        headers: bearerJsonHeaders(key),
         label: label(kind),
         messages: messages(kind),
         secrets: [key],

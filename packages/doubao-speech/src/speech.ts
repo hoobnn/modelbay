@@ -12,7 +12,8 @@ import {
   type SubmitResult,
   type VoicePreset,
 } from '@modelbay/core'
-import { all, seedTts30 } from './models/index'
+import { all } from './models/index'
+import seedTts30 from './models/seed-tts-3-0'
 import {
   API_KEY_NAMES,
   asJson,

@@ -63,21 +63,6 @@ describe('default model (only active)', () => {
 
 describe('submit (recorded fixtures)', () => {
   const adapter = createDoubaoAdapter(all)
-  it('audio.speech', async () => {
-    const f = fixture('tts-success')
-    const { ctx, calls } = fakeContext([fixtureReply(f)])
-    const result = await adapter.submit(
-      { capability: 'audio.speech', model: 'seed-tts-2.0', input: { text: '你好' } },
-      ctx,
-    )
-    expect(calls()[0]?.url).toBe(f.request.url)
-    expect(calls()[0]?.body).toEqual(f.request.body)
-    expect(result.state).toBe('succeeded')
-    expect(result.state === 'succeeded' && result.outputs[0]).toMatchObject({
-      type: 'file',
-      kind: 'audio',
-    })
-  })
   it('audio.music', async () => {
     const f = fixture('music-create')
     const { ctx, calls } = fakeContext([fixtureReply(f)])

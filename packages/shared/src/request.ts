@@ -71,21 +71,6 @@ export function httpError(opts: HttpErrorOptions): ProviderError {
   return withRetry(wrapped, method, status)
 }
 
-function pause(ms: number, signal: AbortSignal): Promise<void> {
-  if (ms <= 0) return Promise.resolve()
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms)
-    signal.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        reject(new ProviderError('cancelled', '请求已取消'))
-      },
-      { once: true },
-    )
-  })
-}
-
 export interface RequestOptions {
   /** 只向调用方提供成功响应的头，例如图片编辑的 x-request-id。 */
   onHeaders?: (headers: Headers) => void
@@ -100,8 +85,6 @@ export interface RequestOptions {
   classify?: ErrorClassifier
   /** GET 默认重试 2 次；POST 默认 0 次（提交不可重试）。 */
   retries?: number
-  /** 重试间隔，默认 0；宿主轮询本身带退避，这里不额外等待。 */
-  retryDelayMs?: number
   /** 业务失败状态（如视频任务的 failed）不在此处抛错，交给轮询逻辑处理。 */
   toleratedStatuses?: string[]
 }
@@ -109,10 +92,8 @@ export interface RequestOptions {
 /** 一次提交或可重试的查询，实际网络请求只使用 ctx.fetch。 */
 export async function request(opts: RequestOptions): Promise<Json> {
   const { ctx, url, method, headers, body, label, messages, secrets, classify } = opts
-  const retries = opts.retries ?? (method === 'GET' ? 2 : 0)
-  const retryDelayMs = opts.retryDelayMs ?? 0
-  let attempt = 0
-  for (;;) {
+  const retries = method === 'GET' ? (opts.retries ?? 2) : 0
+  for (let attempt = 0; ; attempt++) {
     const response = await send(
       ctx,
       url,
@@ -140,11 +121,7 @@ export async function request(opts: RequestOptions): Promise<Json> {
       secrets,
       classify,
     })
-    if (error.retryable && attempt < retries) {
-      attempt += 1
-      await pause(retryDelayMs, ctx.signal)
-      continue
-    }
+    if (error.retryable && attempt < retries) continue
     throw error
   }
 }

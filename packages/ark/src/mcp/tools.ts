@@ -6,6 +6,17 @@
  * 由 `@modelbay/mcp` 在运行时从 `ModelDeclaration` 派生，改声明就跟着变。
  */
 import type { ToolSpec } from '@modelbay/core'
+import {
+  CHAT_FIELDS,
+  getJobSchema,
+  listJobsSchema,
+  mapToolExtras,
+  nullable,
+  nullableArray,
+  recoverJobSchema,
+  toolHelp,
+  audioVideoFields,
+} from '@modelbay/shared'
 
 /**
  * 把 MCP 的扁平字段与 `parameters` 收进 `extra`（适配器按白名单放行，白名单外的键会报错而不是静默忽略）。
@@ -26,32 +37,6 @@ function intoExtra(
     delete rest[key]
   }
   return { ...rest, extra: merged }
-}
-
-/** 由 MCP 层或通用换算处理、不进 `extra` 的字段（见 docs/mcp.md「路由与元数据」）。 */
-const MCP_FIELDS = ['model', 'wait', 'out_dir', 'output_directory']
-
-/**
- * 除 `keep` 以外的参数都收进 `extra`，交给适配器按声明的 `optionsSchema` 校验：
- * 运行时从声明派生出的顶层字段（如 `web_search`、`previous_response_id`、`dimensions`）
- * 不会因为没列进白名单被悄悄丢掉。已有 `extra` 不覆盖：显式顶层字段优先于 `parameters`。
- */
-function restIntoExtra(
-  args: Record<string, unknown>,
-  keep: string[],
-  extra: Record<string, unknown> = {},
-): Record<string, unknown> {
-  const { parameters, ...rest } = args
-  const kept: Record<string, unknown> = {}
-  const merged: Record<string, unknown> = {
-    ...(typeof parameters === 'object' && parameters !== null ? parameters : {}),
-  }
-  for (const [key, value] of Object.entries(rest)) {
-    if (keep.includes(key) || MCP_FIELDS.includes(key)) kept[key] = value
-    else merged[key] = value
-  }
-  Object.assign(merged, extra)
-  return Object.keys(merged).length > 0 ? { ...kept, extra: merged } : kept
 }
 
 export const arkTools: ToolSpec[] = [
@@ -98,17 +83,15 @@ export const arkTools: ToolSpec[] = [
     // 来源：https://docs.volcengine.com/docs/82379/1569618 与 https://docs.volcengine.com/docs/82379/1756990（核对日期 2026-11-06）
     mapArguments: (args) => {
       const { thinking, web_search: search, ...rest } = args
-      return restIntoExtra(
-        rest,
-        ['prompt', 'system', 'history', 'images', 'max_tokens', 'temperature'],
-        {
+      return mapToolExtras(rest, CHAT_FIELDS, {
+        overrides: {
           ...(typeof thinking === 'boolean'
             ? { thinking: { type: thinking ? 'enabled' : 'disabled' } }
             : {}),
           ...(search === true ? { web_search: {} } : {}),
           ...(typeof search === 'object' && search !== null ? { web_search: search } : {}),
         },
-      )
+      })
     },
     inputSchema: {
       type: 'object',
@@ -116,25 +99,13 @@ export const arkTools: ToolSpec[] = [
       properties: {
         prompt: { type: 'string' },
         model: { type: 'string' },
-        system: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        history: {
-          anyOf: [
-            { type: 'array', items: { type: 'object', additionalProperties: true } },
-            { type: 'null' },
-          ],
-          default: null,
-        },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        thinking: { anyOf: [{ type: 'boolean' }, { type: 'null' }], default: null },
-        max_tokens: { anyOf: [{ type: 'integer' }, { type: 'null' }], default: null },
-        temperature: { anyOf: [{ type: 'number' }, { type: 'null' }], default: null },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        system: nullable('string'),
+        history: nullableArray('object'),
+        images: nullableArray('string'),
+        thinking: nullable('boolean'),
+        max_tokens: nullable('integer'),
+        temperature: nullable('number'),
+        parameters: nullable('object'),
       },
       required: ['prompt'],
     },
@@ -150,35 +121,17 @@ export const arkTools: ToolSpec[] = [
       '返回向量data和usage，data按官方响应原样返回。按输入token计费，不自动建索引或知识库；尚未完成云端验证。\n',
     capability: 'text.embed',
     // 请求体与字段来源：https://docs.volcengine.com/docs/82379/1523520（核对日期 2026-11-06）
-    mapArguments: (args) => restIntoExtra(args, ['texts', 'contents', 'images', 'videos']),
+    mapArguments: (args) => mapToolExtras(args, ['texts', 'contents', 'images', 'videos']),
     inputSchema: {
       type: 'object',
       title: 'embedArguments',
       properties: {
         model: { type: 'string' },
-        texts: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        contents: {
-          anyOf: [
-            { type: 'array', items: { type: 'object', additionalProperties: true } },
-            { type: 'null' },
-          ],
-          default: null,
-        },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        videos: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        texts: nullableArray('string'),
+        contents: nullableArray('object'),
+        images: nullableArray('string'),
+        videos: nullableArray('string'),
+        parameters: nullable('object'),
       },
     },
   },
@@ -213,19 +166,13 @@ export const arkTools: ToolSpec[] = [
       properties: {
         prompt: { type: 'string', default: '' },
         model: { type: 'string' },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        size: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        output_format: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        images: nullableArray('string'),
+        size: nullable('string'),
+        output_format: nullable('string'),
         fast: { type: 'boolean', default: false },
         watermark: { type: 'boolean', default: false },
-        out_dir: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        out_dir: nullable('string'),
+        parameters: nullable('object'),
       },
     },
   },
@@ -255,51 +202,15 @@ export const arkTools: ToolSpec[] = [
         'omni_reference_task_type',
         'draft',
       ]),
-    modelParams: {
-      resolution: 'resolution',
-      ratio: 'aspectRatio',
-      duration: 'duration',
-      seed: 'seed',
-    },
-    inputSchema: {
-      type: 'object',
-      title: 'generate_videoArguments',
-      properties: {
-        prompt: { type: 'string', default: '' },
-        model: { type: 'string' },
-        first_frame: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        last_frame: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        reference_images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        reference_videos: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        reference_audios: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        resolution: { type: 'string' },
-        ratio: { type: 'string' },
-        duration: { anyOf: [{ type: 'integer' }, { type: 'null' }], default: null },
-        audio: { type: 'boolean', default: true },
-        watermark: { type: 'boolean', default: false },
-        seed: {
-          anyOf: [{ type: 'integer' }, { type: 'null' }],
-          default: null,
-          description:
-            '随机种子，仅部分模型支持；声明里的 Seedance 系列均不支持，传整数会被拒绝，不传或 null 表示不指定',
-        },
-        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
-        out_dir: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+    ...audioVideoFields({
+      watermark: { type: 'boolean', default: false },
+      seed: {
+        anyOf: [{ type: 'integer' }, { type: 'null' }],
+        default: null,
+        description:
+          '随机种子，仅部分模型支持；声明里的 Seedance 系列均不支持，传整数会被拒绝，不传或 null 表示不指定',
       },
-    },
+    }),
   },
   {
     name: 'get_job',
@@ -309,26 +220,9 @@ export const arkTools: ToolSpec[] = [
       '视频还在生成时查询方舟一次（wait 1–90 秒可轮询），完成即下载到原输出目录；已结束的任务只读本地记录。\n' +
       '只给 task_id 且本地没有记录（如别处提交的 Seedance 任务）时，新建本地记录再查询。不会重新提交生成。\n' +
       '返回 job_state（running/delivered/failed/download_failed 等）、completed、files、usage；ok=false 表示查询或交付失败。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'get_jobArguments',
-      properties: {
-        job_id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        task_id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
-      },
-    },
+    inputSchema: getJobSchema(),
   },
-  {
-    name: 'get_tool_help',
-    description: '按工具名读取完整用法、模型限制与示例，不联网、不计费。',
-    inputSchema: {
-      type: 'object',
-      title: 'get_tool_helpArguments',
-      properties: { tool: { type: 'string' } },
-      required: ['tool'],
-    },
-  },
+  toolHelp(),
   {
     name: 'list_capabilities',
     description:
@@ -339,14 +233,7 @@ export const arkTools: ToolSpec[] = [
     name: 'list_jobs',
     description:
       '列出最近本地任务，不联网。工具超时未拿到job_id时可按时间/model/summary找回记录；limit=1–100，kind可筛选image/video/tts等。',
-    inputSchema: {
-      type: 'object',
-      title: 'list_jobsArguments',
-      properties: {
-        limit: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
-        kind: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-      },
-    },
+    inputSchema: listJobsSchema(),
   },
   {
     name: 'recover_job',
@@ -355,14 +242,6 @@ export const arkTools: ToolSpec[] = [
       '修复已有任务的交付：图片只补下载；视频重新查询原task_id刷新结果URL再下载。跳过校验完整的本地文件。\n' +
       '正常查进度用 get_job；本工具用于 download_failed 或链接过期。\n' +
       '不重新生成；状态未知且没有task_id的任务不可自动恢复。wait=0查一次，最多90秒。临时链接过期可能无法恢复。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'recover_jobArguments',
-      properties: {
-        job_id: { type: 'string' },
-        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
-      },
-      required: ['job_id'],
-    },
+    inputSchema: recoverJobSchema(),
   },
 ]

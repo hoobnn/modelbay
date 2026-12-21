@@ -13,7 +13,7 @@ import {
   type VoiceDesignSpec,
 } from '@modelbay/core'
 import { downloadVoicePreview } from '@modelbay/shared'
-import { withFiles } from './files'
+import { fileReader } from './files'
 import { normalizeFileId, requestJson } from './http'
 
 const MB = 1024 * 1024
@@ -92,11 +92,10 @@ export async function cloneVoice(
     promptSample,
     promptText,
   }: VoiceCloneInput,
-  adapterCtx: AdapterContext,
+  ctx: AdapterContext,
 ): Promise<VoiceCreationResult> {
-  const ctx = withFiles(adapterCtx)
-  if (!ctx.files) throw new ProviderError('invalid_input', '需要宿主注入 files 才能读取复刻样本')
-  const asset = await ctx.files.read(sample)
+  const read = fileReader(ctx, '需要宿主注入 files 才能读取复刻样本')
+  const asset = await read(sample)
   const ext = CLONE_FORMATS[asset.mime.toLowerCase()]
   if (!ext) throw new ProviderError('invalid_input', '复刻样本须为 MP3、M4A 或 WAV 音频')
   if (!asset.data.length || asset.data.length > 20 * MB)
@@ -114,7 +113,7 @@ export async function cloneVoice(
     throw new ProviderError('invalid_input', '增强参考音频和对应文字须同时提供')
   let promptAsset: LoadedFile | undefined
   if (promptSample) {
-    promptAsset = await ctx.files.read(promptSample)
+    promptAsset = await read(promptSample)
     if (
       !CLONE_FORMATS[promptAsset.mime.toLowerCase()] ||
       !promptAsset.data.length ||

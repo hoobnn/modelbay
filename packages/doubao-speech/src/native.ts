@@ -23,12 +23,7 @@ export const VOICE_CLONE_PATH = '/api/v3/tts/voice_clone'
 export const VOICE_DESIGN_PATH = '/api/v3/tts/voice_design'
 export const GET_VOICE_PATH = '/api/v3/tts/get_voice'
 
-export {
-  INTERPRETATION_ENDPOINT,
-  INTERPRETATION_RESOURCE_ID,
-  INTERPRETATION_CHUNK_BYTES,
-  INTERPRETATION_EVENTS,
-} from './interpretation'
+export { INTERPRETATION_ENDPOINT } from './interpretation'
 
 export const DOUBAO_NATIVE_OPERATIONS = [
   'podcast',
@@ -265,7 +260,7 @@ const PODCAST_MIME: Record<string, string> = {
  * 事件 `data` 的 Base64 字符串里是按现有实现的假设，未经官方文档或实测确认。
  * 有完整链接就返回链接（含片头片尾），否则拼接 361 的分片。
  */
-export function podcastAudio(events: PodcastEvent[], format: string): Json[] {
+function podcastAudio(events: PodcastEvent[], format: string): Json[] {
   const mime = PODCAST_MIME[format] ?? 'application/octet-stream'
   const name = `podcast.${format === 'ogg_opus' ? 'ogg' : format}`
   for (const item of events) {

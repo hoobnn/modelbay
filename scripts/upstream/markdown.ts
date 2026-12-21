@@ -4,7 +4,7 @@
  * 抽取和对账只依赖这里的结构，不关心页面原来是什么格式。
  */
 
-export interface Heading {
+interface Heading {
   level: number
   text: string
 }

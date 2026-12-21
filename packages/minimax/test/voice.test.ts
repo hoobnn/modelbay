@@ -8,7 +8,7 @@ import {
   minimaxVoiceClone,
   minimaxVoiceDesign,
 } from '../src/index'
-import { hostContext } from './helpers'
+import { hostContext, type Reply } from './helpers'
 
 const sample: AssetRef = { assetId: 'a', kind: 'audio' }
 const wav = { mime: 'audio/wav', duration: 20 }
@@ -235,8 +235,8 @@ describe('音色设计', () => {
 })
 
 describe('远端模型列表 native("listModels")', () => {
-  const list = (replies: unknown[], settings?: Record<string, unknown>) => {
-    const f = hostContext(replies as never[], { settings })
+  const list = (replies: Reply[], settings?: Record<string, unknown>) => {
+    const f = hostContext(replies, { settings })
     return { ...f, run: () => minimaxAdapter.native!('listModels', {}, f.ctx) }
   }
   it('按地区取 /v1/models，条目键 model 或 id 都接受', async () => {

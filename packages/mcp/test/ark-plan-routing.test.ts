@@ -1,58 +1,19 @@
 /**
  * 方舟 MCP 按渠道选适配器：`ark-plan:` 前缀与只配套餐 key 时走 /api/plan/v3，不悄悄按量计费。
  */
-import { createAdapterContext, readSecrets } from '@modelbay/core'
+import { planHandlers } from './handlers'
 import { describe, expect, it } from 'vite-plus/test'
-import { createMcpAssetSource } from '../src/assets'
-import { generateTools } from '../src/generate'
-import { effectiveChannel } from '../src/launch'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
-import { platformOf } from './fixtures'
-
-interface Captured {
-  url: string
-  auth: string | null
-  model?: string
-}
 
 function handlersWith(env: Record<string, string>, reply?: (url: string) => Response | undefined) {
-  const platform = platformOf('ark')
-  const adapters = platform.createAdapters()
-  const adapter = adapters.find((item) => item.channels.includes(platform.primaryChannel))!
-  const captured: Captured[] = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    captured.push({
-      url: String(url),
-      model: typeof init?.body === 'string' ? JSON.parse(init.body).model : undefined,
-      auth: new Headers(init?.headers).get('authorization'),
-    })
-    const custom = reply?.(String(url))
-    if (custom) return custom
-    if (String(url).includes('/chat/completions'))
-      return new Response(
-        'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-        { headers: { 'Content-Type': 'text/event-stream' } },
-      )
-    return Response.json({ data: [{ b64_json: 'AAAA' }], usage: { generated_images: 1 } })
-  }) as typeof fetch
-  const channel = effectiveChannel(platform, (name) => Boolean(env[name]))
-  const handlers = createHandlers({
-    set: generateTools(platform, { adapter, channel }),
-    adapter,
-    adapters,
-    ...(platform.channelSecrets ? { channelSecrets: platform.channelSecrets } : {}),
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, env),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: channel,
-    serverInfo: { name: 'test', version: '0.0.0' },
-  })
-  return { handlers, captured }
+  return planHandlers(
+    'ark',
+    env,
+    (url) =>
+      reply?.(url) ??
+      (url.includes('/chat/completions')
+        ? undefined
+        : Response.json({ data: [{ b64_json: 'AAAA' }], usage: { generated_images: 1 } })),
+  )
 }
 
 const BOTH = { ARK_API_KEY: 'api-key', ARK_AGENT_PLAN_API_KEY: 'plan-key' }

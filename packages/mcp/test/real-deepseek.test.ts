@@ -1,5 +1,5 @@
 /** MCP → DeepSeek 真实适配器；注入 fetch 验证参数与协议路由，不联网。 */
-import { createAdapterContext, readSecrets } from '@modelbay/core'
+import { createAdapterContext, readSecrets } from 'modelbay'
 import { describe, expect, it } from 'vite-plus/test'
 import { generateTools } from '../src/generate'
 import { createHandlers } from '../src/routing'

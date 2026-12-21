@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { AdapterRequest } from '@modelbay/core'
 import { arkAdapter, arkPlanAdapter, channels, models } from '../src/index'
-import { fakeContext, fixture, jsonResponse, type RecordedCall } from './helpers'
+import { fakeContext, fixture, jsonResponse } from './helpers'
 
 /** 对话的 SSE 应答。 */
 function sseSay(content: string): Response {
@@ -45,7 +45,7 @@ describe('适配器导出', () => {
 
 describe('arkAdapter.submit：文本对话', () => {
   it('按 /api/v3/chat/completions 构造请求并解析响应', async () => {
-    const recorded = fixture<RecordedCall>('chat-success')
+    const recorded = fixture('chat-success')
     const { ctx, fetch } = fakeContext([sseSay('你好')], {
       secret: { ARK_API_KEY: 'sk-recorded-key' },
     })
@@ -121,7 +121,7 @@ describe('arkPlanAdapter：套餐数据面', () => {
 
 describe('图片 / 视频完整提交链路', () => {
   it('图片声明带默认分辨率时走 /images/generations 并解析产物', async () => {
-    const recorded = fixture<RecordedCall>('image-success')
+    const recorded = fixture('image-success')
     const { ctx, fetch } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { ARK_API_KEY: 'k' },
     })
@@ -154,7 +154,7 @@ describe('图片 / 视频完整提交链路', () => {
   })
 
   it('视频提交返回 pending + remoteId', async () => {
-    const recorded = fixture<RecordedCall>('video-submit')
+    const recorded = fixture('video-submit')
     const { ctx, fetch } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { ARK_API_KEY: 'k' },
     })
@@ -174,7 +174,7 @@ describe('图片 / 视频完整提交链路', () => {
 
 describe('native / poll / cancel', () => {
   it('listModels 走 /api/v3/models 并归一化条目', async () => {
-    const recorded = fixture<RecordedCall>('model-list')
+    const recorded = fixture('model-list')
     const { ctx } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { ARK_API_KEY: 'k' },
     })
@@ -209,7 +209,7 @@ describe('native / poll / cancel', () => {
   })
 
   it('poll 解析成功任务，cancel 拒绝运行中的任务', async () => {
-    const succeeded = fixture<RecordedCall>('video-poll-succeeded')
+    const succeeded = fixture('video-poll-succeeded')
     const { ctx } = fakeContext([jsonResponse(succeeded.response.body)], {
       secret: { ARK_API_KEY: 'k' },
     })

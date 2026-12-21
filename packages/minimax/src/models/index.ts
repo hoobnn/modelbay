@@ -18,27 +18,6 @@ import speech28Turbo from './speech-2-8-turbo'
 import music30 from './music-3-0'
 import music26 from './music-2-6'
 
-export {
-  minimaxM4,
-  minimaxM4Highspeed,
-  deepseekFlash,
-  minimaxM3,
-  minimaxM31Flash,
-  minimaxM27,
-  image01,
-  image01Live,
-  minimaxH3Image,
-  minimaxH3ImageHighspeed,
-  minimaxH3,
-  minimaxH3Highspeed,
-  minimaxH3Lite,
-  minimaxH3Max,
-  speech28Hd,
-  speech28Turbo,
-  music30,
-  music26,
-}
-
 export const all: ModelDeclaration[] = [
   minimaxM3,
   minimaxM31Flash,

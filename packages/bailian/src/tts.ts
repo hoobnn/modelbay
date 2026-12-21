@@ -8,7 +8,6 @@
  */
 import {
   ProviderError,
-  redact,
   selectDefaultModel,
   type ProviderOutput,
   type ProviderUsage,
@@ -524,11 +523,6 @@ export function parseUsage(data: Json): ProviderUsage {
   if (typeof u.characters === 'number') out.characters = u.characters
   if (typeof u.duration === 'number') out.seconds = u.duration
   return out
-}
-
-/** Keep only safe, redacted fields from a raw upstream body (for logs / cause). */
-export function safeDetail(value: unknown): string {
-  return redact(JSON.stringify(value ?? {}).slice(0, 1000))
 }
 
 /** Iterate `output.choices[].message.content[]` plain objects. */

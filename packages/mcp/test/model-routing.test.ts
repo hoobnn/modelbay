@@ -3,11 +3,11 @@
  * 确认路由层统一补默认模型、统一去掉 `渠道:` 前缀。
  */
 import { readFileSync } from 'node:fs'
-import { createAdapterContext } from '@modelbay/core'
-import type { PlatformAdapter } from '@modelbay/core'
-import { arkAdapter } from '@modelbay/ark'
-import { bailianAdapter } from '@modelbay/bailian'
-import { doubaoAdapter } from '@modelbay/doubao-speech'
+import { createAdapterContext } from 'modelbay'
+import type { PlatformAdapter } from 'modelbay'
+import { arkAdapter } from 'modelbay/ark'
+import { bailianAdapter } from 'modelbay/bailian'
+import { doubaoAdapter } from 'modelbay/doubao-speech'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { generateTools } from '../src/generate'
 import { createHandlers } from '../src/routing'

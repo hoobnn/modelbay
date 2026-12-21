@@ -65,12 +65,7 @@ import {
   synthesizeMinimaxTts,
   ttsModels,
 } from './tts'
-import {
-  BAILIAN_NATIVE_OPERATIONS,
-  nativeOperationSchemas,
-  runBailianNative,
-  VIDEO_SYNTHESIS_PATH,
-} from './native'
+import { BAILIAN_NATIVE_OPERATIONS, runBailianNative, VIDEO_SYNTHESIS_PATH } from './native'
 
 const GENERATION = '/api/v1/services/aigc/multimodal-generation/generation'
 const TASKS = '/api/v1/tasks'
@@ -250,7 +245,7 @@ export async function uploadAsset(
 
 /** Encode an image AssetRef as a data URL for `text.chat` / `image.generate`. */
 export function inlineImage(ctx: AdapterContext, ref: AssetRef): Promise<string> {
-  return imageDataUrl({ files: { read: (r) => readAsset(ctx, r) } }, ref, {
+  return imageDataUrl((image) => readAsset(ctx, image), ref, {
     accept: (mime) => mime.startsWith('image/'),
     badMime: '参考资产必须是图片',
     maxBytes: 10 * 1024 * 1024,
@@ -838,13 +833,9 @@ export function createBailianAdapter(
               }
               return body
             },
-            fetch: async (_url, init) => {
+            post: async (body) => {
               return requireSseDone(
-                await requestResponse(
-                  ctx,
-                  '/compatible-mode/v1/chat/completions',
-                  String(init?.body),
-                ),
+                await requestResponse(ctx, '/compatible-mode/v1/chat/completions', body),
                 () =>
                   new ProviderError('unknown', '百炼回答不完整或未收到 [DONE]；请勿自动重新提交'),
               )
@@ -1184,9 +1175,6 @@ export function createBailianAdapter(
   }
   return defineAdapter(adapter)
 }
-
-/** Native operation parameter schemas, re-exported for the MCP generator. */
-export { nativeOperationSchemas }
 
 /** Capabilities that need the Node-only `modelbay/bailian/node` subpath. */
 export const NODE_ONLY_CAPABILITIES = ['image.edit', 'image.process'] as const

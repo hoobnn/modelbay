@@ -9,6 +9,7 @@
  * 官方文档里查不到的字段、适配器没实现的能力不在这里出现。
  */
 import type { ToolSpec } from '@modelbay/core'
+import { nullable, nullableArray, toolHelp } from '@modelbay/shared'
 import {
   mapCloneVoice,
   mapDesignVoice,
@@ -18,11 +19,6 @@ import {
   mapTranslate,
   mapWordTable,
 } from './map'
-
-const optional = (schema: Record<string, unknown>) => ({
-  anyOf: [schema, { type: 'null' }],
-  default: null,
-})
 
 const string = { type: 'string' }
 
@@ -44,8 +40,8 @@ export const doubaoSpeechTools: ToolSpec[] = [
       properties: {
         speaker_id: string,
         audio_file: string,
-        language: optional({ type: 'string', enum: ['zh', 'en'] }),
-        demo_text: optional(string),
+        language: nullable({ type: 'string', enum: ['zh', 'en'] }),
+        demo_text: nullable(string),
       },
       required: ['speaker_id', 'audio_file'],
     },
@@ -98,7 +94,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
         format: { type: 'string', enum: ['mp3', 'wav'], default: 'mp3' },
         sample_rate: { type: 'integer', default: 24000 },
         model: string,
-        out_dir: optional(string),
+        out_dir: nullable(string),
       },
       required: ['prompt'],
     },
@@ -123,18 +119,18 @@ export const doubaoSpeechTools: ToolSpec[] = [
       type: 'object',
       title: 'generate_podcastArguments',
       properties: {
-        text: optional(string),
-        url: optional(string),
-        topic: optional(string),
-        dialogue: optional({
+        text: nullable(string),
+        url: nullable(string),
+        topic: nullable(string),
+        dialogue: nullable({
           type: 'array',
           items: { type: 'object', additionalProperties: true },
         }),
-        speakers: optional({ type: 'array', items: string }),
+        speakers: nullableArray('string'),
         script_only: { type: 'boolean', default: false },
         format: { type: 'string', enum: ['mp3', 'pcm', 'aac', 'ogg_opus'], default: 'mp3' },
-        parameters: optional({ type: 'object', additionalProperties: true }),
-        out_dir: optional(string),
+        parameters: nullable('object'),
+        out_dir: nullable(string),
       },
     },
   },
@@ -151,20 +147,11 @@ export const doubaoSpeechTools: ToolSpec[] = [
       title: 'get_speech_usage_examplesArguments',
       properties: {
         product: { type: 'string', default: 'audio' },
-        category: optional(string),
+        category: nullable(string),
       },
     },
   },
-  {
-    name: 'get_tool_help',
-    description: '按工具名读取完整用法、模型限制与示例，不联网、不计费。',
-    inputSchema: {
-      type: 'object',
-      title: 'get_tool_helpArguments',
-      properties: { tool: { type: 'string' } },
-      required: ['tool'],
-    },
-  },
+  toolHelp(),
   {
     name: 'interpret_audio',
     summary: '对本地音频做同声传译，输出双语字幕或译文语音，按同传服务计费。',
@@ -182,8 +169,8 @@ export const doubaoSpeechTools: ToolSpec[] = [
         source_language: string,
         target_language: string,
         mode: { type: 'string', enum: ['s2t', 's2s'], default: 's2t' },
-        hotwords: optional({ type: 'array', items: string }),
-        glossary: optional({ type: 'object', additionalProperties: true }),
+        hotwords: nullableArray('string'),
+        glossary: nullable('object'),
         output_format: { type: 'string', enum: ['pcm', 'ogg_opus'], default: 'pcm' },
       },
       required: ['audio', 'source_language', 'target_language'],
@@ -212,7 +199,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
       properties: {
         action: string,
         parameters: { type: 'object', additionalProperties: true },
-        content: optional(string),
+        content: nullable(string),
       },
       required: ['action', 'parameters'],
     },
@@ -231,7 +218,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
       properties: {
         action: string,
         parameters: { type: 'object', additionalProperties: true },
-        version: optional(string),
+        version: nullable(string),
       },
       required: ['action', 'parameters'],
     },
@@ -252,11 +239,11 @@ export const doubaoSpeechTools: ToolSpec[] = [
       title: 'speech_raw_requestArguments',
       properties: {
         product: { type: 'string', enum: ['asr_stream', 'asr_websocket', 'http'] },
-        request: optional({ type: 'object', additionalProperties: true }),
-        path: optional(string),
-        audio: optional(string),
-        mode: optional({ type: 'string', enum: ['realtime', 'sentence'] }),
-        resource_id: optional(string),
+        request: nullable('object'),
+        path: nullable(string),
+        audio: nullable(string),
+        mode: nullable({ type: 'string', enum: ['realtime', 'sentence'] }),
+        resource_id: nullable(string),
       },
       required: ['product'],
     },
@@ -277,9 +264,9 @@ export const doubaoSpeechTools: ToolSpec[] = [
       title: 'speech_to_textArguments',
       properties: {
         audio: string,
-        language: optional(string),
-        hotwords: optional({ type: 'array', items: string }),
-        context: optional(string),
+        language: nullable(string),
+        hotwords: nullableArray('string'),
+        context: nullable(string),
         utterances: { type: 'boolean', default: true },
         itn: { type: 'boolean', default: true },
         punc: { type: 'boolean', default: true },
@@ -305,18 +292,18 @@ export const doubaoSpeechTools: ToolSpec[] = [
       type: 'object',
       title: 'summarize_meetingArguments',
       properties: {
-        file_url: optional(string),
-        task_id: optional(string),
+        file_url: nullable(string),
+        task_id: nullable(string),
         language: { type: 'string', enum: ['zh_cn', 'en_us'], default: 'zh_cn' },
         file_type: { type: 'string', enum: ['audio', 'video'], default: 'audio' },
         summary: { type: 'boolean', default: true },
         chapters: { type: 'boolean', default: false },
         todos: { type: 'boolean', default: false },
         qa: { type: 'boolean', default: false },
-        translate_to: optional({ type: 'string', enum: ['zh_cn', 'en_us'] }),
+        translate_to: nullable({ type: 'string', enum: ['zh_cn', 'en_us'] }),
         speakers: { type: 'boolean', default: true },
         speaker_count: { type: 'integer', minimum: 0 },
-        hotwords: optional({ type: 'array', items: string }),
+        hotwords: nullableArray('string'),
         word_timestamps: { type: 'boolean', default: false },
         bundle_billing: { type: 'boolean', default: false },
       },
@@ -338,15 +325,15 @@ export const doubaoSpeechTools: ToolSpec[] = [
       properties: {
         text: string,
         voice: string,
-        instructions: optional(string),
-        language: optional(string),
+        instructions: nullable(string),
+        language: nullable(string),
         speech_rate: { type: 'integer', minimum: -50, maximum: 100 },
         loudness_rate: { type: 'integer', minimum: -50, maximum: 100 },
         pitch: { type: 'integer', minimum: -12, maximum: 12 },
         format: { type: 'string', enum: ['mp3', 'wav'], default: 'mp3' },
         sample_rate: { type: 'integer', default: 24000 },
-        model: optional(string),
-        out_dir: optional(string),
+        model: nullable(string),
+        out_dir: nullable(string),
       },
       required: ['text'],
     },
@@ -367,9 +354,9 @@ export const doubaoSpeechTools: ToolSpec[] = [
       properties: {
         texts: { type: 'array', items: string },
         target_language: string,
-        source_language: optional(string),
-        glossary: optional({ type: 'object', additionalProperties: true }),
-        glossary_table_id: optional(string),
+        source_language: nullable(string),
+        glossary: nullable('object'),
+        glossary_table_id: nullable(string),
       },
       required: ['texts', 'target_language'],
     },

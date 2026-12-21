@@ -82,7 +82,7 @@ async function toInput(request: AdapterRequest<'text.chat'>, ctx: AdapterContext
   return items
 }
 
-export async function responsesBody(
+async function responsesBody(
   request: AdapterRequest<'text.chat'>,
   ctx: AdapterContext,
   model?: ModelDeclaration,
@@ -134,7 +134,7 @@ export async function responsesBody(
 }
 
 /** Read incrementally, accepting keep-alive comments and arbitrary byte boundaries. */
-export async function terminalResponse(response: Response, ctx: AdapterContext): Promise<Json> {
+async function terminalResponse(response: Response, ctx: AdapterContext): Promise<Json> {
   if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream'))
     unknown('DeepSeek Responses 未返回 SSE 数据')
   let terminal: Json | undefined

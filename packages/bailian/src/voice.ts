@@ -58,12 +58,7 @@ export function voiceTargets(declarations: readonly ModelDeclaration[]): VoiceTa
 
 export const VOICE_KINDS = ['enrollment', 'cosyvoice', 'clone', 'design'] as const
 export const CLONE_AUDIO_LIMIT = 10 * 1024 * 1024
-export const CLONE_AUDIO_MIME: Record<string, string> = {
-  wav: 'audio/wav',
-  mp3: 'audio/mpeg',
-  m4a: 'audio/mp4',
-}
-export const CLONE_DATA_MIME = [
+const CLONE_DATA_MIME = [
   'audio/wav',
   'audio/x-wav',
   'audio/mpeg',

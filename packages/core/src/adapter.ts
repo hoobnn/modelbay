@@ -11,6 +11,7 @@ import type {
   SubmissionRecord,
   SubmitResult,
 } from './provider'
+import { NAMESPACED_ID } from './ids'
 import type { ModelExecutor } from './execution'
 import type { ModelDeclaration } from './declarations'
 import type { AssetRef } from './ports'
@@ -79,10 +80,8 @@ export interface PlatformAdapter {
   nodeOnly?: string[]
 }
 
-const NAMESPACED = /^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9.-]*$/
-
 export function defineAdapter(def: PlatformAdapter): PlatformAdapter {
-  if (!NAMESPACED.test(def.id)) throw new Error(`Adapter id ${def.id} 应为 vendor/name`)
+  if (!NAMESPACED_ID.test(def.id)) throw new Error(`Adapter id ${def.id} 应为 vendor/name`)
   if (def.channels.length === 0) throw new Error(`Adapter ${def.id} 至少要有一个渠道`)
   const ids = new Set<string>()
   for (const model of def.models) {
@@ -94,22 +93,9 @@ export function defineAdapter(def: PlatformAdapter): PlatformAdapter {
   return def
 }
 
-export interface AdapterContextOptions {
-  /** Per-context operation overrides, shared by all selected channels. */
-  executor?: Partial<ModelExecutor>
+export interface AdapterContextOptions extends Partial<Omit<AdapterContext, 'fetch' | 'secret'>> {
   fetchImpl?: typeof fetch
   secrets?: Record<string, string>
-  signal?: AbortSignal
-  hooks?: ModelbayHooks
-  assets?: AssetSource
-  jobs?: JobStore
-  log?(message: string, data?: Record<string, unknown>): void
-  settings?: Record<string, unknown>
-  stream?(delta: { text: string }): void
-  files?: { read(ref: AssetRef): Promise<LoadedFile> }
-  idempotencyKey?: string
-  submission?: SubmissionRecord
-  socket?(url: string, headers: Record<string, string>): Promise<ProviderSocket>
 }
 
 export function createAdapterContext(options: AdapterContextOptions = {}): AdapterContext {

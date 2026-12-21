@@ -65,19 +65,14 @@ export function requireSseDone(
   })
 }
 
-export interface ChatOptions extends Omit<
-  ChatExecution,
-  'signal' | 'onText' | 'post' | 'protocol'
-> {
+export interface ChatOptions extends Omit<ChatExecution, 'signal' | 'onText' | 'protocol'> {
   ctx: Pick<AdapterContext, 'signal' | 'stream' | 'executor'>
   protocol?: ChatExecution['protocol']
-  fetch: typeof globalThis.fetch
 }
 
 /** Bind authentication and route before selecting a chat implementation. */
 export function chatCompletion(options: ChatOptions) {
-  const { ctx, fetch, input, protocol = 'chat-completions', ...request } = options
-  const path = protocol === 'responses' ? '/responses' : '/chat/completions'
+  const { ctx, input, protocol = 'chat-completions', ...request } = options
   return executeChat(ctx, {
     ...request,
     protocol,
@@ -87,6 +82,5 @@ export function chatCompletion(options: ChatOptions) {
         : input,
     signal: ctx.signal,
     onText: ctx.stream,
-    post: (body) => fetch(request.baseURL + path, { method: 'POST', body }),
   })
 }

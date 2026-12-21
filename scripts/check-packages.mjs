@@ -68,8 +68,14 @@ for (const name of readdirSync(packagesDir).sort()) {
   if (pkg.repository?.directory !== `packages/${name}` || !pkg.repository?.url) {
     problems.push(`${pkg.name}: repository.url / repository.directory 缺失或不匹配`)
   }
-  const runtimeDeps = { ...pkg.dependencies, ...pkg.peerDependencies, ...pkg.optionalDependencies }
-  for (const dep of Object.keys(runtimeDeps)) {
+  // 只有 modelbay 在打包阶段需要内部包。CLI 和 MCP 的测试也通过公开入口接入。
+  const deps = {
+    ...pkg.dependencies,
+    ...pkg.peerDependencies,
+    ...pkg.optionalDependencies,
+    ...(pkg.name === 'modelbay' ? {} : pkg.devDependencies),
+  }
+  for (const dep of Object.keys(deps)) {
     if (privateNames.has(dep)) problems.push(`${pkg.name}: 依赖了不发布的内部包 ${dep}`)
   }
   for (const spec of privateImports(dir)) {

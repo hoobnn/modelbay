@@ -1,58 +1,16 @@
 /**
  * 百炼 MCP 按渠道选适配器：`bailian-plan:` 前缀、只在套餐里的模型、只配套餐 key 时走 Token Plan。
  */
-import { createAdapterContext, readSecrets } from '@modelbay/core'
+import { planHandlers } from './handlers'
 import { describe, expect, it } from 'vite-plus/test'
-import { createMcpAssetSource } from '../src/assets'
-import { generateTools } from '../src/generate'
-import { effectiveChannel } from '../src/launch'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
-import { platformOf } from './fixtures'
 
 const PLAN = 'https://token-plan.cn-beijing.maas.aliyuncs.com/'
 
 function handlersWith(env: Record<string, string>, replies: Record<string, unknown>[] = []) {
-  const platform = platformOf('bailian')
-  const adapters = platform.createAdapters()
-  const adapter = adapters.find((item) => item.channels.includes(platform.primaryChannel))!
-  const captured: Array<{ url: string; auth: string | null; model: unknown }> = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    captured.push({
-      url: String(url),
-      auth: new Headers(init?.headers).get('authorization'),
-      model: JSON.parse(String(init?.body ?? '{}')).model,
-    })
+  return planHandlers('bailian', env, () => {
     const reply = replies.shift()
-    if (reply) return Response.json(reply)
-    return new Response(
-      'data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n',
-      { headers: { 'Content-Type': 'text/event-stream' } },
-    )
-  }) as typeof fetch
-  const channel = effectiveChannel(platform, (name) => Boolean(env[name]))
-  const handlers = createHandlers({
-    set: generateTools(platform, {
-      adapter,
-      channel,
-      channels: Object.entries(platform.channelSecrets ?? {})
-        .filter(([, keys]) => keys.some((name) => env[name]))
-        .map(([id]) => id),
-    }),
-    adapter,
-    adapters,
-    ...(platform.channelSecrets ? { channelSecrets: platform.channelSecrets } : {}),
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, env),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: channel,
-    serverInfo: { name: 'test', version: '0.0.0' },
+    return reply ? Response.json(reply) : undefined
   })
-  return { handlers, captured }
 }
 
 const BOTH = { BAILIAN_API_KEY: 'api-key', BAILIAN_TOKEN_PLAN_API_KEY: 'plan-key' }

@@ -2,46 +2,14 @@
  * 方舟 MCP 工具 → 真实适配器（注入 fetch，不联网）：
  * 断言需要平台换算的参数确实落进上游请求体（thinking、size、fast、watermark 等）。
  */
+import { recordedHandlers } from './handlers'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAdapterContext, readSecrets } from '@modelbay/core'
 import { describe, expect, it } from 'vite-plus/test'
-import { createMcpAssetSource } from '../src/assets'
-import { generateTools } from '../src/generate'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
-import { platformOf } from './fixtures'
 
-interface Captured {
-  url: string
-  body: Record<string, unknown>
-}
-
-function handlersWith(reply: (url: string) => Response) {
-  const platform = platformOf('ark')
-  const adapter = platform.createAdapters()[0]!
-  const captured: Captured[] = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
-    captured.push({ url: String(url), body })
-    return reply(String(url))
-  }) as typeof fetch
-  const handlers = createHandlers({
-    set: generateTools(platform, { adapter }),
-    adapter,
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, { ARK_API_KEY: 'k' }),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: platform.primaryChannel,
-    serverInfo: { name: 'test', version: '0.0.0' },
-  })
-  return { handlers, captured }
-}
+const handlersWith = (reply: (url: string) => Response) =>
+  recordedHandlers('ark', { ARK_API_KEY: 'k' }, reply)
 
 describe('方舟 generate_audio', () => {
   it('从声明派生四种任务的参数，翻配不强制传 prompt', async () => {

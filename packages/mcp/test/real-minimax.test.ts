@@ -2,53 +2,20 @@
  * MCP → 真实 MiniMax 适配器（注入 fetch，不联网）：
  * 断言每个已映射的工具参数都进了上游请求，改走 native 的工具能真正执行。
  */
+import { recordedHandlers, type Captured } from './handlers'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAdapterContext, readSecrets } from '@modelbay/core'
 import { describe, expect, it } from 'vite-plus/test'
-import { createMcpAssetSource } from '../src/assets'
 import { generateTools } from '../src/generate'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
 import { platformOf } from './fixtures'
-
-interface Captured {
-  url: string
-  method: string
-  body: Record<string, unknown>
-  form?: FormData
-}
 
 const json = (value: unknown) =>
   new Response(JSON.stringify(value), { headers: { 'Content-Type': 'application/json' } })
 const ok = { base_resp: { status_code: 0 } }
 
-function setup(reply: (url: string, method: string) => Response) {
-  const platform = platformOf('minimax')
-  const adapter = platform.createAdapters()[0]!
-  const captured: Captured[] = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
-    const form = init?.body instanceof FormData ? init.body : undefined
-    captured.push({ url: String(url), method: init?.method ?? 'GET', body, form })
-    return reply(String(url), init?.method ?? 'GET')
-  }) as typeof fetch
-  const handlers = createHandlers({
-    set: generateTools(platform, { adapter }),
-    adapter,
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, { MINIMAX_API_KEY: 'k' }),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: platform.primaryChannel,
-    serverInfo: { name: 'test', version: '0.0.0' },
-  })
-  return { handlers, captured }
-}
+const setup = (reply: (url: string, method: string) => Response) =>
+  recordedHandlers('minimax', { MINIMAX_API_KEY: 'k' }, reply)
 
 const bodyOf = (captured: Captured[], path: string) =>
   captured.find((c) => c.url.includes(path))?.body

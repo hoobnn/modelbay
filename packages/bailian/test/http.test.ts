@@ -4,129 +4,19 @@ import {
   API_KEY_NAMES,
   apiKey,
   apiKeySecrets,
-  asJson,
   baseUrl,
   DEFAULT_BASE_URL,
-  isJson,
-  readJson,
-  readText,
   remoteError,
   requestJson,
   requestMessages,
-  retryableFor,
   scrub,
-  send,
-  transportError,
-  withRetry,
 } from '../src/http'
-import { fakeContext, fixture, fixtureReply, httpResponse } from './helpers'
+import { fakeContext, fixture, fixtureReply } from './helpers'
 
-describe('JSON helpers and redaction', () => {
-  it('isJson / asJson', () => {
-    expect(isJson({})).toBe(true)
-    expect(isJson([])).toBe(false)
-    expect(isJson(null)).toBe(false)
-    expect(asJson(null)).toEqual({})
-    expect(asJson({ a: 1 })).toEqual({ a: 1 })
-  })
-
-  it('scrub removes known secrets and generic tokens', () => {
-    expect(scrub('key sk-abcdefgh is invalid', ['sk-abcdefgh'])).not.toContain('sk-abcdefgh')
-    expect(scrub('Bearer sk-longtoken', [])).toBe('Bearer <redacted>')
-  })
+it('scrub removes known secrets and generic tokens', () => {
+  expect(scrub('key sk-abcdefgh is invalid', ['sk-abcdefgh'])).not.toContain('sk-abcdefgh')
+  expect(scrub('Bearer sk-longtoken', [])).toBe('Bearer <redacted>')
 })
-
-describe('retry rules', () => {
-  it('GET can retry rate_limit / unavailable / timeout, POST never', () => {
-    expect(retryableFor('GET', 'rate_limit')).toBe(true)
-    expect(retryableFor('GET', 'unavailable')).toBe(true)
-    expect(retryableFor('GET', 'timeout')).toBe(true)
-    expect(retryableFor('GET', 'auth')).toBe(false)
-    expect(retryableFor('POST', 'rate_limit')).toBe(false)
-  })
-
-  it('withRetry marks POST gateway failures as outcome unknown', () => {
-    const error = new ProviderError('unavailable', 'gateway')
-    expect(withRetry(error, 'POST', 503).outcome).toBe('unknown')
-    expect(withRetry(error, 'GET', 503).outcome).toBeUndefined()
-    expect(withRetry(error, 'POST', 400).outcome).toBeUndefined()
-  })
-})
-
-describe('transportError', () => {
-  const messages = { cancelled: 'cancelled', network: 'network', timeout: 'timeout' }
-  it('abort -> cancelled with outcome unknown for POST', () => {
-    const controller = new AbortController()
-    controller.abort()
-    const error = transportError({ signal: controller.signal }, 'POST', new Error('x'), messages)
-    expect(error.code).toBe('cancelled')
-    expect(error.outcome).toBe('unknown')
-  })
-  it('TimeoutError -> timeout when messages declare one', () => {
-    const timeout = new Error('timeout')
-    timeout.name = 'TimeoutError'
-    const error = transportError({ signal: new AbortController().signal }, 'GET', timeout, messages)
-    expect(error.code).toBe('timeout')
-    expect(error.retryable).toBe(true)
-  })
-  it('plain network failure -> unavailable', () => {
-    const error = transportError(
-      { signal: new AbortController().signal },
-      'GET',
-      new Error('x'),
-      messages,
-    )
-    expect(error.code).toBe('unavailable')
-    expect(error.retryable).toBe(true)
-  })
-})
-
-describe('send / readText / readJson', () => {
-  const messages = { cancelled: 'cancelled', network: 'network' }
-  it('send passes method, headers, body and signal', async () => {
-    const { ctx, calls } = fakeContext([{ ok: true }])
-    await send(
-      ctx,
-      'https://example.com/x',
-      { method: 'POST', headers: { a: 'b' }, body: '{}' },
-      messages,
-    )
-    expect(calls()[0]?.url).toBe('https://example.com/x')
-    expect(calls()[0]?.method).toBe('POST')
-    expect(calls()[0]?.headers).toEqual({ a: 'b' })
-    expect(calls()[0]?.body).toEqual({})
-  })
-  it('send refuses an already-aborted signal', async () => {
-    const controller = new AbortController()
-    controller.abort()
-    const { ctx } = fakeContext([{ ok: true }], { signal: controller.signal })
-    await expect(send(ctx, 'https://x', { method: 'GET' }, messages)).rejects.toMatchObject({
-      code: 'cancelled',
-    })
-  })
-  it('send maps a fetch throw to a ProviderError', async () => {
-    const { ctx } = fakeContext([new Error('offline')])
-    await expect(send(ctx, 'https://x', { method: 'POST' }, messages)).rejects.toMatchObject({
-      code: 'unavailable',
-      outcome: 'unknown',
-    })
-  })
-  it('readText / readJson handle valid and invalid bodies', async () => {
-    const ctx = fakeContext().ctx
-    expect(await readJson(ctx, new Response('{"a":1}'), 'GET', messages)).toEqual({ a: 1 })
-    expect(await readJson(ctx, new Response('not-json'), 'GET', messages)).toBeNull()
-    expect(await readText(ctx, new Response('plain'), 'GET', messages)).toBe('plain')
-    await expect(
-      readText(
-        ctx,
-        { text: () => Promise.reject(new Error('boom')) } as unknown as Response,
-        'GET',
-        messages,
-      ),
-    ).rejects.toBeInstanceOf(ProviderError)
-  })
-})
-
 describe('apiKey / baseUrl / requestMessages', () => {
   it('apiKey throws auth when missing', () => {
     expect(() => apiKey(fakeContext([], { secrets: {} }).ctx)).toThrow(ProviderError)
@@ -248,7 +138,7 @@ describe('requestJson (recorded fixtures)', () => {
   })
 
   it('GET is retryable on a 503', async () => {
-    const { ctx } = fakeContext([httpResponse(503, { message: 'down' })])
+    const { ctx } = fakeContext([Response.json({ message: 'down' }, { status: 503 })])
     await expect(requestJson(ctx, '/api/v1/tasks/x')).rejects.toMatchObject({
       code: 'unavailable',
       retryable: true,

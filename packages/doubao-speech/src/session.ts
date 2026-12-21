@@ -6,8 +6,13 @@
  * 带不动 WebSocket，所以连接由宿主的 socket 工厂提供；没提供时用 `ws`（MIT，
  * 可选 peer 依赖）。
  */
-import { ProviderError, type RealtimeSession } from '@modelbay/core'
-import type { AdapterContext } from '@modelbay/core'
+import {
+  ProviderError,
+  type AdapterContext,
+  type RealtimeSession,
+  type ProviderSocket,
+} from '@modelbay/core'
+import { connectSpeechSocket } from '@modelbay/shared'
 import { API_KEY_NAMES, asJson, firstSecret, hasCredentials, type Json } from './http'
 
 export const REALTIME_DIALOGUE_PATH = '/api/v3/duplex/realtime/dialogue'
@@ -37,16 +42,11 @@ export interface RealtimeSessionConfig {
   mode?: RealtimeMode
 }
 
-/** A host-injected binary WebSocket factory (not part of `AdapterContext`). */
+/** A host-injected binary WebSocket factory. */
 export type RealtimeSocketFactory = (
   url: string,
   headers: Record<string, string>,
-) => Promise<{
-  logId?: string
-  send(data: Uint8Array): void
-  receive(): Promise<Uint8Array>
-  close(): void
-}>
+) => Promise<ProviderSocket>
 
 export interface RealtimeSessionHandle extends RealtimeSession {
   readonly id: string
@@ -231,11 +231,17 @@ export async function openRealtimeSession(
     ...config.headers,
     ...(key ? { 'X-Api-Key': key } : {}),
   }
-  const remote = socket ? await socket(url, headers) : await connectWithWs(url, headers)
-  remote.send(encoder.encode(JSON.stringify(event)))
-  const ack = parseRealtimeEvent(await remote.receive())
-  if (ack.type !== 'session.created')
-    throw new ProviderError('invalid_input', `session.create was rejected: ${ack.type}`)
+  const remote = await connectSpeechSocket(ctx, url, headers, '实时会话', socket)
+  let ack: Json
+  try {
+    remote.send(encoder.encode(JSON.stringify(event)))
+    ack = parseRealtimeEvent(await remote.receive())
+    if (ack.type !== 'session.created')
+      throw new ProviderError('invalid_input', `session.create was rejected: ${ack.type}`)
+  } catch (cause) {
+    remote.close()
+    throw cause
+  }
   let closed = false
   const acknowledged = ack.session && typeof ack.session === 'object' ? (ack.session as Json) : {}
   const wrapped: RealtimeSessionHandle = {
@@ -255,60 +261,4 @@ export async function openRealtimeSession(
     },
   }
   return wrapped
-}
-
-/**
- * 用 `ws` 建立连接。
- *
- * `ws` 是 Node 专属依赖（MIT），由集成方安装；没装时给出明确的错误。
- */
-async function connectWithWs(
-  url: string,
-  headers: Record<string, string>,
-): Promise<Awaited<ReturnType<RealtimeSocketFactory>>> {
-  let ws: typeof import('ws')
-  try {
-    ws = await import('ws')
-  } catch (cause) {
-    throw new ProviderError(
-      'unavailable',
-      '实时会话需要安装 ws（MIT，Node 专属依赖），或自行传入 socket 工厂',
-      { cause },
-    )
-  }
-  const socket = new ws.WebSocket(url, { headers })
-  const queue: Uint8Array[] = []
-  const waiters: Array<(frame: Uint8Array) => void> = []
-  let failure: Error | undefined
-  socket.on('message', (data: Buffer | ArrayBuffer | Buffer[]) => {
-    const bytes = Array.isArray(data)
-      ? Buffer.concat(data)
-      : Buffer.isBuffer(data)
-        ? data
-        : Buffer.from(data as ArrayBuffer)
-    const waiter = waiters.shift()
-    if (waiter) waiter(bytes)
-    else queue.push(bytes)
-  })
-  socket.on('error', (error: Error) => {
-    failure = error
-    for (const waiter of waiters.splice(0)) waiter(new Uint8Array())
-  })
-  socket.on('close', () => {
-    for (const waiter of waiters.splice(0)) waiter(new Uint8Array())
-  })
-  await new Promise<void>((resolve, reject) => {
-    socket.once('open', () => resolve())
-    socket.once('error', (error: Error) => reject(error))
-  })
-  return {
-    send: (data) => socket.send(data),
-    receive: async () => {
-      if (failure) throw failure
-      const next = queue.shift()
-      if (next) return next
-      return new Promise<Uint8Array>((resolve) => waiters.push(resolve))
-    },
-    close: () => socket.close(),
-  }
 }

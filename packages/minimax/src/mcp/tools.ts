@@ -6,6 +6,15 @@
  * 由 `@modelbay/mcp` 在运行时从 `ModelDeclaration` 派生，改声明就跟着变。
  */
 import { ProviderError, type ToolSpec } from '@modelbay/core'
+import {
+  getJobSchema,
+  listJobsSchema,
+  nullable,
+  nullableArray,
+  recoverJobSchema,
+  toolHelp,
+  videoSchema,
+} from '@modelbay/shared'
 
 /** 去掉适配器自己渠道的 `minimax:` 前缀（native 路由没有通用的 model 解析） */
 const channelModel = (model: unknown): string | undefined =>
@@ -93,19 +102,10 @@ export const minimaxTools: ToolSpec[] = [
       title: 'create_h3_context_ir_taskArguments',
       properties: {
         prompt: { type: 'string', default: '' },
-        content: {
-          anyOf: [
-            { type: 'array', items: { type: 'object', additionalProperties: true } },
-            { type: 'null' },
-          ],
-          default: null,
-        },
+        content: nullableArray('object'),
         duration: { type: 'integer' },
-        ratio: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        ratio: nullable('string'),
+        parameters: nullable('object'),
       },
     },
   },
@@ -126,14 +126,11 @@ export const minimaxTools: ToolSpec[] = [
       properties: {
         prompt: { type: 'string' },
         model: { type: 'string' },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        size: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        aspect_ratio: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        images: nullableArray('string'),
+        size: nullable('string'),
+        aspect_ratio: nullable('string'),
         // 面积档取值同 generate_image 的 resolution，由实现按声明校验
-        area: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        area: nullable('string'),
       },
       required: ['prompt'],
     },
@@ -171,68 +168,25 @@ export const minimaxTools: ToolSpec[] = [
       resolution: 'resolution',
       ratio: 'aspectRatio',
     },
-    inputSchema: {
-      type: 'object',
-      title: 'generate_videoArguments',
-      properties: {
-        prompt: { type: 'string', default: '' },
-        model: { type: 'string' },
-        first_frame: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        last_frame: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        reference_images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        reference_videos: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        reference_audios: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
+    inputSchema: videoSchema(
+      {
         duration: { type: 'integer' },
-        resolution: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        ratio: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
-        output_directory: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        resolution: nullable('string'),
+        ratio: nullable('string'),
       },
-    },
+      'output_directory',
+    ),
   },
   {
     name: 'get_job',
     description:
       '查本地任务；H3排队/运行时查询云端，完成即下载，wait最多90秒。支持采用外部提交的V2 task_id。\n' +
       '返回completed=false表示仍在进行；失败返回ok=false。同步媒体任务只读本地结果，补下载用recover_job。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'get_jobArguments',
-      properties: {
-        job_id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        task_id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
-        include_response: {
-          type: 'boolean',
-          default: false,
-          description: '返回原始响应，默认false',
-        },
-      },
-    },
+    inputSchema: getJobSchema({
+      include_response: { type: 'boolean', default: false, description: '返回原始响应，默认false' },
+    }),
   },
-  {
-    name: 'get_tool_help',
-    description: '按工具名读取完整用法、模型限制与示例，不联网、不计费。',
-    inputSchema: {
-      type: 'object',
-      title: 'get_tool_helpArguments',
-      properties: { tool: { type: 'string' } },
-      required: ['tool'],
-    },
-  },
+  toolHelp(),
   {
     name: 'list_capabilities',
     description: '列出本MCP已实现能力与官方来源，不联网；不是账号权限/模型在线可用性证明。',
@@ -242,14 +196,7 @@ export const minimaxTools: ToolSpec[] = [
     name: 'list_jobs',
     description:
       '列出本地任务，不联网；超时后按时间找回job_id。kind为video/image/speech/music/voice_clone/voice_design。',
-    inputSchema: {
-      type: 'object',
-      title: 'list_jobsArguments',
-      properties: {
-        limit: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
-        kind: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-      },
-    },
+    inputSchema: listJobsSchema(),
   },
   {
     name: 'list_video_tasks',
@@ -265,9 +212,9 @@ export const minimaxTools: ToolSpec[] = [
       properties: {
         page_num: { type: 'integer', default: 1 },
         page_size: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
-        status: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        model: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        task_type: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        status: nullable('string'),
+        model: nullable('string'),
+        task_type: nullable('string'),
       },
     },
   },
@@ -311,20 +258,9 @@ export const minimaxTools: ToolSpec[] = [
     description:
       '只修复交付，不重新生成。H3按原task_id刷新链接后下载；同步产物复用保存的URL/音频。\n' +
       '校验完好的文件跳过下载。无task_id的未知提交不重试；同步URL过期后可能无法恢复。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'recover_jobArguments',
-      properties: {
-        job_id: { type: 'string' },
-        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
-        include_response: {
-          type: 'boolean',
-          default: false,
-          description: '返回原始响应，默认false',
-        },
-      },
-      required: ['job_id'],
-    },
+    inputSchema: recoverJobSchema({
+      include_response: { type: 'boolean', default: false, description: '返回原始响应，默认false' },
+    }),
   },
   {
     name: 'regenerate_video',
@@ -341,18 +277,9 @@ export const minimaxTools: ToolSpec[] = [
       type: 'object',
       title: 'regenerate_videoArguments',
       properties: {
-        source_task_id: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        content: {
-          anyOf: [
-            { type: 'array', items: { type: 'object', additionalProperties: true } },
-            { type: 'null' },
-          ],
-          default: null,
-        },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        source_task_id: nullable('string'),
+        content: nullableArray('object'),
+        parameters: nullable('object'),
       },
     },
   },
@@ -375,13 +302,13 @@ export const minimaxTools: ToolSpec[] = [
         speed: { type: 'number', default: 1 },
         vol: { type: 'number', default: 1 },
         pitch: { type: 'integer', default: 0 },
-        emotion: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        emotion: nullable('string'),
         sample_rate: { type: 'integer', default: 32000 },
         bitrate: { type: 'integer', default: 128000 },
         channel: { type: 'integer', default: 1 },
         format: { type: 'string', default: 'mp3' },
         language_boost: { type: 'string', default: 'auto' },
-        output_directory: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        output_directory: nullable('string'),
       },
       required: ['text'],
     },
@@ -423,17 +350,11 @@ export const minimaxTools: ToolSpec[] = [
         aspect_ratio: { type: 'string' },
         n: { type: 'integer', default: 1 },
         prompt_optimizer: { type: 'boolean', default: false },
-        subject_reference: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
-        resolution: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        output_directory: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        subject_reference: nullable('string'),
+        images: nullableArray('string'),
+        resolution: nullable('string'),
+        output_directory: nullable('string'),
+        parameters: nullable('object'),
       },
       required: ['prompt'],
     },
@@ -497,7 +418,7 @@ export const minimaxTools: ToolSpec[] = [
       title: 'clone_voiceArguments',
       properties: {
         voice_id: { type: 'string' },
-        file: { anyOf: [{ type: 'string' }, { type: 'null' }], default: null },
+        file: nullable('string'),
         file_id: {
           anyOf: [{ type: 'string' }, { type: 'integer' }, { type: 'null' }],
           default: null,

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { imageDataUrl, responsesChat, compatibleChat } from '../src/chat'
+import { responsesChat, compatibleChat } from '../src/chat'
+import { imageDataUrl } from '../src/media'
 import type { TransportMessages } from '@modelbay/shared'
+import { responsesSse } from '../../../test/responses'
 import { fakeContext } from './helpers'
 
 const transport: TransportMessages = {
@@ -8,55 +10,11 @@ const transport: TransportMessages = {
   network: 'OpenAI 网络请求失败；生成提交结果未知，请勿直接重提',
 }
 
-function sse(frames: unknown[]): Response {
-  return new Response(frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join(''), {
-    headers: { 'Content-Type': 'text/event-stream' },
-  })
-}
-
-const responseFrames = (terminal = true) => [
-  { type: 'response.created', response: { id: 'r1', created_at: 1, model: 'gpt-6.1-sol' } },
-  {
-    type: 'response.output_item.added',
-    output_index: 0,
-    item: { id: 'm1', type: 'message', role: 'assistant', content: [] },
-  },
-  {
-    type: 'response.content_part.added',
-    item_id: 'm1',
-    output_index: 0,
-    content_index: 0,
-    part: { type: 'output_text', text: '', annotations: [] },
-  },
-  {
-    type: 'response.output_text.delta',
-    item_id: 'm1',
-    output_index: 0,
-    content_index: 0,
-    delta: 'hi',
-  },
-  ...(terminal
-    ? [
-        {
-          type: 'response.completed',
-          response: {
-            id: 'r1',
-            created_at: 1,
-            model: 'gpt-6.1-sol',
-            status: 'completed',
-            output: [],
-            usage: { input_tokens: 3, output_tokens: 1 },
-          },
-        },
-      ]
-    : []),
-]
-
 const input = { messages: [{ role: 'user' as const, content: 'hello' }], temperature: 0.7 }
 
 describe('responsesChat：官方渠道 /responses', () => {
   it('无状态请求带加密思考；temperature:false 时不发温度', async () => {
-    const { ctx, fetch, body } = fakeContext([sse(responseFrames())], {
+    const { ctx, fetch, body } = fakeContext([responsesSse()], {
       secret: { OPENAI_API_KEY: 'sk-k' },
     })
     const result = await responsesChat({
@@ -79,7 +37,7 @@ describe('responsesChat：官方渠道 /responses', () => {
   })
 
   it('声明允许温度时照常发送', async () => {
-    const { ctx, body } = fakeContext([sse(responseFrames())])
+    const { ctx, body } = fakeContext([responsesSse()])
     await responsesChat({
       ctx,
       model: 'm',
@@ -92,7 +50,7 @@ describe('responsesChat：官方渠道 /responses', () => {
   })
 
   it('没有结束事件的流保留 outcome: unknown', async () => {
-    const { ctx } = fakeContext([sse(responseFrames(false))])
+    const { ctx } = fakeContext([responsesSse(false)])
     await expect(
       responsesChat({ ctx, model: 'm', apiKey: 'k', label: 'OpenAI', input, messages: transport }),
     ).rejects.toMatchObject({ outcome: 'unknown', retryable: false })
@@ -116,7 +74,7 @@ describe('responsesChat：官方渠道 /responses', () => {
   it('HTTP 错误归类并脱敏密钥', async () => {
     const { ctx } = fakeContext([
       Response.json(
-        { error: { code: 'insufficient_quota', message: 'bad sk-secret' } },
+        { error: { code: 'insufficient_quota-KeyTest', message: 'bad KeyTest' } },
         { status: 429 },
       ),
     ])
@@ -124,12 +82,16 @@ describe('responsesChat：官方渠道 /responses', () => {
       responsesChat({
         ctx,
         model: 'm',
-        apiKey: 'sk-secret',
+        apiKey: 'KeyTest',
         label: 'OpenAI',
         input,
         messages: transport,
       }),
-    ).rejects.toMatchObject({ code: 'quota', message: 'bad [redacted]' })
+    ).rejects.toMatchObject({
+      code: 'quota',
+      message: 'bad [redacted]',
+      cause: { code: 'insufficient_quota-[redacted]' },
+    })
   })
 })
 
@@ -227,7 +189,7 @@ describe('当前模型与 Responses 原生参数', () => {
     ['gpt-6.1-terra', 'none'],
     ['gpt-6-luna', 'max'],
   ])('%s 的 %s 发到 reasoning.effort', async (model, effort) => {
-    const { ctx, body } = fakeContext([sse(responseFrames())])
+    const { ctx, body } = fakeContext([responsesSse()])
     await responsesChat({
       ctx,
       model,
@@ -259,7 +221,7 @@ describe('当前模型与 Responses 原生参数', () => {
   })
 
   it('原生参数保留，归一化模型、消息、工具与结构化输出不能被 extra 覆盖', async () => {
-    const { ctx, body } = fakeContext([sse(responseFrames())])
+    const { ctx, body } = fakeContext([responsesSse()])
     await responsesChat({
       ctx,
       model: 'gpt-6.1-sol',
@@ -308,7 +270,7 @@ describe('当前模型与 Responses 原生参数', () => {
   })
 
   it('显式存储和 previous_response_id 可用', async () => {
-    const { ctx, body } = fakeContext([sse(responseFrames())])
+    const { ctx, body } = fakeContext([responsesSse()])
     await responsesChat({
       ctx,
       model: 'gpt-6.1-sol',

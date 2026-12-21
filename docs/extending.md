@@ -62,7 +62,7 @@
 6. 在 `packages/modelbay` 里登记：
    - `src/platforms.ts` 的 `PLATFORMS` 加一行；
    - `src/index.ts` 加命名空间再导出；
-   - `src/platform/<平台>.ts`（有 Node 扩展的再加 `<平台>-node.ts`）一行再导出，在 `vite.config.ts` 的 `entries` 和 `package.json` 的 `exports` 里登记 `./<平台>`（和 `./<平台>/node`）；
+   - `src/platform/<平台>.ts`（有 Node 扩展的再加 `<平台>-node.ts`）一行再导出，在 `package.json` 的 `exports` 里登记 `./<平台>`（和 `./<平台>/node`）；
    - `package.json` 的 `devDependencies` 加 `"@modelbay/<平台>": "workspace:*"`，平台包的第三方依赖并到 `modelbay` 的 `dependencies` / 可选 peer；
    - 有 Node 扩展的，在 `src/node.ts` 的 `NODE_LOADERS` 加一行。
    - 平台包本身的 `package.json` 标 `"private": true`，不单独发布。

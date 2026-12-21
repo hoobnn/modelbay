@@ -1,13 +1,28 @@
 /** 测试用的伪造声明 / 适配器 / 盘点读取器。test/ 目录不计入覆盖率。 */
 import { readFileSync } from 'node:fs'
-import { createAdapterContext } from '@modelbay/core'
-import type { ModelDeclaration, PlatformAdapter, SubmitResult } from '@modelbay/core'
-import type { PlatformDescriptor } from '@modelbay/core'
+import {
+  ark,
+  bailian,
+  doubaoSpeech,
+  minimax,
+  createAdapterContext,
+  type ModelDeclaration,
+  type PlatformAdapter,
+  type SubmitResult,
+  type PlatformDescriptor,
+} from 'modelbay'
 import { resolvePlatform } from '../src/launch'
 
 /** 有 MCP 工具目录、并有工具清单快照可对照的平台。 */
 export const MCP_KEYS = ['ark', 'minimax', 'bailian', 'doubao-speech'] as const
 export type McpKey = (typeof MCP_KEYS)[number]
+
+export const ADAPTERS: Record<McpKey, PlatformAdapter> = {
+  ark: ark.arkAdapter,
+  minimax: minimax.minimaxAdapter,
+  bailian: bailian.bailianAdapter,
+  'doubao-speech': doubaoSpeech.doubaoAdapter,
+}
 
 /** 按平台键取注册表里的描述对象。 */
 export function platformOf(key: string): PlatformDescriptor {

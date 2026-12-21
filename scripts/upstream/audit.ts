@@ -15,7 +15,7 @@
  */
 import { dates, parseRows, plainText, type Row, tokens } from './markdown'
 
-export type PageRole = 'list' | 'deprecation' | 'reference'
+type PageRole = 'list' | 'deprecation' | 'reference'
 
 export interface Snapshot {
   url: string
@@ -27,12 +27,7 @@ export interface Snapshot {
   contextDates?: string[]
 }
 
-export type LifecycleStatus =
-  | 'active'
-  | 'superseded'
-  | 'sunsetting'
-  | 'closed-to-new-accounts'
-  | 'retired'
+type LifecycleStatus = 'active' | 'superseded' | 'sunsetting' | 'closed-to-new-accounts' | 'retired'
 
 export interface DeclaredModel {
   canonicalId: string
@@ -50,7 +45,7 @@ export interface DeclaredModel {
   sources: string[]
 }
 
-export interface Evidence {
+interface Evidence {
   url: string
   section: string
   quote: string
@@ -201,7 +196,7 @@ function scopeDates(rows: Row[], row: Row, isModelId: (token: string) => boolean
  *
  * 前缀只取开头那段连续字母，所以带数字的系列要写 `hyper` 而不是 `hyper3d`。
  */
-export function candidatePrefixes(input: AuditInput): Set<string> {
+function candidatePrefixes(input: AuditInput): Set<string> {
   const prefixes = new Set<string>(input.prefixes?.map(lower) ?? [])
   for (const model of input.declared) {
     for (const ref of model.channels) {

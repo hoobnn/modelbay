@@ -191,7 +191,7 @@ export function deriveModelParameterPart(
  * 这样任何模型能接受的值都不会被挡掉；分辨率、画幅、素材要求这类各模型不同的取值
  * 放在工具说明里逐模型列出。
  */
-export function deriveParamProperties(
+function deriveParamProperties(
   models: readonly ModelDeclaration[],
   capability: string,
   modelParams: Record<string, ModelParamKind> | undefined,
@@ -229,7 +229,7 @@ export function deriveParamProperties(
  * 生成工具说明里的模型清单：每个模型一行，写它的上限和生命周期提示。
  * 内容全部来自声明，改声明这段文字就跟着变。
  */
-export function deriveModelDetails(
+function deriveModelDetails(
   models: readonly ModelDeclaration[],
   capability: string,
   nativeOp?: string,

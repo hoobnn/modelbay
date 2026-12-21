@@ -14,9 +14,10 @@
  *
  * The frame codec below follows the official binary WebSocket protocol.
  */
-import { gunzipSync, gzipSync } from 'node:zlib'
-import { ProviderError, type AdapterContext } from '@modelbay/core'
-import { firstSecret, type Json } from '../http'
+import { ProviderError, type AdapterContext, type RealtimeSession } from '@modelbay/core'
+import { connectSpeechSocket } from '@modelbay/shared'
+import { asrFrame, pcmSegments, readAsrPayload } from '@modelbay/shared/node'
+import { asJson, firstSecret, type Json } from '../http'
 import { readPcm, type PcmAudio } from './pcm'
 
 /** 流式输入、边发边返回的双向流式接口。 */
@@ -41,14 +42,7 @@ export interface AsrFrame {
 
 /** Serialize a frame: 12-byte header followed by gzip-compressed payload. */
 export function encodeAsrFrame(frame: AsrFrame): Uint8Array {
-  const compressed = gzipSync(Buffer.from(frame.payload))
-  const header = Buffer.alloc(12)
-  header[0] = 0x11
-  header[1] = (frame.type << 4) | (frame.sequence < 0 ? 3 : 1)
-  header[2] = frame.type === 1 ? 0x11 : 0x01
-  header.writeInt32BE(frame.sequence, 4)
-  header.writeUInt32BE(compressed.length, 8)
-  return new Uint8Array(Buffer.concat([header, compressed]))
+  return new Uint8Array(asrFrame(frame.type, frame.sequence, frame.payload))
 }
 
 export interface DecodedAsrFrame {
@@ -93,18 +87,11 @@ export function decodeAsrFrame(bytes: Uint8Array): DecodedAsrFrame {
     )
   }
   if (type !== 9) throw invalid()
-  if (data.length < offset + 4) throw invalid()
-  const size = data.readUInt32BE(offset)
-  offset += 4
-  if (offset + size !== data.length) throw invalid()
-  let body = data.subarray(offset)
-  if ((data[2]! & 15) === 1) body = gunzipSync(body, { maxOutputLength: 8 * 1024 * 1024 })
-  if (data[2]! >> 4 !== 1) throw invalid()
   return {
     // 结束包：标志位 0x2，或者序号为负。
     final: Boolean(flags & 2) || (sequence !== null && sequence < 0),
     type,
-    data: JSON.parse(body.toString()) as Record<string, unknown>,
+    data: readAsrPayload(data, offset, invalid) as Json,
   }
 }
 
@@ -130,11 +117,7 @@ const ASR_MODES: Record<AsrMode, { path: string; enableNonStream: boolean }> = {
 /** 宿主注入的二进制 WebSocket 工厂。 */
 export type AsrSocketFactory = (url: string, headers: Record<string, string>) => Promise<AsrSocket>
 
-export interface AsrSocket {
-  send(data: Uint8Array): void
-  receive(): Promise<Uint8Array>
-  close(): void
-}
+export type AsrSocket = RealtimeSession
 
 /** 建连用的请求头。 */
 export function asrHeaders(
@@ -219,16 +202,7 @@ export function asrPayload(
 /** 把 PCM 切成官方建议的音频片（默认 200ms 一片）。 */
 export function asrSegments(pcm: PcmAudio, options: { segmentMs?: number } = {}): Uint8Array[] {
   const segmentMs = options.segmentMs ?? ASR_SEGMENT_MS
-  const frameSize = (pcm.channel * pcm.bits) / 8
-  if (!pcm.data.length) throw new ProviderError('invalid_input', '识别音频为空')
-  if (pcm.data.length % frameSize !== 0)
-    throw new ProviderError('invalid_input', 'PCM 未按采样帧对齐')
-  const bytesPerSegment = Math.max(frameSize, Math.round((pcm.rate * segmentMs) / 1000) * frameSize)
-  const segments: Uint8Array[] = []
-  for (let offset = 0; offset < pcm.data.length; offset += bytesPerSegment) {
-    segments.push(pcm.data.subarray(offset, Math.min(offset + bytesPerSegment, pcm.data.length)))
-  }
-  return segments
+  return pcmSegments(pcm, segmentMs)
 }
 
 /** 从服务端的响应里取识别文本。 */
@@ -263,7 +237,7 @@ export async function transcribeStream(
     enableNonStream: config.enableNonStream,
   })
   const segments = asrSegments(pcm, { segmentMs: options.segmentMs })
-  const remote = socket ? await socket(url, headers) : await connectWithWs(url, headers)
+  const remote = await connectSpeechSocket(ctx, url, headers, '流式识别', socket)
 
   const messages: Json[] = []
   let text = ''
@@ -309,63 +283,6 @@ export async function transcribeStream(
   }
   if (!text) throw new ProviderError('unknown', '流式识别没有返回识别结果', { outcome: 'unknown' })
   return { text, response, messages, requestId, logId: null }
-}
-
-/**
- * 用 `ws` 建立连接。
- *
- * `ws` 是 Node 专属依赖（MIT），由集成方安装；没装时给出明确的错误。
- */
-async function connectWithWs(url: string, headers: Record<string, string>): Promise<AsrSocket> {
-  let ws: typeof import('ws')
-  try {
-    ws = await import('ws')
-  } catch (cause) {
-    throw new ProviderError(
-      'unavailable',
-      '流式识别需要安装 ws（MIT，Node 专属依赖），或自行传入 socket 工厂',
-      { cause },
-    )
-  }
-  const socket = new ws.WebSocket(url, { headers })
-  const queue: Uint8Array[] = []
-  const waiters: Array<(frame: Uint8Array) => void> = []
-  let failure: Error | undefined
-  socket.on('message', (data: Buffer | ArrayBuffer | Buffer[]) => {
-    const bytes = Array.isArray(data)
-      ? Buffer.concat(data)
-      : Buffer.isBuffer(data)
-        ? data
-        : Buffer.from(data as ArrayBuffer)
-    const waiter = waiters.shift()
-    if (waiter) waiter(new Uint8Array(bytes))
-    else queue.push(new Uint8Array(bytes))
-  })
-  socket.on('error', (error: Error) => {
-    failure = error
-    for (const waiter of waiters.splice(0)) waiter(new Uint8Array())
-  })
-  socket.on('close', () => {
-    for (const waiter of waiters.splice(0)) waiter(new Uint8Array())
-  })
-  await new Promise<void>((resolve, reject) => {
-    socket.once('open', () => resolve())
-    socket.once('error', (error: Error) => reject(error))
-  })
-  return {
-    send: (data) => socket.send(data),
-    receive: async () => {
-      if (failure) throw failure
-      const next = queue.shift()
-      if (next) return next
-      return new Promise<Uint8Array>((resolve) => waiters.push(resolve))
-    },
-    close: () => socket.close(),
-  }
-}
-
-function asJson(value: unknown): Json {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {}
 }
 
 /**

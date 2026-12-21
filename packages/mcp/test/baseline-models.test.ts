@@ -6,19 +6,8 @@
  * 否则要么是漏声明，要么是代码里硬编码了一个没有声明的型号。
  */
 import { describe, expect, it } from 'vite-plus/test'
-import { arkAdapter } from '@modelbay/ark'
-import { bailianAdapter } from '@modelbay/bailian'
-import { doubaoAdapter } from '@modelbay/doubao-speech'
-import { minimaxAdapter } from '@modelbay/minimax'
-import type { ModelDeclaration, PlatformAdapter } from '@modelbay/core'
-import { readInventory, MCP_KEYS, type McpKey } from './fixtures'
-
-const ADAPTERS: Record<McpKey, PlatformAdapter> = {
-  ark: arkAdapter,
-  minimax: minimaxAdapter,
-  bailian: bailianAdapter,
-  'doubao-speech': doubaoAdapter,
-}
+import type { ModelDeclaration } from 'modelbay'
+import { ADAPTERS, readInventory, MCP_KEYS } from './fixtures'
 
 /** 一个模型 ID 是否能被声明解析：模型 ID、规范 ID 或任一别名。 */
 function resolves(declarations: readonly ModelDeclaration[], id: string): boolean {
@@ -55,7 +44,7 @@ describe('基线里的模型 ID 都有声明', () => {
   }
 
   it('MCP 独有的模型也有声明（不再藏在适配器代码里）', () => {
-    const bailian = bailianAdapter.models ?? []
+    const bailian = ADAPTERS.bailian.models ?? []
     // 只在 MCP 工具里出现的型号
     for (const id of [
       'z-image-turbo',
@@ -68,11 +57,11 @@ describe('基线里的模型 ID 都有声明', () => {
     ]) {
       expect(resolves(bailian, id), `百炼缺少 ${id} 的声明`).toBe(true)
     }
-    const minimax = minimaxAdapter.models ?? []
+    const minimax = ADAPTERS.minimax.models ?? []
     expect(resolves(minimax, 'music-2.6')).toBe(true)
-    const doubao = doubaoAdapter.models ?? []
+    const doubao = ADAPTERS['doubao-speech'].models ?? []
     expect(resolves(doubao, 'seed-tts-1.0')).toBe(true)
-    const ark = arkAdapter.models ?? []
+    const ark = ADAPTERS.ark.models ?? []
     expect(resolves(ark, 'doubao-embedding-vision')).toBe(true)
   })
 })

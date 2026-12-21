@@ -68,7 +68,7 @@ function boolField(field: number, value: boolean): number[] {
   return varintField(field, value ? 1 : 0)
 }
 
-export interface AstRequestMeta {
+interface AstRequestMeta {
   endpoint?: string
   appKey?: string
   appId?: string
@@ -78,7 +78,7 @@ export interface AstRequestMeta {
   sequence?: number
 }
 
-export interface AstUser {
+interface AstUser {
   uid?: string
   did?: string
   platform?: string
@@ -86,7 +86,7 @@ export interface AstUser {
   appVersion?: string
 }
 
-export interface AstAudio {
+interface AstAudio {
   data?: string
   url?: string
   urlType?: string
@@ -106,7 +106,7 @@ export interface AstCorpus {
   glossary?: { key: string; value: string }[]
 }
 
-export interface AstReqParams {
+interface AstReqParams {
   mode?: string
   sourceLanguage?: string
   targetLanguage?: string
@@ -440,14 +440,4 @@ export function decodeTranslateRequest(bytes: Uint8Array): TranslateRequestField
     },
     ...(firstNumber(fields, 7) !== undefined ? { denoise: firstNumber(fields, 7) === 1 } : {}),
   }
-}
-
-/** 文本转 bytes 的小工具（测试与日志用）。 */
-export function toBytes(text: string): Uint8Array {
-  return encoder.encode(text)
-}
-
-/** bytes 转文本。 */
-export function fromBytes(bytes: Uint8Array): string {
-  return decoder.decode(bytes)
 }

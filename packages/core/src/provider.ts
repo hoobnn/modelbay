@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { NAMESPACED_ID } from './ids'
 import type { AssetRef } from './ports'
+import type { RealtimeSession } from './capabilities'
 
 /** 模型能力。节点按能力选模型，Provider 声明每个模型支持哪些能力 */
 export const Capability = z.enum([
@@ -597,11 +598,8 @@ export interface LoadedFile {
 }
 
 /** 宿主裁剪域名权限的二进制 WebSocket；信号中止时自动关闭。 */
-export interface ProviderSocket {
+export interface ProviderSocket extends RealtimeSession {
   logId?: string
-  send(data: Uint8Array): void
-  receive(): Promise<Uint8Array>
-  close(): void
 }
 
 /** 宿主在发送前持久化的关联信息；requestId 不代表平台支持幂等。 */

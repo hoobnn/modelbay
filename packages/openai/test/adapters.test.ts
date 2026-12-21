@@ -7,50 +7,8 @@ import {
   openaiAdapter,
   openaiCompatibleAdapter,
 } from '../src/index'
-import { fakeContext, fixture, jsonResponse, type RecordedCall } from './helpers'
-
-function sse(frames: unknown[], done = false): Response {
-  const text =
-    frames.map((f) => `data: ${JSON.stringify(f)}\n\n`).join('') + (done ? 'data: [DONE]\n\n' : '')
-  return new Response(text, { headers: { 'Content-Type': 'text/event-stream' } })
-}
-
-/** Responses API 的最小成功流。 */
-function responsesStream(): Response {
-  return sse([
-    { type: 'response.created', response: { id: 'r1', created_at: 1, model: 'gpt-6.1-sol' } },
-    {
-      type: 'response.output_item.added',
-      output_index: 0,
-      item: { id: 'm1', type: 'message', role: 'assistant', content: [] },
-    },
-    {
-      type: 'response.content_part.added',
-      item_id: 'm1',
-      output_index: 0,
-      content_index: 0,
-      part: { type: 'output_text', text: '', annotations: [] },
-    },
-    {
-      type: 'response.output_text.delta',
-      item_id: 'm1',
-      output_index: 0,
-      content_index: 0,
-      delta: 'hi',
-    },
-    {
-      type: 'response.completed',
-      response: {
-        id: 'r1',
-        created_at: 1,
-        model: 'gpt-6.1-sol',
-        status: 'completed',
-        output: [],
-        usage: { input_tokens: 2, output_tokens: 1 },
-      },
-    },
-  ])
-}
+import { responsesSse, sse } from '../../../test/responses'
+import { fakeContext, fixture, jsonResponse } from './helpers'
 
 /** Chat Completions 流式应答，以 [DONE] 结束。 */
 function chatStream(): Response {
@@ -83,7 +41,7 @@ describe('适配器导出', () => {
 
 describe('openaiAdapter.submit：官方数据面', () => {
   it('文本对话走 /v1/responses（流式）并解析响应', async () => {
-    const { ctx, fetch } = fakeContext([responsesStream()], {
+    const { ctx, fetch } = fakeContext([responsesSse()], {
       secret: { OPENAI_API_KEY: 'sk-recorded-key' },
     })
     const result = await openaiAdapter.submit(request('text.chat'), ctx)
@@ -95,7 +53,7 @@ describe('openaiAdapter.submit：官方数据面', () => {
   })
 
   it('图片生成走 /v1/images/generations', async () => {
-    const recorded = fixture<RecordedCall>('image-success')
+    const recorded = fixture('image-success')
     const { ctx, fetch, body } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { OPENAI_API_KEY: 'k' },
     })
@@ -242,7 +200,7 @@ describe('openaiCompatibleAdapter：兼容渠道', () => {
 
 describe('native / poll', () => {
   it('listModels 走 /models 并归一化条目', async () => {
-    const recorded = fixture<RecordedCall>('model-list')
+    const recorded = fixture('model-list')
     const { ctx } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { OPENAI_API_KEY: 'k' },
     })

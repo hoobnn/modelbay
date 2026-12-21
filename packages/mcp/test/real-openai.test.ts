@@ -2,90 +2,19 @@
  * OpenAI MCP 工具 → 真实适配器（注入 fetch，不联网）：
  * 断言扁平字段与 parameters 确实落进 /responses 和 /images 的请求体。
  */
-import { createAdapterContext, readSecrets } from '@modelbay/core'
+import { responsesSse } from '../../../test/responses'
+import { recordedHandlers } from './handlers'
 import { describe, expect, it } from 'vite-plus/test'
-import { createMcpAssetSource } from '../src/assets'
-import { generateTools } from '../src/generate'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
-import { platformOf } from './fixtures'
 
-interface Captured {
-  url: string
-  body: Record<string, unknown>
-}
-
-function handlersWith(reply: (url: string) => Response) {
-  const platform = platformOf('openai')
-  const adapter = platform.createAdapters()[0]!
-  const captured: Captured[] = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
-    captured.push({ url: String(url), body })
-    return reply(String(url))
-  }) as typeof fetch
-  const handlers = createHandlers({
-    set: generateTools(platform, { adapter }),
-    adapter,
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, { OPENAI_API_KEY: 'k' }),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: platform.primaryChannel,
-    serverInfo: { name: 'test', version: '0.0.0' },
-  })
-  return { handlers, captured }
-}
-
-const responsesSse = () =>
-  new Response(
-    [
-      { type: 'response.created', response: { id: 'r1', created_at: 1, model: 'm' } },
-      {
-        type: 'response.output_item.added',
-        output_index: 0,
-        item: { id: 'm1', type: 'message', role: 'assistant', content: [] },
-      },
-      {
-        type: 'response.content_part.added',
-        item_id: 'm1',
-        output_index: 0,
-        content_index: 0,
-        part: { type: 'output_text', text: '', annotations: [] },
-      },
-      {
-        type: 'response.output_text.delta',
-        item_id: 'm1',
-        output_index: 0,
-        content_index: 0,
-        delta: 'ok',
-      },
-      {
-        type: 'response.completed',
-        response: {
-          id: 'r1',
-          created_at: 1,
-          model: 'm',
-          status: 'completed',
-          output: [],
-          usage: { input_tokens: 3, output_tokens: 1 },
-        },
-      },
-    ]
-      .map((frame) => `data: ${JSON.stringify(frame)}\n\n`)
-      .join(''),
-    { headers: { 'Content-Type': 'text/event-stream' } },
-  )
+const handlersWith = (reply: (url: string) => Response) =>
+  recordedHandlers('openai', { OPENAI_API_KEY: 'k' }, reply)
 
 const PNG = 'iVBORw0KGgo='
 const imageJson = () => Response.json({ data: [{ b64_json: PNG }], usage: { total_tokens: 1 } })
 
 describe('MCP OpenAI 工具经真实适配器', () => {
   it('chat：prompt / system 进 input，reasoning_effort、verbosity、parameters 进请求体', async () => {
-    const { handlers, captured } = handlersWith(responsesSse)
+    const { handlers, captured } = handlersWith(() => responsesSse())
     await handlers.callTool('chat', {
       model: 'openai:gpt-6.1-terra',
       prompt: 'hi',
@@ -110,7 +39,7 @@ describe('MCP OpenAI 工具经真实适配器', () => {
   })
 
   it('chat：声明里的字段按声明校验取值，声明外的原样透传', async () => {
-    const { handlers, captured } = handlersWith(responsesSse)
+    const { handlers, captured } = handlersWith(() => responsesSse())
     await expect(
       handlers.callTool('chat', {
         model: 'openai:gpt-6.1-terra',
@@ -225,7 +154,7 @@ describe('MCP OpenAI 工具经真实适配器', () => {
   })
 
   it('从声明派生的顶层字段也进请求体，不会被丢掉', async () => {
-    const { handlers, captured } = handlersWith(responsesSse)
+    const { handlers, captured } = handlersWith(() => responsesSse())
     const tools = await handlers.listTools()
     const chat = tools.find((tool) => tool.name === 'chat')!
     expect(Object.keys(chat.inputSchema.properties ?? {})).toContain('previous_response_id')

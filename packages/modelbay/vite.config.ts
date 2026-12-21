@@ -1,18 +1,12 @@
 import { definePackageConfig } from '../../vite.package'
+import pkg from './package.json' with { type: 'json' }
 
-// 对外只发 modelbay：内部包打进产物，平台特有导出走 `modelbay/<平台>` 与 `modelbay/<平台>/node`
-export default definePackageConfig(import.meta.url, {
-  bundleWorkspace: true,
-  entries: {
-    ark: 'src/platform/ark.ts',
-    'ark/node': 'src/platform/ark-node.ts',
-    bailian: 'src/platform/bailian.ts',
-    'bailian/node': 'src/platform/bailian-node.ts',
-    minimax: 'src/platform/minimax.ts',
-    'doubao-speech': 'src/platform/doubao-speech.ts',
-    'doubao-speech/node': 'src/platform/doubao-speech-node.ts',
-    deepseek: 'src/platform/deepseek.ts',
-    openai: 'src/platform/openai.ts',
-    'openai/node': 'src/platform/openai-node.ts',
-  },
-})
+// 根入口和 ./node 由公共配置发现，其余公开子路径按约定映射到 src/platform。
+const entries: Record<string, string> = {}
+for (const key of Object.keys(pkg.exports)) {
+  if (key === '.' || key === './node') continue
+  const name = key.slice(2)
+  entries[name] = `src/platform/${name.replace(/\/node$/, '-node')}.ts`
+}
+
+export default definePackageConfig(import.meta.url, { bundleWorkspace: true, entries })

@@ -10,9 +10,7 @@ import {
   toBase64,
   type AdapterContext,
   type AdapterRequest,
-  type AssetRef,
   type CapabilityInput,
-  type LoadedFile,
   type ModelDeclaration,
   type NormalizedCapability,
   type PlatformAdapter,
@@ -23,11 +21,11 @@ import {
   type VoiceCreationResult,
   type VoiceDesignInput,
 } from '@modelbay/core'
+import { readAsset } from '@modelbay/shared'
 import { asJson, arr, events, failure, headers, incomplete, postRaw, type Json } from './http'
 import { cloneVoice, designVoice, voiceStatus } from './voice'
 import {
   checkSampleRate,
-  buildSpeechRequest,
   decodeAudioStream,
   resolveSpeechSettings,
   settingsOverrides,
@@ -36,7 +34,7 @@ import {
   text,
   type SpeechSettings,
 } from './speech'
-import { DOUBAO_NATIVE_OPERATIONS, nativeOperationSchemas, runDoubaoNative } from './native'
+import { DOUBAO_NATIVE_OPERATIONS, runDoubaoNative } from './native'
 
 const AUDIO_CREATE_PATH = '/api/v3/tts/create'
 const ASR_FLASH_PATH = '/api/v3/auc/bigmodel/recognize/flash'
@@ -172,7 +170,7 @@ export function parseFlashAsr(raw: string, ctx: AdapterContext): ProviderOutput[
  * 官方协议要连 WSS 并收发 protobuf，根入口保持运行时无关，所以这里只留一个注入点：
  * 没有注入时 native 操作仍然返回请求计划，注入了就跑真实会话。
  */
-export type InterpretationRunner = (ctx: AdapterContext, params: Json) => Promise<Json>
+type InterpretationRunner = (ctx: AdapterContext, params: Json) => Promise<Json>
 
 /**
  * 流式识别实现：由 Node 子路径 `modelbay/doubao-speech/node` 注入。
@@ -180,7 +178,7 @@ export type InterpretationRunner = (ctx: AdapterContext, params: Json) => Promis
  * 官方协议要连 WSS 并收发 gzip 二进制帧，根入口保持运行时无关，
  * 所以这里只留一个注入点。
  */
-export type AsrRunner = (ctx: AdapterContext, params: Json) => Promise<Json>
+type AsrRunner = (ctx: AdapterContext, params: Json) => Promise<Json>
 
 export interface DoubaoAdapterOptions {
   /** 同传实现（Node 子路径提供）。 */
@@ -201,12 +199,6 @@ export interface DoubaoVoiceApi {
 }
 
 export type DoubaoAdapter = PlatformAdapter & DoubaoVoiceApi
-
-async function readAsset(ctx: AdapterContext, ref: AssetRef): Promise<LoadedFile> {
-  if (ctx.files) return ctx.files.read(ref)
-  if (!ctx.assets) throw new ProviderError('invalid_input', '识别音频需要宿主提供 files 或 assets')
-  return ctx.assets.load(ref.assetId)
-}
 
 export function createDoubaoAdapter(
   models: ModelDeclaration[],
@@ -262,7 +254,7 @@ export function createDoubaoAdapter(
         }
         case 'audio.transcribe': {
           const input = request.input as CapabilityInput<'audio.transcribe'>
-          const loaded = await readAsset(ctx, input.audio)
+          const loaded = await readAsset(ctx, input.audio, '识别音频需要宿主提供 files 或 assets')
           // 格式与大小（含空文件）以模型声明为准
           const problems = mediaRequirementProblems(
             declared?.limits?.media?.audio,
@@ -312,5 +304,3 @@ export function createDoubaoAdapter(
 function isAsrStream(params: Record<string, unknown>): boolean {
   return params.product === 'asr_stream' || params.product === 'asr_websocket'
 }
-
-export { nativeOperationSchemas, buildSpeechRequest }
