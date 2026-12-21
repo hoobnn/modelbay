@@ -274,6 +274,18 @@ describe('百炼面向用户的错误文案', () => {
 })
 
 describe('百炼响应异常的中文文案', () => {
+  it.each(['{}', 'not-json'])(
+    '提交结果无法解析时保留未知状态，查询不标为未决提交 (%s)',
+    async (body) => {
+      const { ctx, calls } = fakeContext([new Response(body), new Response(body)])
+      await expect(requestJson(ctx, '/submit', {})).rejects.toMatchObject({
+        outcome: 'unknown',
+        retryable: false,
+      })
+      await expect(requestJson(ctx, '/query')).rejects.not.toHaveProperty('outcome', 'unknown')
+      expect(calls()).toHaveLength(2)
+    },
+  )
   it('无效 JSON 与空响应都提示勿自动重新提交或说明原因', async () => {
     const a = fakeContext([new Response('not-json')])
     await expect(requestJson(a.ctx, '/x')).rejects.toMatchObject({

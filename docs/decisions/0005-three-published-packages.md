@@ -24,8 +24,8 @@
    | `@modelbay/cli` | 命令行，命令 `modelbay`，只依赖 `modelbay`                                                             |
 
 2. **平台特有的导出走 `modelbay` 的子路径。** `modelbay/<平台>` 对应原来的 `@modelbay/<平台>`，`modelbay/<平台>/node` 对应原来的 `@modelbay/<平台>/node`。core 的 API 直接从 `modelbay` 导入。
-3. **内部包保留，但标成 `private`。** `@modelbay/core`、`@modelbay/shared` 和 5 个平台包仍是独立的 workspace 包，用来守住分层边界：根入口只用各运行时都有的 API，平台包之间互不依赖（唯一例外：方舟依赖豆包语音）。
-4. **`modelbay` 构建时把内部包打进产物**（`vite.package.ts` 的 `bundleWorkspace`）。内部包的第三方依赖改由 `modelbay` 声明：AI SDK 作为 `dependencies`，`ws`、`sharp`、`@volcengine/tos-sdk` 作为可选 peer。
+3. **内部包保留，但标成 `private`。** `@modelbay/core`、`@modelbay/shared` 和各平台包仍是独立的 workspace 包，用来守住分层边界：根入口只用各运行时都有的 API，平台包之间互不依赖（唯一例外：方舟依赖豆包语音）。
+4. **`modelbay` 构建时把内部包打进产物**（`vite.package.ts` 的 `bundleWorkspace`）。内部包的第三方依赖改由 `modelbay` 声明：AI SDK 作为 `dependencies`，和内置执行器共用工作区 catalog 中的精确版本，`ws`、`sharp`、`@volcengine/tos-sdk` 作为可选 peer。
 5. **`@modelbay/mcp`、`@modelbay/cli` 的源码只从 `modelbay` 导入**，不直接导入内部包。整个依赖树里 core 只有一份，`ProviderError` 之类的 `instanceof` 判断才可靠。
 
 ## 理由

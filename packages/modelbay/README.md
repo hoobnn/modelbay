@@ -4,6 +4,10 @@ The single install point for the [Modelbay](https://github.com/hoobnn/modelbay) 
 the runtime-agnostic core API and the six platform adapters, holds the platform
 registry, and adds `createModelbay()` which wires everything together.
 
+Standard chat, tool calls, structured output and supported media requests default to the
+[Vercel AI SDK](https://ai-sdk.dev/docs). Modelbay handles regional and subscription
+endpoints, model constraints, media preparation and resumable jobs.
+
 MIT licensed.
 
 ## Install
@@ -42,6 +46,40 @@ Video generation takes `input.prompt` with `video.generate`. For speech, use
 `createModelbay()` also reads the keys below from `process.env` when `secrets`
 is omitted, so `createModelbay()` with no arguments is enough once the
 environment is set up.
+
+## Replace an operation
+
+The default executor is installed with Modelbay. The registry, credentials check
+and MCP discovery load no AI SDK modules. Each operation loads its default
+implementation on first use. Pass a partial `ModelExecutor` to replace individual
+operations for one client while keeping the platform adapters.
+
+```ts
+import { createModelbay, type ModelExecutor } from 'modelbay'
+
+const executor: Partial<ModelExecutor> = {
+  async chat({ model }) {
+    return { state: 'succeeded', outputs: [{ type: 'text', text: 'Offline reply from ' + model }] }
+  },
+}
+const mb = createModelbay({ executor, secrets: { MINIMAX_API_KEY: 'offline-fixture' } })
+const answer = await mb.generate({
+  capability: 'text.chat',
+  model: 'minimax:MiniMax-M4',
+  input: { messages: [{ role: 'user', content: 'Hello' }] },
+})
+```
+
+This example returns a local reply without contacting MiniMax. Modelbay still
+resolves the model, checks the selected channel and validates the input.
+`chat`, `image`, `startVideo`, `embed` and `events` are independently replaceable.
+The same option is available on `createAdapterContext` for direct platform calls.
+
+Use the supplied `post` function for authenticated requests. It accepts a serialized
+JSON body once during execution and binds it to the selected endpoint and key.
+For a video request, either use `post` or choose the optional `submitNative`
+callback before sending. Return the remote task ID so Modelbay can track it on
+the original channel. Errors never trigger a second implementation or channel.
 
 ## API
 

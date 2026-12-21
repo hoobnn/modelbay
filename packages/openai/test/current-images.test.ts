@@ -123,6 +123,116 @@ describe('GPT Image 2.6 请求与返回', () => {
     expect(call.fetch).toHaveBeenCalledTimes(1)
   })
 
+  it('文生图批量一次提交，保留 GIF 选项和 SVG 的独立用量', async () => {
+    const { ctx, fetch, body } = fakeContext([
+      { data: [{ b64_json: 'AQ==' }, { b64_json: 'Ag==' }] },
+      {
+        data: [{ b64_json: 'Aw==' }],
+        usage: { input_tokens: 2, output_tokens: 3 },
+        svg_usage: { input_tokens: 4, output_tokens: 5 },
+      },
+    ])
+    const generate = (count: number, extra: Record<string, unknown>) =>
+      openaiAdapter.submit(
+        {
+          capability: 'image.generate',
+          model,
+          input: { prompt: 'cat', count, extra },
+        },
+        ctx,
+      )
+    const gif = await generate(2, {
+      output_format: 'gif',
+      frame_count: 9,
+      frame_duration_ms: 120,
+      safety_identifier: 'hash',
+    })
+    expect(gif).toMatchObject({
+      usage: { images: 2 },
+      outputs: [{ mime: 'image/gif' }, { mime: 'image/gif' }],
+    })
+    expect(body()).toMatchObject({
+      model,
+      n: 2,
+      frame_count: 9,
+      frame_duration_ms: 120,
+      safety_identifier: 'hash',
+      output_format: 'gif',
+    })
+    const svg = await generate(1, { output_format: 'svg', svg: { model: 'author' } })
+    expect(svg).toMatchObject({
+      usage: { images: 1, inputTokens: 6, outputTokens: 8 },
+      outputs: [{ mime: 'image/svg+xml' }],
+    })
+    expect(body(1)).toMatchObject({ n: 1, output_format: 'svg', svg: { model: 'author' } })
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('区分发送前取消和网关超时，提交失败时只返回脱敏错误', async () => {
+    const request = { capability: 'image.generate' as const, model, input: { prompt: 'cat' } }
+    const cancelled = fakeContext([], { signal: AbortSignal.abort() })
+    await expect(openaiAdapter.submit(request, cancelled.ctx)).rejects.toMatchObject({
+      code: 'cancelled',
+      retryable: false,
+    })
+    expect(cancelled.fetch).not.toHaveBeenCalled()
+    const { ctx, fetch } = fakeContext([
+      Response.json({ error: { message: 'timeout test-secret' } }, { status: 504 }),
+    ])
+    await expect(openaiAdapter.submit(request, ctx)).rejects.toMatchObject({
+      code: 'timeout',
+      outcome: 'unknown',
+      retryable: false,
+      message: 'timeout [redacted]',
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([200, 403, 429])('HTTP %i 的明确额度拒绝保留归类并脱敏', async (status) => {
+    const error = { code: 'insufficient_quota', message: 'denied test-secret' }
+    const { ctx, fetch } = fakeContext([
+      Response.json(status === 403 ? error : { error }, { status }),
+    ])
+    const failure = openaiAdapter.submit(
+      { capability: 'image.generate', model, input: { prompt: 'cat' } },
+      ctx,
+    )
+    await expect(failure).rejects.toMatchObject({
+      code: 'quota',
+      retryable: false,
+      message: 'denied [redacted]',
+      cause: { status, code: 'insufficient_quota', message: 'denied [redacted]' },
+    })
+    await expect(failure).rejects.not.toHaveProperty('outcome', 'unknown')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('读图片响应时取消仍可能已计费', async () => {
+    const controller = new AbortController()
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(reader) {
+          controller.abort()
+          reader.error(controller.signal.reason)
+        },
+      },
+      { highWaterMark: 0 },
+    )
+    const { ctx, fetch } = fakeContext([new Response(stream)], { signal: controller.signal })
+    await expect(
+      openaiAdapter.submit({ capability: 'image.generate', model, input: { prompt: 'cat' } }, ctx),
+    ).rejects.toMatchObject({ code: 'cancelled', outcome: 'unknown', retryable: false })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('计费请求无产物时保留未知状态，SDK 不自动重试', async () => {
+    const { ctx, fetch } = fakeContext([{ data: [] }])
+    await expect(
+      openaiAdapter.submit({ capability: 'image.generate', model, input: { prompt: 'cat' } }, ctx),
+    ).rejects.toMatchObject({ code: 'unknown', outcome: 'unknown', retryable: false })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('GIF 参数、SVG MIME 与 token 用量', async () => {
     const built = await buildImageBody(
       model,

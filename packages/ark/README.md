@@ -56,6 +56,11 @@ The two Turbo models use fixed sampling settings, so the adapter omits
 | `native('listModels')`                                   | `GET /models` on `ark`, signed directory on `ark-plan` | remote catalog                                         |
 | `native('listTasks')`                                    | `GET /contents/generations/tasks?page_size=1`          | task list for connection checks                        |
 
+The default executor uses the [ByteDance AI SDK provider](https://ai-sdk.dev/providers/ai-sdk-providers/bytedance)
+to build Seedream image and Seedance video requests for both channels. Modelbay
+handles ordered image results containing both URLs and bytes, uploaded references
+and the explicit role of a single starting frame.
+
 The SDK polls video tasks with `runJob()` from `modelbay`. The adapter
 returns `{ state: 'pending', remoteId, pollAfterMs: 5000 }` and parses
 `queued` / `running` / `succeeded` / `failed` / `cancelled` / `expired`.

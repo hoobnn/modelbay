@@ -11,6 +11,7 @@ import type {
   SubmissionRecord,
   SubmitResult,
 } from './provider'
+import type { ModelExecutor } from './execution'
 import type { ModelDeclaration } from './declarations'
 import type { AssetRef } from './ports'
 import type { AssetSource, JobStore, ModelbayHooks } from './runtime'
@@ -33,6 +34,8 @@ export interface AdapterRequest<C extends Capability = Capability> {
 }
 
 export interface AdapterContext {
+  /** Per-context operation overrides, shared by all selected channels. */
+  executor?: Partial<ModelExecutor>
   fetch: typeof fetch
   signal: AbortSignal
   secret(name: string): string | undefined
@@ -92,6 +95,8 @@ export function defineAdapter(def: PlatformAdapter): PlatformAdapter {
 }
 
 export interface AdapterContextOptions {
+  /** Per-context operation overrides, shared by all selected channels. */
+  executor?: Partial<ModelExecutor>
   fetchImpl?: typeof fetch
   secrets?: Record<string, string>
   signal?: AbortSignal
@@ -109,6 +114,7 @@ export interface AdapterContextOptions {
 
 export function createAdapterContext(options: AdapterContextOptions = {}): AdapterContext {
   return {
+    ...(options.executor ? { executor: options.executor } : {}),
     fetch: options.fetchImpl ?? fetch,
     signal: options.signal ?? new AbortController().signal,
     secret: (name) => options.secrets?.[name],

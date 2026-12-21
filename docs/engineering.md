@@ -21,7 +21,8 @@
 ```text
 packages/
   core/            @modelbay/core（内部）：能力、声明、校验、任务运行、平台描述类型（运行时无关）
-  shared/          @modelbay/shared（内部）：平台包共用的 HTTP、对话、尺寸、模型清单工具
+  shared/          @modelbay/shared（内部）：平台共用的执行器分发、HTTP、素材和模型清单工具
+    src/vercel/    Vercel AI SDK 的按需加载入口和各项协议转换
   ark/             @modelbay/ark（内部）：火山方舟（按量 + 套餐两个渠道）
   bailian/         @modelbay/bailian（内部）：阿里云百炼（按量、百炼和千问 Token Plan）
   minimax/         @modelbay/minimax（内部）
@@ -62,6 +63,10 @@ flowchart LR
     Registry --> Catalog[MCP 连接目录]
     Catalog --> Skills[Skills over MCP]
     Registry --> Adapters[平台适配器]
+    Adapters --> Execution[ModelExecutor]
+    Execution --> Vercel[默认按需加载的实现]
+    Execution --> Custom[宿主替换的实现]
+    Adapters --> Native[厂商原生操作]
     Adapters --> SDK[SDK]
     SDK --> CLI[CLI]
     Catalog --> Routing[MCP 调用路由]
@@ -74,6 +79,7 @@ flowchart LR
 - 只发三个包：`modelbay`、`@modelbay/mcp`、`@modelbay/cli`。其余包标 `private`，只做代码边界，见 [0005](decisions/0005-three-published-packages.md)。
 - 打包入口按目录自动探测：`src/index.ts`，`src/node/index.ts`（或 `src/node.ts`），`src/bin/*.ts`。各包的 `vite.config.ts` 只有一行 `definePackageConfig(import.meta.url)`；`modelbay` 额外传 `bundleWorkspace: true` 把内部包打进产物，并列出 `modelbay/<平台>`、`modelbay/<平台>/node` 子路径入口（源文件在 `src/platform/`）。
 - 内部包的子路径只有 `"."` 和 `"./node"`。命令行入口放 `src/bin/`。
+- 默认执行器的依赖版本统一在 `pnpm-workspace.yaml` 的 catalog 锁定，`shared` 和 `modelbay` 引用相同条目。变更后用 `pnpm pack` 检查发布包依赖已经解析成实际版本。
 - 内部包的第三方依赖由 `modelbay` 一并声明：普通依赖进 `dependencies`，Node 专属依赖进可选 peer。`@modelbay/mcp`、`@modelbay/cli` 只依赖 `modelbay`，源码只从 `modelbay` 导入，保证依赖树里 core 只有一份。
 - 测试和类型检查直接解析源码：`@modelbay/<包>` → `src/index.ts`，`@modelbay/<包>/node` → `src/node/index.ts`，`modelbay/<平台>` → `packages/modelbay/src/platform/<平台>.ts`。别名在 `vite.package.ts` 和 `tsconfig.base.json` 里统一配置，新包不用改。
 - `zod` 是 `peerDependency`（`^4.6`）：宿主会把 core 的 schema 和自己的混用，装两份会出错。
@@ -116,16 +122,17 @@ flowchart LR
 
 ## 命令
 
-| 命令                  | 做什么                                                                                              |
-| --------------------- | --------------------------------------------------------------------------------------------------- |
-| `pnpm lint`           | `vp check` + markdownlint                                                                           |
-| `pnpm format`         | 自动修复上面两项                                                                                    |
-| `pnpm typecheck`      | 根目录（配置与脚本）和每个包的 `tsc`                                                                |
-| `pnpm test`           | `vp test`                                                                                           |
-| `pnpm build`          | 每个包 `vp pack`                                                                                    |
-| `pnpm check:sources`  | 离线检查每个声明的来源都是白名单里的官方 https 地址并带核对日期                                     |
-| `pnpm upstream:audit` | 现抓官方文档并与声明双向核对，报告写到 `.upstream-docs/`，见 [上游文档对账](upstream.md)            |
-| `pnpm verify`         | dedupe、lint、typecheck、带覆盖率的测试、按包覆盖率、来源检查、build、包发布、许可、core 运行时隔离 |
+| 命令                   | 做什么                                                                                                          |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`            | `vp check` + markdownlint                                                                                       |
+| `pnpm format`          | 自动修复上面两项                                                                                                |
+| `pnpm typecheck`       | 根目录（配置与脚本）和每个包的 `tsc`                                                                            |
+| `pnpm test`            | `vp test`                                                                                                       |
+| `pnpm build`           | 每个包 `vp pack`                                                                                                |
+| `pnpm check:sources`   | 离线检查每个声明的来源都是白名单里的官方 https 地址并带核对日期                                                 |
+| `pnpm upstream:audit`  | 现抓官方文档并与声明双向核对，报告写到 `.upstream-docs/`，见 [上游文档对账](upstream.md)                        |
+| `pnpm check:execution` | 构建后检查执行层导入、公开声明和禁用 AI SDK 的离线调用                                                          |
+| `pnpm verify`          | dedupe、lint、typecheck、带覆盖率的测试、按包覆盖率、来源检查、build、包发布、执行层隔离、许可、core 运行时隔离 |
 
 PR 合并前 `pnpm verify` 必须通过，CI 跑的就是这一条。
 

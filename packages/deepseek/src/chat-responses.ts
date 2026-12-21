@@ -15,7 +15,7 @@ import {
   type ProviderOutput,
   type SubmitResult,
 } from '@modelbay/core'
-import { asJson } from '@modelbay/shared'
+import { asJson, jsonEvents } from '@modelbay/shared'
 import { z } from 'zod'
 import { errorInfo, sendRequest } from './http'
 import { imageUrl } from './chat'
@@ -137,43 +137,18 @@ export async function responsesBody(
 export async function terminalResponse(response: Response, ctx: AdapterContext): Promise<Json> {
   if (!response.body || !response.headers.get('content-type')?.includes('text/event-stream'))
     unknown('DeepSeek Responses 未返回 SSE 数据')
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let pending = ''
   let terminal: Json | undefined
-  const frame = (value: string) => {
-    const raw = value
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trimStart())
-      .join('\n')
-    if (!raw) return
-    let data: Json
-    try {
-      data = asJson(JSON.parse(raw))
-    } catch (cause) {
-      unknown('DeepSeek Responses SSE 数据无法解析', cause)
-    }
-    if (data.type === 'error' || data.error) throw errorInfo(data.error ?? data, 200, ctx)
-    if (data.type === 'response.output_text.delta' && typeof data.delta === 'string')
-      ctx.stream?.({ text: data.delta })
-    if (
-      ['response.completed', 'response.incomplete', 'response.failed'].includes(String(data.type))
-    )
-      terminal = asJson(data.response)
-  }
   try {
-    for (;;) {
-      const next = await reader.read()
-      pending += decoder.decode(next.value, { stream: !next.done })
-      let match: RegExpExecArray | null
-      while ((match = /\r?\n\r?\n/.exec(pending))) {
-        frame(pending.slice(0, match.index))
-        pending = pending.slice(match.index + match[0].length)
-      }
-      if (next.done) break
+    for await (const data of jsonEvents(ctx, response.body)) {
+      if (!data) unknown('DeepSeek Responses SSE 数据无法解析')
+      if (data.type === 'error' || data.error) throw errorInfo(data.error ?? data, 200, ctx)
+      if (data.type === 'response.output_text.delta' && typeof data.delta === 'string')
+        ctx.stream?.({ text: data.delta })
+      if (
+        ['response.completed', 'response.incomplete', 'response.failed'].includes(String(data.type))
+      )
+        terminal = asJson(data.response)
     }
-    if (pending.trim()) frame(pending)
   } catch (cause) {
     if (cause instanceof ProviderError) throw cause
     if (ctx.signal.aborted)
@@ -183,8 +158,6 @@ export async function terminalResponse(response: Response, ctx: AdapterContext):
         retryable: false,
       })
     unknown('DeepSeek Responses 流中断；请勿自动重新提交', cause)
-  } finally {
-    reader.releaseLock()
   }
   if (!terminal) unknown('DeepSeek Responses 缺少终止事件；请勿自动重新提交')
   return terminal

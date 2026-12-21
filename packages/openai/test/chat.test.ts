@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { terminalResponse, imageDataUrl, responsesChat, compatibleChat } from '../src/chat'
-import type { TransportMessages } from '../src/http'
+import { imageDataUrl, responsesChat, compatibleChat } from '../src/chat'
+import type { TransportMessages } from '@modelbay/shared'
 import { fakeContext } from './helpers'
 
 const transport: TransportMessages = {
@@ -189,7 +189,7 @@ describe('compatibleChat：兼容渠道 Chat Completions', () => {
   })
 })
 
-describe('imageDataUrl 与 terminalResponse', () => {
+describe('imageDataUrl', () => {
   it('优先读 ctx.files，回退 assets，都没有则报错', async () => {
     const ref = { assetId: 'a1', kind: 'image' as const }
     const { ctx } = fakeContext([], {
@@ -216,11 +216,6 @@ describe('imageDataUrl 与 terminalResponse', () => {
     await expect(imageDataUrl(ctx, { assetId: 'a', kind: 'image' }, 'OpenAI')).rejects.toThrow(
       /PNG、JPEG 或 WebP/,
     )
-  })
-
-  it('非事件流响应原样返回', () => {
-    const res = Response.json({})
-    expect(terminalResponse(res)).toBe(res)
   })
 })
 

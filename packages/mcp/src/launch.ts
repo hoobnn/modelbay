@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
 import { createAdapterContext, readSecrets } from 'modelbay'
-import type { PlatformAdapter, PlatformDescriptor } from 'modelbay'
+import type { ModelExecutor, PlatformAdapter, PlatformDescriptor } from 'modelbay'
 import { PLATFORMS, findPlatform } from 'modelbay'
 import { createNodeAdapters } from 'modelbay/node'
 import { createMcpAssetSource } from './assets'
@@ -113,6 +113,8 @@ export function resolveOutDir(
 }
 
 export interface StartOptions {
+  /** Optional per-server execution overrides, shared by the selected platform's tools. */
+  executor?: Partial<ModelExecutor>
   env?: Record<string, string | undefined>
   input?: Readable
   output?: Writable
@@ -136,6 +138,7 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
   const adapter = primaryAdapter(platform, adapters)
   const secrets = readSecrets(platform.secrets, env)
   const context = createAdapterContext({
+    executor: options.executor,
     secrets,
     assets: createMcpAssetSource(),
     log: (message, data) => {

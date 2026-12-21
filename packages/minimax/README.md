@@ -42,7 +42,8 @@ Use `input.extra` for `thinking` and `reasoning_effort` in the SDK. MCP accepts
 those fields directly alongside `prompt`, `history` and `images`. M4 and
 M3.1 Flash require adaptive thinking. DeepSeek Flash accepts `temperature` when
 thinking is off and `top_p` when it is on. Fixed sampling parameters are omitted.
-The adapter owns the wire model, messages, streaming and output options.
+The adapter validates MiniMax options, business errors and tool call IDs.
+The default executor uses the Vercel AI SDK's `generateText` for non-streaming chat.
 `input.maxTokens` takes precedence over token limits in `extra`. Image inputs
 are checked against the selected declaration, including images in history.
 

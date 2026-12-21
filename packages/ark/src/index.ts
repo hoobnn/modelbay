@@ -36,13 +36,11 @@ import { embed } from './embed'
 import {
   cancelVideo,
   cutoutBody,
-  imageBody,
+  submitImage,
   openAiModelList,
   parseCutoutResponse,
-  parseImageResponse,
   pollVideo,
   submitVideo,
-  videoBody,
   type TaskOptions,
 } from './media'
 import { synthesizePlanSpeech } from './speech'
@@ -286,18 +284,13 @@ async function submit(
   }
   if (req.capability === 'image.generate') {
     validateOptions(declaration, asJson(req.input.extra))
-    const body = await imageBody(
+    return submitImage({
+      ...taskOptions(plane, ctx, key),
       model,
-      req.input as CapabilityInput<'image.generate'>,
-      ctx,
-      resolved.limits,
-      defaultResolution(resolved.limits, '图片'),
-    )
-    return parseImageResponse(await post('/images/generations', body), {
-      key,
-      outputFormat:
-        body.output_format ??
-        asJson(asJson(declaration?.optionsSchema?.properties).output_format).default,
+      input: req.input as CapabilityInput<'image.generate'>,
+      limits: resolved.limits,
+      defaultResolution: defaultResolution(resolved.limits, '图片'),
+      defaultFormat: asJson(asJson(declaration?.optionsSchema?.properties).output_format).default,
     })
   }
   if (req.capability === 'image.process') {
@@ -312,18 +305,16 @@ async function submit(
     return parseCutoutResponse(await post('/images/generations', body))
   }
   if (req.capability === 'video.generate') {
-    const body = await videoBody({
-      plane,
+    return submitVideo({
+      ...taskOptions(plane, ctx, key),
       model,
       input: req.input as CapabilityInput<'video.generate'>,
-      ctx,
       defaultResolution: defaultResolution(resolved.limits, '视频'),
       limits: resolved.limits,
       ...(declaration?.optionsSchema ? { optionsSchema: declaration.optionsSchema } : {}),
       ...(declaration?.title ? { title: declaration.title } : {}),
       ...(options.uploadVideo ? { uploadVideo: options.uploadVideo } : {}),
     })
-    return submitVideo(body, taskOptions(plane, ctx, key))
   }
   if (req.capability === 'audio.speech' && plane === 'plan') {
     return synthesizePlanSpeech(req.input as CapabilityInput<'audio.speech'>, ctx)

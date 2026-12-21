@@ -266,6 +266,20 @@ describe('套餐对话', () => {
     expect(body().model).toBe('doubao-seed-2.1-pro')
   })
 
+  it('思考摘要与加密内容合计超限时拒绝返回，且不重发', async () => {
+    const { ctx, fetch } = plan([
+      chatSse([
+        { choices: [{ index: 0, delta: { reasoning_content: 'a'.repeat(150 * 1024) } }] },
+        { choices: [{ index: 0, delta: { encrypted_content: 'b'.repeat(150 * 1024) } }] },
+        { choices: [{ index: 0, delta: { content: 'ok' }, finish_reason: 'stop' }] },
+      ]),
+    ])
+    await expect(
+      arkPlanAdapter.submit(chat(PLAN_CHAT, { messages: user }, 'agent'), ctx),
+    ).rejects.toMatchObject({ code: 'unknown', message: expect.stringContaining('超过预算') })
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('工具调用累积思考摘要与加密续传内容，并在下一轮原样回传', async () => {
     const { ctx, body } = plan([
       chatSse([

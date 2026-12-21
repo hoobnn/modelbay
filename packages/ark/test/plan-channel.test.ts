@@ -33,6 +33,26 @@ describe('套餐渠道：图片走专属数据面、专属 Key 和套餐模型�
 })
 
 describe('套餐渠道：视频提交与轮询都在套餐数据面', () => {
+  it('提交结果未知时不会自动切换按量渠道或重复扣费', async () => {
+    const { ctx, fetch } = fakeContext(
+      [Response.json({ error: { message: 'timeout plan-secret' } }, { status: 504 })],
+      { secret: { ...PLAN_SECRET, ARK_API_KEY: 'metered-secret' } },
+    )
+    await expect(
+      arkPlanAdapter.submit(
+        { capability: 'video.generate', model: PLAN_VIDEO, input: { prompt: 'sea' } },
+        ctx,
+      ),
+    ).rejects.toMatchObject({
+      code: 'timeout',
+      outcome: 'unknown',
+      retryable: false,
+      message: 'timeout [redacted]',
+    })
+    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(String(fetch.mock.calls[0]?.[0])).toContain('/api/plan/v3/')
+  })
+
   it('提交与轮询都走 /api/plan/v3，模型名是套餐 ID', async () => {
     const { ctx, fetch, body } = fakeContext(
       [{ id: 'cgt-1' }, { id: 'cgt-1', status: 'running' }],

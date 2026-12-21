@@ -4,7 +4,9 @@
 
 ## 要解决的问题
 
-火山方舟、豆包语音、阿里云百炼、MiniMax、OpenAI、DeepSeek 这几家上游经常改参数、上下线模型。生图、生视频、语音、复刻、异步任务和素材上传，各家接口差异很大，没有现成的开源统一实现。Modelbay 用一份 TypeScript 实现覆盖这些平台，SDK、MCP、CLI 都从同一份模型声明派生。
+Modelbay 重点维护国内平台的套餐渠道、模型声明、素材处理和异步任务。模型调用默认由按需加载的 [Vercel AI SDK](https://ai-sdk.dev/docs) 执行，宿主可以通过 `ModelExecutor` 替换单项实现。SDK、MCP 和 CLI 共用同一份声明与适配器，模型改名、参数变化或下线时只改一处。
+
+通用对话、工具调用、结构化输出和已有的图像、视频协议优先交给 AI SDK。新增适配前先核对官方 provider 和兼容接口，具体分工见[扩展指南](extending.md#优先复用-vercel-ai-sdk)。
 
 ## 目标
 

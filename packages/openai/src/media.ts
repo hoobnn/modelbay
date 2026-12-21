@@ -14,10 +14,11 @@ import {
   type AdapterContext,
   type AssetRef,
   type CapabilityInput,
+  type ImageExecution,
   type ProviderOutput,
   type SubmitResult,
 } from '@modelbay/core'
-import { asJson, type Json } from './http'
+import { asJson, executeImage, type Json } from '@modelbay/shared'
 import { all } from './models/index'
 import { optionDefault, validateOptions } from './options'
 import { imageDataUrl } from './chat'
@@ -348,46 +349,98 @@ function unknownImage(): ProviderError {
   })
 }
 
-/** Parse an image response (`data: [{ b64_json }]`) into file outputs. */
+type ImageTransport = Pick<
+  Extract<ImageExecution, { protocol: 'openai-images' }>,
+  'baseURL' | 'post' | 'responseError'
+>
+
+/** Submit a validated batch as one request. */
+export async function generateOpenAIImage(
+  { body, format }: BuiltImage,
+  transport: ImageTransport,
+  ctx: AdapterContext,
+): Promise<SubmitResult> {
+  const { model, prompt, n, ...parameters } = body
+  const result = await executeImage(ctx, {
+    protocol: 'openai-images',
+    model: String(model),
+    prompt: String(prompt),
+    count: Number(n),
+    parameters,
+    signal: ctx.signal,
+    ...transport,
+  })
+  return imageResult(
+    result.images.map((item) => item.data),
+    format,
+    [result.usage?.inputTokens],
+    [result.usage?.outputTokens],
+  )
+}
+
+/** Parse JSON edits, encrypted edit states and custom gateway responses. */
 export function parseImageResponse(
   data: Json,
   format: string,
   continuation?: { requestId?: string; returnEditState?: boolean },
 ): SubmitResult {
   const items = Array.isArray(data.data) ? data.data : []
-  if (!items.length) throw unknownImage()
-  const outputs: ProviderOutput[] = items.map((item) => {
-    const encoded = asJson(item).b64_json
-    if (typeof encoded !== 'string' || !isBase64(encoded)) throw unknownImage()
-    return {
-      type: 'file',
-      kind: 'image',
-      mime: format === 'svg' ? 'image/svg+xml' : `image/${format}`,
-      data: fromBase64(encoded),
-    }
-  })
   const metadata: Json = {}
   if (continuation?.requestId) metadata.request_id = continuation.requestId
   if (continuation?.returnEditState && items.length === 1) {
     const state = asJson(items[0]).encrypted_edit_state
     if (typeof state === 'string' && state.trim()) metadata.encrypted_edit_state = state
   }
-  if (Object.keys(metadata).length) outputs.push({ type: 'json', value: metadata })
   const usage = asJson(data.usage)
-  const svgUsage = asJson(data.svg_usage)
-  const tokens = (key: string) => {
-    const values = [usage[key], svgUsage[key]].filter(
+  const svg = asJson(data.svg_usage)
+  return imageResult(
+    items.map((item) => asJson(item).b64_json),
+    format,
+    [usage.input_tokens, svg.input_tokens],
+    [usage.output_tokens, svg.output_tokens],
+    metadata,
+  )
+}
+
+function imageResult(
+  images: unknown[],
+  format: string,
+  input: unknown[],
+  output: unknown[],
+  metadata: Json = {},
+): SubmitResult {
+  if (!images.length) throw unknownImage()
+  const outputs: ProviderOutput[] = images.map((encoded) => {
+    const data =
+      encoded instanceof Uint8Array
+        ? encoded
+        : typeof encoded === 'string' && isBase64(encoded)
+          ? fromBase64(encoded)
+          : undefined
+    if (!data?.length) throw unknownImage()
+    return {
+      type: 'file',
+      kind: 'image',
+      mime: format === 'svg' ? 'image/svg+xml' : `image/${format}`,
+      data,
+    }
+  })
+  if (Object.keys(metadata).length) outputs.push({ type: 'json', value: metadata })
+  const total = (items: unknown[]) => {
+    const values = items.filter(
       (v): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0,
     )
     return values.length ? values.reduce((a, b) => a + b, 0) : undefined
   }
+  const inputTokens = total(input)
+  const outputTokens = total(output)
   return {
     state: 'succeeded',
     outputs,
     usage: {
-      images: items.length,
-      ...(tokens('input_tokens') !== undefined ? { inputTokens: tokens('input_tokens') } : {}),
-      ...(tokens('output_tokens') !== undefined ? { outputTokens: tokens('output_tokens') } : {}),
+      images: images.length,
+      ...(inputTokens !== undefined ? { inputTokens } : {}),
+      ...(outputTokens !== undefined ? { outputTokens } : {}),
     },
   }
 }

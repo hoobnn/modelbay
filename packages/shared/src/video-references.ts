@@ -85,7 +85,7 @@ const platformRequirements = (platform: 'minimax' | 'ark' | undefined): MediaReq
 }
 
 /** 本地参考素材经由宿主读取与编码，不暴露本地路径或密钥 URL。 */
-export async function videoReferences(
+export async function videoReferenceSources(
   refs: AssetRef[],
   ctx: Pick<AdapterContext, 'files'>,
   limits: {
@@ -132,7 +132,7 @@ export async function videoReferences(
   const title = limits.title ?? '当前模型'
   const totals = { video: 0, audio: 0 }
   const durations: Record<'video' | 'audio', MediaBatchCheck['samples']> = { video: [], audio: [] }
-  const content: Array<Record<string, unknown>> = []
+  const content: Array<{ kind: 'image' | 'audio' | 'video'; url: string }> = []
   const uploads: Array<{ index: number; ref: AssetRef; file: LoadedFile }> = []
   let bytes = 0
   for (const ref of refs) {
@@ -186,23 +186,28 @@ export async function videoReferences(
     }
     if (ark && kind === 'video') {
       uploads.push({ index: content.length, ref, file })
-      content.push({ type: 'video_url', role: 'reference_video' })
+      content.push({ kind, url: '' })
       continue
     }
     const encoded = toBase64(file.data)
     bytes += encoded.length
     if (bytes > 63 * 1024 * 1024)
       throw new ProviderError('invalid_input', '参考素材编码后超过请求上限，请缩短或压缩素材')
-    const type = `${kind}_url`
     const mime = file.mime.toLowerCase()
-    content.push({
-      type,
-      [type]: { url: `data:${AUDIO_FORMAT[mime] ?? mime};base64,${encoded}` },
-      role: `reference_${kind}`,
-    })
+    content.push({ kind, url: `data:${AUDIO_FORMAT[mime] ?? mime};base64,${encoded}` })
   }
   // 所有素材校验完成后才上传，避免后续非法素材导致无用的远端写入。
   for (const { index, ref, file } of uploads)
-    content[index] = { ...content[index], video_url: { url: await limits.uploadVideo!(ref, file) } }
+    content[index]!.url = await limits.uploadVideo!(ref, file)
   return content
+}
+
+/** Format references for providers that require explicit content parts. */
+export async function videoReferences(...args: Parameters<typeof videoReferenceSources>) {
+  const sources = await videoReferenceSources(...args)
+  return sources.map(({ kind, url }): Record<string, unknown> => ({
+    type: `${kind}_url`,
+    [`${kind}_url`]: { url },
+    role: `reference_${kind}`,
+  }))
 }

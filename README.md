@@ -9,6 +9,15 @@ Modelbay is an open-source (MIT) TypeScript SDK, MCP server and CLI that give yo
 
 Install the SDK with `npm i modelbay zod`, or add an MCP server to Claude Code, Codex, Cursor or Claude Desktop with `npx -y @modelbay/mcp ark`. Packages are on npm as [`modelbay`](https://www.npmjs.com/package/modelbay), `@modelbay/mcp` and `@modelbay/cli`. Design decisions live in [`docs/decisions/`](docs/decisions/).
 
+Modelbay loads the [Vercel AI SDK](https://ai-sdk.dev/docs) on demand for standard chat,
+tool calls, structured output and supported image and video requests. It adds
+routing for Ark Agent Plan, Bailian Token Plan and Qwen Token Plan, validates
+media against model limits, and tracks jobs by their original channel and task ID.
+
+The [execution interface](packages/modelbay/README.md#replace-an-operation) lets you
+replace chat, images, video submission, embeddings or event decoding per client.
+Browsing the model registry and starting MCP servers do not load AI SDK modules.
+
 One TypeScript implementation serves the SDK, the MCP servers and the CLI.
 Model parameters, limits, defaults and lifecycle states are
 declared as data; the MCP tool schemas and UI forms are derived from those

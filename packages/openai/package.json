@@ -42,7 +42,6 @@
     }
   },
   "dependencies": {
-    "@ai-sdk/openai": "4.0.140",
     "@modelbay/core": "workspace:*",
     "@modelbay/shared": "workspace:*"
   },

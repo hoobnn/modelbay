@@ -9,7 +9,6 @@ import {
   toBase64,
   type AdapterContext,
   type AssetRef,
-  type ChatMessage,
   type ProviderErrorCode,
 } from '@modelbay/core'
 
@@ -25,6 +24,10 @@ export function asJson(value: unknown): Json {
   return isJson(value) ? value : {}
 }
 
+export function arr(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
 /** 把错误信息里出现的密钥换成占位符；长的先换，避免短密钥是长密钥的一部分时漏掉 */
 export function redact(
   text: string,
@@ -35,7 +38,7 @@ export function redact(
   const list = secrets.filter((s): s is string => Boolean(s)).sort((a, b) => b.length - a.length)
   for (const secret of list) text = text.split(secret).join(mask)
   if (opts.tokens)
-    text = text.replace(/Bearer\s+\S+/gi, `Bearer ${mask}`).replace(/sk-[a-zA-Z0-9_-]+/g, mask)
+    text = text.replace(/Bearer\s+\S+/gi, `Bearer ${mask}`).replace(/sk-[a-zA-Z0-9._-]+/g, mask)
   return text
 }
 
@@ -153,7 +156,11 @@ export async function readJson(
   method: Method,
   messages: TransportMessages,
 ): Promise<unknown> {
-  const text = await readText(ctx, response, method, messages)
+  return parseJsonText(await readText(ctx, response, method, messages))
+}
+
+/** Decode a response body that may also be a non-JSON gateway error. */
+export function parseJsonText(text: string): unknown {
   try {
     return JSON.parse(text)
   } catch {
@@ -188,30 +195,4 @@ export async function imageDataUrl(
   if ((!rule.allowEmpty && !file.data.length) || file.data.length > rule.maxBytes)
     throw new ProviderError('invalid_input', rule.tooLarge)
   return `data:${mime};base64,${toBase64(file.data)}`
-}
-
-export type ChatPart =
-  | { type: 'text'; text: string }
-  | { type: 'image_url'; image_url: { url: string } }
-
-/** OpenAI 兼容的对话消息：图片换成平台给的 URL（通常是 data URL） */
-export function chatMessages(
-  messages: ChatMessage[],
-  image: (ref: AssetRef) => Promise<string>,
-): Promise<Array<{ role: ChatMessage['role']; content: string | ChatPart[] }>> {
-  return Promise.all(
-    messages.map(async (message) => ({
-      role: message.role,
-      content:
-        typeof message.content === 'string'
-          ? message.content
-          : await Promise.all(
-              message.content.map(async (part): Promise<ChatPart> =>
-                part.type === 'text'
-                  ? part
-                  : { type: 'image_url', image_url: { url: await image(part.image) } },
-              ),
-            ),
-    })),
-  )
 }

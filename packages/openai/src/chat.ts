@@ -4,7 +4,6 @@
  * 两者都经 `@modelbay/shared` 的 `chatCompletion`：消息转换、结构化输出校验、
  * 流式读取与用量归一化在 shared，鉴权 / 端点 / 错误归类由这里注入。
  */
-import { createOpenAI } from '@ai-sdk/openai'
 import {
   ProviderError,
   toBase64,
@@ -18,8 +17,15 @@ import {
 } from '@modelbay/core'
 import { all } from './models/index'
 import { validateOptions } from './options'
-import { chatCompletion, requireSseDone } from '@modelbay/shared'
-import { asJson, readJson, send, withRetry, type TransportMessages } from './http'
+import {
+  chatCompletion,
+  requireSseDone,
+  asJson,
+  readJson,
+  send,
+  withRetry,
+  type TransportMessages,
+} from '@modelbay/shared'
 
 /** 官方渠道的固定前缀；兼容渠道的 Base URL 由宿主配置提供。 */
 export const OPENAI_BASE = 'https://api.openai.com/v1'
@@ -168,51 +174,6 @@ function compatibleRemoteError(call: ErrorCall, status: number, value: unknown):
   return withRetry(new ProviderError(normalized, redactKeys(message, call.apiKey)), 'POST', status)
 }
 
-/**
- * 不能把截断的 Responses SSE 当作成功；SDK 负责解释终包里的业务状态。
- * 事件流必须收到 response.completed / incomplete / failed / error 之一。
- */
-export function terminalResponse(res: Response): Response {
-  if (!res.body || !res.headers.get('content-type')?.includes('text/event-stream')) return res
-  const decoder = new TextDecoder()
-  let pending = ''
-  let terminal = false
-  const body = res.body.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        pending += decoder.decode(chunk, { stream: true })
-        const lines = pending.split('\n')
-        pending = lines.pop() ?? ''
-        for (const line of lines) {
-          if (!line.startsWith('data:')) continue
-          try {
-            const item = JSON.parse(line.slice(5))
-            if (
-              ['response.completed', 'response.incomplete', 'response.failed', 'error'].includes(
-                item.type,
-              )
-            )
-              terminal = true
-          } catch {
-            /* SDK reports malformed events. */
-          }
-        }
-        controller.enqueue(chunk)
-      },
-      flush(controller) {
-        if (!terminal)
-          controller.error(
-            new ProviderError('unknown', 'OpenAI 回答不完整，未收到结束事件；请勿直接重提', {
-              outcome: 'unknown',
-              retryable: false,
-            }),
-          )
-      },
-    }),
-  )
-  return new Response(body, { status: res.status, headers: res.headers })
-}
-
 export interface ResponsesChatCall {
   ctx: AdapterContext
   /** 渠道内的模型 ID（已按声明解析）。 */
@@ -263,33 +224,31 @@ export async function responsesChat(call: ResponsesChatCall): Promise<SubmitResu
     )
   if (extra.conversation && extra.previous_response_id)
     throw new ProviderError('invalid_input', 'conversation 与 previous_response_id 不能同时设置')
-  const fetchImpl = responsesFetch(call)
-  const api = createOpenAI({ apiKey: call.apiKey, baseURL: OPENAI_BASE, fetch: fetchImpl })
+  // 存储策略和续传字段由平台决定。更换执行器后也会在发出请求前应用。
+  const input = {
+    ...call.input,
+    temperature: call.temperatureDisabled ? undefined : call.input.temperature,
+    extra: {
+      ...extra,
+      store: typeof extra.store === 'boolean' ? extra.store : false,
+      include: [
+        ...new Set([
+          'reasoning.encrypted_content',
+          ...(Array.isArray(extra.include) ? extra.include : []),
+        ]),
+      ],
+    },
+  }
   return chatCompletion({
     ctx: call.ctx,
     label: call.label,
     baseURL: OPENAI_BASE,
     model: call.model,
-    languageModel: api.responses(call.model),
-    openaiResponses: true,
-    // 推理模型不支持普通温度采样；声明 temperature:false 时不发送节点默认 temperature。
-    input: {
-      ...call.input,
-      temperature: call.temperatureDisabled ? undefined : call.input.temperature,
-    },
+    protocol: 'responses',
+    input,
     structured: 'json_schema',
     image: (ref) => imageDataUrl(call.ctx, ref, call.label),
-    providerOptions: {
-      openai: {
-        store: typeof extra.store === 'boolean' ? extra.store : false,
-        include: ['reasoning.encrypted_content'],
-        ...(typeof extra.previous_response_id === 'string'
-          ? { previousResponseId: extra.previous_response_id }
-          : {}),
-        ...(typeof extra.conversation === 'string' ? { conversation: extra.conversation } : {}),
-      },
-    },
-    fetch: fetchImpl,
+    fetch: responsesFetch({ ...call, input }),
     streamError: (error) => remoteError(call, 200, { error }),
   })
 }
@@ -370,7 +329,7 @@ function responsesFetch(call: ResponsesChatCall): typeof fetch {
     )
     if (!res.ok)
       throw remoteError(call, res.status, await readJson(call.ctx, res, 'POST', call.messages))
-    return terminalResponse(res)
+    return res
   }
 }
 

@@ -4,114 +4,37 @@
  */
 import { ProviderError, type ProviderErrorCode } from '@modelbay/core'
 import type { AdapterContext } from '@modelbay/core'
-import { redact } from '@modelbay/shared'
+import {
+  asJson,
+  isJson,
+  jsonEvents,
+  readText,
+  redact,
+  send,
+  transportError,
+  withRetry,
+  type Json,
+  type Method,
+  type TransportMessages,
+} from '@modelbay/shared'
 
-export type Json = Record<string, unknown>
-export type Method = 'GET' | 'POST' | 'DELETE'
-
-export function isJson(value: unknown): value is Json {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-export function asJson(value: unknown): Json {
-  return isJson(value) ? value : {}
-}
-export function arr(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
+export {
+  arr,
+  asJson,
+  isJson,
+  readText,
+  retryableFor,
+  send,
+  transportError,
+  withRetry,
+  type Json,
+  type Method,
+  type TransportMessages,
+} from '@modelbay/shared'
 
 /** 脱敏：已知密钥换成占位符，再把 Bearer / sk- 形态的令牌一并抹掉。 */
 export function scrub(text: string, secrets: Array<string | undefined>): string {
   return redact(text, secrets, { mask: '<redacted>', tokens: true })
-}
-
-export interface TransportMessages {
-  cancelled: string
-  network: string
-  timeout?: string
-}
-
-export function retryableFor(method: Method, code: ProviderErrorCode): boolean {
-  return method === 'GET' && (code === 'rate_limit' || code === 'unavailable' || code === 'timeout')
-}
-
-export function withRetry(error: ProviderError, method: Method, status?: number): ProviderError {
-  const unknown =
-    method === 'POST' &&
-    status !== undefined &&
-    (status === 408 || status >= 500) &&
-    ['unknown', 'timeout', 'unavailable'].includes(error.code)
-  return new ProviderError(error.code, error.message, {
-    retryable: retryableFor(method, error.code),
-    cause: error.cause,
-    ...(error.outcome || unknown ? { outcome: error.outcome ?? 'unknown' } : {}),
-  })
-}
-
-function isTimeout(value: unknown): boolean {
-  return value instanceof Error && value.name === 'TimeoutError'
-}
-
-export function transportError(
-  ctx: Pick<AdapterContext, 'signal'>,
-  method: Method,
-  cause: unknown,
-  messages: TransportMessages,
-): ProviderError {
-  if (messages.timeout && (isTimeout(cause) || isTimeout(ctx.signal.reason)))
-    return new ProviderError('timeout', messages.timeout, {
-      retryable: !ctx.signal.aborted && method === 'GET',
-      cause,
-      ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
-    })
-  if (ctx.signal.aborted)
-    return new ProviderError('cancelled', messages.cancelled, {
-      cause,
-      ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
-    })
-  return new ProviderError('unavailable', messages.network, {
-    retryable: method === 'GET',
-    cause,
-    ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
-  })
-}
-
-export async function send(
-  ctx: Pick<AdapterContext, 'fetch' | 'signal'>,
-  url: string,
-  init: { method: Method; headers?: Record<string, string>; body?: string | FormData },
-  messages: TransportMessages,
-): Promise<Response> {
-  if (ctx.signal.aborted)
-    throw new ProviderError(
-      isTimeout(ctx.signal.reason) ? 'timeout' : 'cancelled',
-      messages.cancelled,
-      {
-        retryable: false,
-      },
-    )
-  try {
-    return await ctx.fetch(url, {
-      method: init.method,
-      headers: init.headers,
-      ...(init.body === undefined ? {} : { body: init.body }),
-      signal: ctx.signal,
-    })
-  } catch (cause) {
-    throw transportError(ctx, init.method, cause, messages)
-  }
-}
-
-export async function readText(
-  ctx: Pick<AdapterContext, 'signal'>,
-  response: Response,
-  method: Method,
-  messages: TransportMessages,
-): Promise<string> {
-  try {
-    return await response.text()
-  } catch (cause) {
-    throw transportError(ctx, method, cause, messages)
-  }
 }
 
 /**
@@ -231,13 +154,14 @@ export interface RequestOptions {
 export async function requestJson(
   ctx: AdapterContext,
   path: string,
-  body?: Json | FormData,
+  body?: Json | FormData | string,
   opts: RequestOptions = {},
 ): Promise<Json> {
   const method: Method = opts.method ?? (body === undefined ? 'GET' : 'POST')
   const messages = requestMessages(method)
   const isForm = body instanceof FormData
-  const payload = isForm ? body : body === undefined ? undefined : stringifyBody(body)
+  const payload =
+    isForm || typeof body === 'string' || body === undefined ? body : stringifyBody(body)
   const queryEntries = opts.query
     ? Object.entries(opts.query)
         .filter(([, value]) => value !== undefined)
@@ -257,7 +181,10 @@ export async function requestJson(
   )
   const stream = res.ok && /text\/event-stream/i.test(res.headers.get('content-type') ?? '')
   const parsed = stream
-    ? imageStream(await readText(ctx, res, method, messages))
+    ? await imageStream(ctx, res.body).catch((cause) => {
+        if (cause instanceof ProviderError) throw cause
+        throw transportError(ctx, method, cause, messages)
+      })
     : await readJson(ctx, res, method, messages)
   if (parsed === null || !isJson(parsed)) {
     const code = res.ok ? 'unknown' : errorCode(res.status)
@@ -306,23 +233,12 @@ export async function requestJson(
  * 流必须以 completed 或 error 结束，否则视为中断（已提交且计费状态未知，不能重试）。
  * 2026-11-11 核对：https://platform.minimax.cn/docs/api-reference/image-generation-h3-streaming
  */
-export function imageStream(text: string): Json {
+async function imageStream(ctx: AdapterContext, stream: Response['body']): Promise<Json> {
   const data: Json[] = []
   const result: Json = { data }
   let finished = false
-  for (const block of text.split(/\r?\n\r?\n/)) {
-    const payload = block
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith('data:'))
-      .map((line) => line.slice(5).trimStart())
-      .join('\n')
-    if (!payload) continue
-    let event: Json
-    try {
-      event = asJson(JSON.parse(payload))
-    } catch {
-      continue
-    }
+  for await (const event of jsonEvents(ctx, stream)) {
+    if (!event) continue
     const type = String(event.type ?? '')
     const index = Number(event.image_index)
     if (type.endsWith('.partial_succeeded') && Number.isInteger(index) && index >= 0) {
