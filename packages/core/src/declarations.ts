@@ -3,6 +3,7 @@
  * `export default { ... } satisfies ModelDeclaration`。
  * 模型身份（canonicalId）和渠道（channels）分开；生命周期带官方来源。
  */
+import { parseModelRef } from './ids'
 import type {
   Capability,
   ModelFeature,
@@ -256,9 +257,7 @@ export function resolveModel(
   declarations: readonly ModelDeclaration[],
   ref: string,
 ): ResolvedModel | null {
-  const colon = ref.indexOf(':')
-  const channelId = colon >= 0 ? ref.slice(0, colon) : undefined
-  const modelId = colon >= 0 ? ref.slice(colon + 1) : ref
+  const { channel: channelId, model: modelId } = parseModelRef(ref) ?? { model: ref }
   for (const declaration of declarations) {
     for (const channel of declaration.channels) {
       if (channelId !== undefined && channel.channel !== channelId) continue

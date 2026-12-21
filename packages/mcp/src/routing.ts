@@ -8,6 +8,9 @@ import {
   isSelectable,
   lifecycleNotice,
   missingSecrets,
+  modelRef,
+  stripModelChannel,
+  parseModelRef,
   ProviderError,
   resolveModel,
   selectDefaultModel,
@@ -136,16 +139,10 @@ function modelFor(
   primaryChannel: string | undefined,
 ): string {
   const given = typeof args.model === 'string' ? args.model.trim() : ''
-  if (given) return stripChannel(given, adapter.channels)
+  if (given) return stripModelChannel(given, adapter.channels)
   const channel = primaryChannel ?? adapter.channels[0]
   const selected = selectDefaultModel(adapter.models, capability as never, channel)
   return selected?.channel.id ?? ''
-}
-
-function stripChannel(model: string, channels: readonly string[]): string {
-  const colon = model.indexOf(':')
-  if (colon < 0) return model
-  return channels.includes(model.slice(0, colon)) ? model.slice(colon + 1) : model
 }
 
 function localResult(
@@ -195,7 +192,7 @@ function localResult(
               model.title,
               model.canonicalId,
               model.id,
-              ...model.channels.map((ref) => `${ref.channel}:${ref.id}`),
+              ...model.channels.map((ref) => modelRef(ref.channel, ref.id)),
               ...(model.aliases.official ?? []),
               ...(model.aliases.short ?? []),
             ].some((id) => id.toLowerCase().includes(keyword)),
@@ -279,9 +276,8 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
    * 不带前缀时先看该 ID 是否绑定原有渠道，否则优先默认适配器，其次配了 key 的渠道。
    */
   function adapterFor(model: string): PlatformAdapter | undefined {
-    const colon = model.indexOf(':')
-    if (colon > 0) {
-      const prefix = model.slice(0, colon)
+    const prefix = parseModelRef(model)?.channel
+    if (prefix) {
       const byPrefix = pool.find((item) => item.channels.includes(prefix))
       if (byPrefix) return byPrefix
       if (
@@ -486,7 +482,7 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
     if (route.kind === 'native') {
       const outDir = outputDirectory(given) ?? defaultOutDir
       const { out_dir: _o, output_directory: _d, ...rest } = given
-      if (givenModel) rest.model = stripChannel(givenModel, chosen.channels)
+      if (givenModel) rest.model = stripModelChannel(givenModel, chosen.channels)
       const params = tool.mapArguments ? tool.mapArguments(rest, { model: '' }) : rest
       if (chosen.native) {
         const value = await chosen.native(route.op, params, context)

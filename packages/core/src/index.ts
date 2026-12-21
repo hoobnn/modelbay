@@ -12,8 +12,7 @@ export * from './media-requirements'
 export * from './image-input'
 export * from './video-input'
 export * from './ids'
-export * from './ports'
-export * from './media'
+export * from './assets'
 export * from './reference-tokens'
 
 // 0003 能力划分、声明格式、运行时契约（G1/G4/G5）

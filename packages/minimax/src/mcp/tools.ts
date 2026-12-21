@@ -5,7 +5,7 @@
  * 与模型有关的部分（可选模型 ID、默认值、时长 / 分辨率 / 画幅等上下限、生命周期提示）
  * 由 `@modelbay/mcp` 在运行时从 `ModelDeclaration` 派生，改声明就跟着变。
  */
-import { ProviderError, type ToolSpec } from '@modelbay/core'
+import { ProviderError, stripModelChannel, type ToolSpec } from '@modelbay/core'
 import {
   getJobSchema,
   listJobsSchema,
@@ -18,7 +18,7 @@ import {
 
 /** 去掉适配器自己渠道的 `minimax:` 前缀（native 路由没有通用的 model 解析） */
 const channelModel = (model: unknown): string | undefined =>
-  typeof model === 'string' && model ? model.replace(/^minimax:/, '') : undefined
+  typeof model === 'string' && model ? stripModelChannel(model, ['minimax']) : undefined
 
 /** 声音样本按扩展名补 MIME；MCP 素材源只给路径时不带元数据，复刻前要校验格式 */
 const CLONE_MIME: Record<string, string> = {

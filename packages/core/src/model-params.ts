@@ -6,7 +6,7 @@ import { videoTaskOverrides } from './video-input'
  * 模型对通用参数的约束检查：时长、画幅、张数、语速。
  * 前端提交前按模型的 limits 收窄表单，服务端按同一份声明再挡一次——
  * 走 Agent / MCP / 批量或分镜展开时参数没经过前端，越界值会直达平台。
- * 只看模型声明与节点参数，不读素材、不联网；返回第一条问题。
+ * 只看模型声明与请求参数，不读素材、不联网；返回第一条问题。
  */
 
 /** 有时长范围的能力：视频、配乐、音效 */
@@ -21,10 +21,8 @@ export function modelParamsProblem(
   if (!limits) return null
   const title = model.title
   // 平台自己在这些模式下接管时长 / 画幅（自适应时长、跟随画幅），此时不按用户取值判
-  const overrides = (capability === 'video.generate' ? videoTaskOverrides(params) : {}) as {
-    duration?: number
-    aspectRatio?: string
-  }
+  const overrides =
+    capability === 'video.generate' ? videoTaskOverrides({ ...params, model: model.id }) : {}
 
   if (DURATION_CAPS.includes(capability)) {
     const range = limits.duration

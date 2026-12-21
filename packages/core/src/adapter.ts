@@ -5,7 +5,6 @@
 import type {
   Capability,
   CapabilityInput,
-  LoadedFile,
   PollResult,
   ProviderSocket,
   SubmissionRecord,
@@ -14,8 +13,8 @@ import type {
 import { NAMESPACED_ID } from './ids'
 import type { ModelExecutor } from './execution'
 import type { ModelDeclaration } from './declarations'
-import type { AssetRef } from './ports'
-import type { AssetSource, JobStore, ModelbayHooks } from './runtime'
+import type { AssetRef, AssetSource, LoadedFile } from './assets'
+import type { JobStore, ModelbayHooks } from './runtime'
 import type { NormalizedCapability } from './capabilities'
 
 export interface AdapterRequest<C extends Capability = Capability> {
@@ -25,7 +24,7 @@ export interface AdapterRequest<C extends Capability = Capability> {
   input: CapabilityInput<C>
   /** 单平台独有的能力 */
   native?: { op: string; params: Record<string, unknown> }
-  /** 仅供内置 Agent 使用（如方舟套餐文本模型不对普通画布开放） */
+  /** 适配器据此检查渠道是否要求 Agent 调用上下文 */
   usage?: 'agent'
   /**
    * 模型来自远端列表（remote-only）而非内置目录：宿主已核对密钥与设置上下文、

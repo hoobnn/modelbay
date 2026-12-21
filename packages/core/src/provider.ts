@@ -1,9 +1,8 @@
 import { z } from 'zod'
-import { NAMESPACED_ID } from './ids'
-import type { AssetRef } from './ports'
+import type { AssetRef } from './assets'
 import type { RealtimeSession } from './capabilities'
 
-/** 模型能力。节点按能力选模型，Provider 声明每个模型支持哪些能力 */
+/** 模型可接受的归一化请求类型 */
 export const Capability = z.enum([
   'text.chat',
   'image.generate',
@@ -197,7 +196,7 @@ export interface ProviderErrorInfo {
   retryable?: boolean
 }
 
-/** Provider 抛出的归一化错误；节点上按 code 给出可读的原因 */
+/** Provider 抛出的归一化错误；调用方按 code 处理失败原因 */
 export class ProviderError extends Error {
   readonly code: ProviderErrorCode
   readonly retryable: boolean
@@ -256,7 +255,7 @@ export interface MediaRequirement {
   totalDurationMax?: number
   /** 参考视频总时长加输出时长之和的上限（秒） */
   totalWithOutputMax?: number
-  /** 节点没有给出输出时长时按这个值算（秒）；只在 totalWithOutputMax 生效时用得上 */
+  /** 请求没有给出输出时长时按这个值算（秒）；只在 totalWithOutputMax 生效时用得上 */
   outputDurationDefault?: number
   /** 接受的视频编码（ffprobe 的 codec_name） */
   videoCodecs?: string[]
@@ -319,8 +318,8 @@ export interface SpeechLimits {
 }
 
 /**
- * 模型对通用参数的约束。节点表单按它收窄选项、换模型时校正取值、提交前检查；
- * 没声明的项按节点自己的范围处理。
+ * 模型对通用参数的约束。宿主按它收窄选项、换模型时校正取值、提交前检查；
+ * 没声明的项按宿主指定的范围处理。
  */
 export interface ModelLimits {
   /** Maximum serialized request size in MiB, including any base64 payloads. */
@@ -363,7 +362,7 @@ export interface ModelLimits {
   seed?: boolean | { min: number; max: number }
   /**
    * 图片精修（image.process）的取值范围。scale 是放大倍数，expansion 是扩图各边的比例；
-   * false 表示不支持这项操作（表单隐藏，适配器提交前也拒绝）。不声明时按节点自己的范围处理。
+   * false 表示不支持这项操作（表单隐藏，适配器提交前也拒绝）。不声明时按宿主指定的范围处理。
    * default 是缺值时用的默认值（例如不传 scale 用几倍放大），也写在声明里，代码不硬编码。
    */
   process?: {
@@ -397,7 +396,7 @@ export interface ModelLimits {
   media?: MediaRequirements
   /** 视频有素材输入时是否允许空提示词；不声明时仍要求提示词。 */
   optionalVideoPrompt?: boolean
-  /** 已实现的视频输入模式；缺省时沿用节点支持的模式。 */
+  /** 已实现的视频输入模式；缺省时沿用宿主支持的模式。 */
   videoModes?: ReadonlyArray<'text' | 'image' | 'lastFrame' | 'frames' | 'reference'>
   imageOperations?: Array<'upscale' | 'outpaint' | 'cutout'>
   /** 语速范围（倍速）；false 表示不支持，表单隐藏，宿主不传 */
@@ -426,7 +425,7 @@ export interface ModelSpec {
   title: string
   capabilities: Capability[]
   description?: string
-  /** 已停止新购或弃用；保留给旧画布引用，模型选择列表置后 */
+  /** 已停止新购或已弃用，生命周期以模型声明为准 */
   deprecated?: true
   /** 可选的模型提示词指南；只作可阅读的创作参考，不参与执行权限或参数转换。 */
   promptGuide?: { version: string; text: string }
@@ -450,12 +449,12 @@ export interface ModelSpec {
    * 宿主按「输入不超过上下文窗口」处理。
    */
   maxInputTokens?: number
-  /** 仅供内置 Agent 使用，不用于普通画布生成。 */
+  /** 仅允许 Agent 调用。 */
   agentOnly?: boolean
   /** Requires a team subscription on the selected channel. */
   teamOnly?: boolean
   limits?: ModelLimits
-  /** 每次提交的大致费用：影响分析据此估算重做的花费；不填算作未知 */
+  /** 每次提交的大致费用：不填算作未知 */
   price?: { amount: number; currency: string }
   /**
    * 模型专属参数（如 Seedance 的生成音频、返回尾帧）。字段名就是传给 Provider 的 `extra` 键，
@@ -560,43 +559,6 @@ export interface VoiceCloneSpec<Ctx> {
 /** 可序列化的模型描述：专属参数转成 JSON Schema */
 export type ModelInfo = Omit<ModelSpec, 'options'> & { optionsSchema?: Record<string, unknown> }
 
-export interface SecretSpec {
-  /** 必须在插件清单 permissions.secrets 里声明 */
-  name: string
-  title: string
-  required?: boolean
-  help?: string
-}
-
-export interface ProviderRequest<C extends Capability = Capability> {
-  capability: C
-  model: string
-  input: CapabilityInput<C>
-  /**
-   * 模型来自远端列表（remote-only）而非内置目录：宿主已核对当前密钥与设置上下文、
-   * 平台的覆盖范围声明，以及模型类型与能力的匹配；只有声明范围内（目前是对话）的
-   * remote-only 会带这个标记提交，平台侧可据此放开静态目录校验
-   */
-  remoteOnly?: boolean
-  /** 由宿主内部 Agent 驱动设置。 */
-  usage?: 'agent'
-}
-
-/** 一次文件读取的结果：字节、MIME 与探测到的媒体元数据（时长 / 宽高 / 编码）。 */
-export interface LoadedFile {
-  data: Uint8Array
-  mime: string
-  duration?: number
-  width?: number
-  height?: number
-  /** ffprobe 原文件编码名，例如 h264 / hevc；无法探测时缺省。 */
-  videoCodec?: string
-  /** 实际帧率（fps），分数帧率保留精度。 */
-  frameRate?: number
-  /** 全部音频流编码；空数组表示无音轨，缺省表示未知。 */
-  audioCodecs?: string[]
-}
-
 /** 宿主裁剪域名权限的二进制 WebSocket；信号中止时自动关闭。 */
 export interface ProviderSocket extends RealtimeSession {
   logId?: string
@@ -607,125 +569,4 @@ export interface SubmissionRecord {
   requestId: string
   /** 响应头到达时同步持久化；失败时不得继续读取或重新提交。 */
   response(info: { logId?: string; httpStatus: number }): void
-}
-
-/**
- * Provider 拿到的运行环境，全部由宿主按插件清单的权限裁剪过：
- * fetch 只能访问声明过的域名，secret 只能读声明过的密钥。
- */
-export interface ProviderContext<S = Record<string, unknown>> {
-  settings: S
-  secret(name: string): string | undefined
-  fetch: typeof fetch
-  socket?(url: string, headers: Record<string, string>): Promise<ProviderSocket>
-  signal: AbortSignal
-  log(message: string, data?: Record<string, unknown>): void
-  files: {
-    /** 读取资产内容（如把参考图转成 base64 传给平台） */
-    read(ref: AssetRef): Promise<LoadedFile>
-  }
-  /** 流式输出：text.chat 边生成边回调文本增量（宿主没要求时为空，平台照常一次返回） */
-  stream?(delta: { text: string }): void
-  /**
-   * 这次调用的幂等键：同一个任务里的同一次调用（含重启、重新提交）不变。
-   * 平台支持客户端幂等键或按客户端标识查任务时传给平台；不支持的忽略
-   */
-  idempotencyKey?: string
-  /** 宿主在发送前持久化的关联信息；requestId 不代表平台支持幂等。 */
-  submission?: SubmissionRecord
-}
-
-/** 模型平台适配器 */
-export interface ProviderDefinition<S extends z.ZodObject = z.ZodObject> {
-  /** `vendor/name` */
-  id: string
-  title: string
-  description?: string
-  docsUrl?: string
-  /** 非敏感配置：地域、Base URL 等；设置页按它生成表单 */
-  settings: S
-  secrets: SecretSpec[]
-  /** 多种鉴权方式，任意一组密钥全部填写即满足条件；与 required 并用 */
-  credentialAlternatives?: string[][]
-  models: ModelSpec[]
-  /**
-   * 拉取平台官方模型列表（如 OpenAI 兼容的 GET /models）：设置页据此标出内置目录里
-   * 可能已下线 / 无权限的模型，并把目录没收录的新模型以通用能力展示。拿不到列表的
-   * 平台不实现；实现失败只影响远端列表，不影响内置目录
-   */
-  listRemoteModels?(ctx: ProviderContext<z.output<S>>): Promise<RemoteModel[]>
-  /**
-   * 列表结果覆盖哪些能力：只对这些能力的内置条目标 available / unlisted，
-   * 也只有范围内的 remote-only（目前是对话）能以通用参数提交。
-   * 留空表示列表只作设置页候选（如兼容渠道的「模型 ID」），不参与合并与提交
-   */
-  remoteModelsScope?: Capability[]
-  /**
-   * 影响远端列表请求的设置键（地域、Base URL、业务空间等）：这些值参与缓存键，
-   * 改动后旧列表失效并自动重拉。不声明视为列表与设置无关
-   */
-  remoteModelsSettings?: readonly string[]
-  /** 宿主按它限流（同一 Provider 的并发与每分钟请求数） */
-  limits?: { concurrency?: number; requestsPerMinute?: number }
-  /** 无免费鉴权探针的平台仅做本地配置检查，设置页需如实提示 */
-  testScope?: 'connection' | 'configuration'
-  /** “测试连接”：校验密钥与网络，失败时抛 ProviderError */
-  test?(ctx: ProviderContext<z.output<S>>): Promise<void>
-  submit(request: ProviderRequest, ctx: ProviderContext<z.output<S>>): Promise<SubmitResult>
-  poll?(remoteId: string, ctx: ProviderContext<z.output<S>>): Promise<PollResult>
-  cancel?(remoteId: string, ctx: ProviderContext<z.output<S>>): Promise<void>
-  /**
-   * 按幂等键（ctx.idempotencyKey）查提交过的任务：提交后没收到回应时宿主用它核查。
-   * 找到返回远端任务 ID，查不到返回 null；查不了就抛错。
-   * 查不到时只有同时声明了 idempotent 宿主才自动重新提交，否则仍交给用户核查。
-   * 只有平台官方提供按客户端标识查询的接口时才实现
-   */
-  lookup?(
-    idempotencyKey: string,
-    ctx: ProviderContext<z.output<S>>,
-  ): Promise<{ remoteId: string } | null>
-  /**
-   * 提交按 ctx.idempotencyKey 去重：同一个键重复提交不会产生第二个任务、不重复计费。
-   * 只有平台官方承诺幂等时才声明；声明了，提交状态未知时宿主会用同一个键重新提交
-   */
-  idempotent?: boolean
-  voiceClone?: VoiceCloneSpec<ProviderContext<z.output<S>>>
-  voiceDesign?: VoiceDesignSpec<ProviderContext<z.output<S>>>
-}
-
-export function defineProvider<S extends z.ZodObject>(
-  def: ProviderDefinition<S>,
-): ProviderDefinition<S> {
-  if (!NAMESPACED_ID.test(def.id)) throw new Error(`Provider id ${def.id} 应为 vendor/name`)
-  const ids = new Set<string>()
-  const secretNames = new Set(def.secrets.map((s) => s.name))
-  if (
-    def.credentialAlternatives?.some(
-      (group) => group.length === 0 || group.some((name) => !secretNames.has(name)),
-    )
-  )
-    throw new Error(`Provider ${def.id} 的鉴权组必须引用已声明的密钥且不能为空`)
-  for (const m of def.models) {
-    if (ids.has(m.id)) throw new Error(`Provider ${def.id} 的模型 ${m.id} 重复`)
-    if (m.capabilities.length === 0) {
-      throw new Error(`Provider ${def.id} 的模型 ${m.id} 没有声明能力`)
-    }
-    ids.add(m.id)
-  }
-  if (!def.settings.safeParse({}).success)
-    throw new Error(`Provider ${def.id} 的设置项需要都有默认值`)
-  return def
-}
-
-export function providerConfigured(
-  def: ProviderDefinition,
-  secrets: Record<string, string>,
-): boolean {
-  return (
-    def.secrets.every((s) => !s.required || Boolean(secrets[s.name]?.trim())) &&
-    (!def.credentialAlternatives ||
-      def.credentialAlternatives.some(
-        (group) => group.length > 0 && group.every((name) => Boolean(secrets[name]?.trim())),
-      ))
-  )
 }

@@ -13,6 +13,7 @@
 import {
   ProviderError,
   defineAdapter,
+  stripModelChannel,
   resolveModel,
   type AdapterContext,
   type AdapterRequest,
@@ -47,6 +48,8 @@ const DOCS = 'https://developers.openai.com/api/docs'
 
 type Kind = 'openai' | 'compatible'
 
+const channelOf = (kind: Kind) => (kind === 'openai' ? 'openai' : 'openai-compatible')
+
 /** Channels covered by this package. */
 export const channels: string[] = ['openai', 'openai-compatible']
 /** OpenAI 与 OpenAI 兼容渠道的全部模型声明。 */
@@ -80,14 +83,6 @@ function requireKey(kind: Kind, ctx: AdapterContext): string {
   if (!key)
     throw new ProviderError('auth', kind === 'openai' ? '请填写 OpenAI API Key' : '请填写 API Key')
   return key
-}
-
-/** Resolve `渠道:渠道内ID` / canonical id / alias to the platform wire id. */
-function modelId(ref: string, models: ModelDeclaration[]): string {
-  const colon = ref.indexOf(':')
-  const raw = colon >= 0 ? ref.slice(colon + 1) : ref
-  const found = resolveModel(models, ref)
-  return found?.channel.id ?? raw
 }
 
 /**
@@ -127,13 +122,12 @@ async function submit(
     Partial<CapabilityInput<'image.edit'>>
   const extra = asJson(input.extra ?? {})
   const base = baseFor(kind, ctx, extra)
-  const model =
-    kind === 'compatible'
-      ? compatibleModel(ctx, modelId(req.model, models))
-      : modelId(req.model, models)
+  const known = resolveModel(models, req.model)
+  const declaration = known?.declaration
+  const wireId = known?.channel.id ?? stripModelChannel(req.model, [channelOf(kind)])
+  const model = kind === 'compatible' ? compatibleModel(ctx, wireId) : wireId
   if (kind === 'openai' && !req.remoteOnly) {
-    const known = resolveModel(models, req.model)
-    if (!known || known.custom || !known.declaration.capabilities.includes(req.capability))
+    if (!declaration || known?.custom || !declaration.capabilities.includes(req.capability))
       throw new ProviderError('invalid_input', 'OpenAI 模型不支持该能力，请重新选择模型')
   }
   const tag = label(kind)
@@ -149,9 +143,8 @@ async function submit(
         label: tag,
         input: chat,
         messages: transport,
-        declaration: resolveModel(models, req.model)?.declaration,
-        temperatureDisabled:
-          resolveModel(models, req.model)?.declaration.limits?.temperature === false,
+        declaration,
+        temperatureDisabled: declaration?.limits?.temperature === false,
       })
     return compatibleChat({
       ctx,
@@ -166,7 +159,6 @@ async function submit(
   }
 
   if (req.capability === 'image.generate' || req.capability === 'image.edit') {
-    const declaration = resolveModel(models, req.model)?.declaration
     const built =
       req.capability === 'image.edit'
         ? await buildEditBody(
@@ -249,7 +241,7 @@ function makeAdapter(
   return defineAdapter({
     id: kind === 'openai' ? 'openai/api' : 'openai/compatible',
     title: label(kind),
-    channels: [kind === 'openai' ? 'openai' : 'openai-compatible'],
+    channels: [channelOf(kind)],
     models,
     nativeOperations: kind === 'openai' ? ['listModels', 'raw-request'] : ['listModels'],
     docsUrl: DOCS,

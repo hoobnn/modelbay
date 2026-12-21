@@ -6,7 +6,7 @@
  * 之后走与宿主相同的校验与白名单过滤。`extra` 里已有的同名键优先；
  * 白名单之外的平铺字段不处理（与宿主行为一致）。
  */
-import { resolveModel } from '@modelbay/core'
+import { resolveModel, stripModelChannel } from '@modelbay/core'
 import type { Json } from '../http'
 import { all } from '../models/index'
 
@@ -98,7 +98,7 @@ type Args = Record<string, unknown>
 function channelModel(value: unknown): string | undefined {
   if (typeof value !== 'string' || !value.trim()) return undefined
   const given = value.trim()
-  const bare = given.startsWith('bailian:') ? given.slice('bailian:'.length) : given
+  const bare = stripModelChannel(given, ['bailian'])
   return resolveModel(all, bare)?.channel.id ?? bare
 }
 

@@ -18,6 +18,7 @@ import {
   createAdapterContext,
   isSelectable,
   missingSecrets,
+  parseModelRef,
   readSecrets,
   runJob,
 } from '@modelbay/core'
@@ -192,12 +193,10 @@ export function createModelbay(options: ModelbayOptions = {}): Modelbay {
         modelRef = resolved.channel.id
       } else {
         // 自定义 ID：必须写成 渠道:模型ID 才能路由到适配器
-        const colon = request.model.indexOf(':')
-        if (colon < 0) {
-          throw new ProviderError('invalid_input', '自定义模型需要写成「渠道:模型ID」')
-        }
-        channel = request.model.slice(0, colon)
-        modelRef = request.model.slice(colon + 1)
+        const target = parseModelRef(request.model)
+        if (!target) throw new ProviderError('invalid_input', '自定义模型需要写成「渠道:模型ID」')
+        channel = target.channel
+        modelRef = target.model
       }
     } else {
       // 默认模型只由 core 选，且只选 active 状态

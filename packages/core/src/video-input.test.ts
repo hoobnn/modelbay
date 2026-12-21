@@ -53,7 +53,7 @@ describe('视频参考编号和预检', () => {
     expect(
       videoModelProblem(
         model,
-        { ...params, options: { 'p:m': { omni_reference_task_type: 'edit' } } },
+        { ...params, extra: { omni_reference_task_type: 'edit' } },
         { image: 1, video: 0, audio: 0 },
         '编辑',
       ),
@@ -101,16 +101,15 @@ it('模型声明的输入模式在运行前阻断；服务端仍校验最终编�
   ).toBeNull()
 })
 
-it.each(['volc/ark', 'volc/ark-plan'])('%s 的 Seedance 2.5 草稿模式只允许 480p', (provider) => {
+it('Seedance 2.5 草稿模式只允许 480p', () => {
   const seedance: ModelInfo = {
     ...model,
     id: 'doubao-seedance-2-5-260628',
   }
   const params = (resolution: unknown, draft = true) => ({
     mode: 'text',
-    model: `${provider}:doubao-seedance-2-5-260628`,
     resolution,
-    options: { [`${provider}:doubao-seedance-2-5-260628`]: { draft } },
+    extra: { draft },
   })
   expect(videoModelProblem(seedance, params('720p'), counts, '预览')).toBe(
     '草稿模式只支持 480p，当前是 720p',
@@ -126,15 +125,15 @@ it.each(['volc/ark', 'volc/ark-plan'])('%s 的 Seedance 2.5 草稿模式只允�
 })
 
 it.each([
-  ['volc/ark:doubao-seedance-2-5-260628', 'image'],
-  ['volc/ark-plan:doubao-seedance-2-5-260628', 'image'],
-  ['volc/ark:doubao-seedance-2-6-261215', 'frames'],
+  ['ark:doubao-seedance-2-5-260628', 'image'],
+  ['ark-plan:doubao-seedance-2.5', 'image'],
+  ['ark:doubao-seedance-2-6-261215', 'frames'],
 ])('%s 的 %s 模式跟随首帧画幅、自动时长取 -1', (model, mode) => {
   expect(
     videoTaskOverrides({
       model,
       mode,
-      options: { [model]: { adaptive_duration: true } },
+      extra: { adaptive_duration: true },
     }),
   ).toEqual({ duration: -1, aspectRatio: 'auto' })
 })
@@ -154,7 +153,7 @@ describe('视频输出格式', () => {
   }
   const params = (format: string) => ({
     model: v20.id,
-    options: { [v20.id]: { output_format: format } },
+    extra: { output_format: format },
   })
 
   it('只有声明了的格式能提交，其余在运行前说清可选值', () => {
@@ -167,10 +166,36 @@ describe('视频输出格式', () => {
     expect(
       videoModelProblem(
         v25,
-        { model: v25.id, options: { [v25.id]: { output_format: 'mov' } } },
+        { model: v25.id, extra: { output_format: 'mov' } },
         { image: 0, video: 0, audio: 0 },
         '海边',
       ),
     ).toBeNull()
+  })
+})
+
+describe('videoTaskOverrides 百炼 wan3.0 分支', () => {
+  it('adaptive_duration 为 true 时把时长交给模型', () => {
+    const model = 'bailian:wan3.0-video'
+    expect(videoTaskOverrides({ model, extra: { adaptive_duration: true } })).toEqual({
+      duration: -1,
+    })
+  })
+
+  it('prime 变体或没开启自适应时返回空对象', () => {
+    expect(videoTaskOverrides({ model: 'bailian:wan3.0-video-prime' })).toEqual({})
+    expect(
+      videoTaskOverrides({
+        model: 'qwen-plan:wan3.0-video',
+        extra: { reference_task_type: 'edit' },
+      }),
+    ).toEqual({ duration: -1, aspectRatio: 'auto' })
+    expect(videoTaskOverrides({ model: 'bailian:wan3.0-video' })).toEqual({})
+    expect(
+      videoTaskOverrides({
+        model: 'bailian:wan3.0-video',
+        extra: { adaptive_duration: false },
+      }),
+    ).toEqual({})
   })
 })

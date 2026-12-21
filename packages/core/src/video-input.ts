@@ -1,5 +1,10 @@
 import type { ModelInfo } from './provider'
-import { referenceMediaLabel, type ReferenceLabelStyle } from './reference-tokens'
+import { parseModelRef } from './ids'
+import {
+  referenceMediaLabel,
+  type ReferenceLabelStyle,
+  type ReferenceMediaKind,
+} from './reference-tokens'
 
 const KINDS = {
   image: 'image',
@@ -9,7 +14,7 @@ const KINDS = {
   视频: 'video',
   音频: 'audio',
 } as const
-export type ReferenceKind = 'image' | 'video' | 'audio'
+export type ReferenceKind = ReferenceMediaKind
 
 /** 三类素材各自从 1 编号；邮件、转义 @ 和普通元素引用不参与。 */
 export function videoReferenceTokens(text: string) {
@@ -53,7 +58,7 @@ const PROMPT_STYLES = {
   happyhorse: 'happyhorse-video',
 } as const
 
-/** 平台仅接收当前实际素材的编号，原提示词仍保留在画布上；写法与 referenceMediaLabel 同源。 */
+/** 将提示词中的媒体编号转换成目标平台要求的格式，保留原始输入。 */
 export function videoReferencePrompt(prompt: string, platform: keyof typeof PROMPT_STYLES) {
   const style = PROMPT_STYLES[platform]
   let text = prompt
@@ -81,7 +86,14 @@ function videoLabelStyle(modelId: string): ReferenceLabelStyle {
   return 'video'
 }
 
-/** 浏览器和服务端预览共用，实际 Provider 仍负责素材字节级校验。 */
+function videoExtra(params: Record<string, unknown>): Record<string, unknown> {
+  const extra = params.extra
+  return extra && typeof extra === 'object' && !Array.isArray(extra)
+    ? (extra as Record<string, unknown>)
+    : {}
+}
+
+/** Validate video parameters before loading media. Provider options come from input.extra. */
 export function videoModelProblem(
   model: ModelInfo,
   params: Record<string, unknown>,
@@ -92,13 +104,11 @@ export function videoModelProblem(
   const mode = params.mode ?? 'text'
   if (model.limits?.videoModes && !model.limits.videoModes.some((m) => m === mode))
     return `${model.title} 不支持「${VIDEO_MODE_LABELS[String(mode)] ?? String(mode)}」模式，请更换模式或模型`
-  const extra = (params.options as Record<string, Record<string, unknown>> | undefined)?.[
-    String(params.model)
-  ]
+  const extra = videoExtra(params)
   // Seedance 2.5 的草稿模式只支持 480p 输出：Agent / 批量路径不经前端，这里按同一规则预检
   if (
     model.id.startsWith('doubao-seedance-2-5-') &&
-    extra?.draft === true &&
+    extra.draft === true &&
     String(params.resolution ?? '') !== '480p'
   )
     return `草稿模式只支持 480p，当前是 ${params.resolution ? String(params.resolution) : '默认分辨率'}`
@@ -137,49 +147,37 @@ export function videoModelProblem(
     return '视频提示词为空'
   // 输出格式：只有声明的模型能选（如 MOV 仅部分 Seedance 版本支持）
   const formats = model.limits?.outputFormats
-  const format = extra?.output_format
+  const format = extra.output_format
   if (formats && typeof format === 'string' && !formats.includes(format))
     return `${model.title} 不支持 ${format} 输出，请改用 ${formats.join(' 或 ')}`
-  const task = extra?.omni_reference_task_type ?? extra?.reference_task_type
+  const task = extra.omni_reference_task_type ?? extra.reference_task_type
   if (task && task !== 'auto' && !refs) return '参考任务类型需要使用多模态参考模式'
-  if (extra?.reference_task_type === 'extend' && (counts.image || counts.audio))
+  if (extra.reference_task_type === 'extend' && (counts.image || counts.audio))
     return '视频延长只能使用参考视频'
   if (['edit', 'extend'].includes(String(task)) && !counts.video)
     return '编辑或延长任务需要参考视频'
   return null
 }
 
-/** 自动控制项在执行、输入预览和字段显示中使用同一份取值。 */
-export function videoTaskOverrides(params: Record<string, unknown>) {
-  const model = String(params.model ?? '')
-  if (
-    model.startsWith('minimax/api:MiniMax-H3') &&
-    ['image', 'lastFrame', 'frames'].includes(String(params.mode))
-  )
+/** Return the duration and aspect ratio controlled by the selected video task. */
+export function videoTaskOverrides(params: Record<string, unknown>): {
+  duration?: number
+  aspectRatio?: string
+} {
+  const ref = String(params.model ?? '')
+  const id = parseModelRef(ref)?.model ?? ref
+  const mode = String(params.mode)
+  if (id.startsWith('MiniMax-H3') && ['image', 'lastFrame', 'frames'].includes(mode))
     return { aspectRatio: 'auto' }
-  if (
-    /^aliyun\/(?:bailian(?:-plan)?|qwen-plan):(?:wan3\.0-video(?:-prime)?|happywan)$/.test(model)
-  ) {
-    const extra = (params.options as Record<string, Record<string, unknown>> | undefined)?.[model]
-    const task = extra?.reference_task_type
-    return {
-      ...(extra?.adaptive_duration === true || task === 'edit' ? { duration: -1 } : {}),
-      ...(task === 'edit' || task === 'extend' ? { aspectRatio: 'auto' } : {}),
-    }
-  }
-  // Agent Plan 与按量平台共用 Seedance 模型 ID
-  if (!/^volc\/ark(-plan)?:doubao-seedance-2-/.test(model)) return {}
-  const extra = (params.options as Record<string, Record<string, unknown>> | undefined)?.[
-    String(params.model)
-  ]
-  const task = extra?.omni_reference_task_type
+
+  const seedance = /^doubao-seedance-2[-.]/.test(id)
+  if (!seedance && !/^(?:wan3\.0-video(?:-prime)?|happywan)$/.test(id)) return {}
+  const extra = videoExtra(params)
+  const task = seedance ? extra.omni_reference_task_type : extra.reference_task_type
+  const followsFrame =
+    /^doubao-seedance-2[-.][56](?:-|$)/.test(id) && (mode === 'image' || mode === 'frames')
   return {
-    ...(extra?.adaptive_duration === true || task === 'edit' ? { duration: -1 } : {}),
-    ...(task === 'edit' ||
-    task === 'extend' ||
-    (/^volc\/ark(-plan)?:doubao-seedance-2-[56]-/.test(model) &&
-      ['image', 'frames'].includes(String(params.mode)))
-      ? { aspectRatio: 'auto' }
-      : {}),
+    ...(extra.adaptive_duration === true || task === 'edit' ? { duration: -1 } : {}),
+    ...(task === 'edit' || task === 'extend' || followsFrame ? { aspectRatio: 'auto' } : {}),
   }
 }

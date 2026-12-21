@@ -1,4 +1,4 @@
-import type { AssetRef } from './ports'
+import type { AssetRef } from './assets'
 import type { CapabilityInput, ProviderError, ProviderUsage, SubmitResult } from './provider'
 
 type Fields = Record<string, unknown>

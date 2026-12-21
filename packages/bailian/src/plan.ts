@@ -9,6 +9,7 @@ import {
   ProviderError,
   isSelectable,
   resolveModel,
+  stripModelChannel,
   selectDefaultModel,
   selectNativeModel,
   type AdapterContext,
@@ -110,7 +111,7 @@ function createPlanAdapter(
   )
 
   function resolve(id: string) {
-    const bare = id.startsWith(`${channel}:`) ? id.slice(channel.length + 1) : id
+    const bare = stripModelChannel(id, [channel])
     if (!bare.trim()) throw new ProviderError('invalid_input', `请显式指定${plan.title} 的模型 ID`)
     const resolved = resolveModel(planModels, `${channel}:${bare}`)
     if (!resolved || !isSelectable(resolved.declaration))

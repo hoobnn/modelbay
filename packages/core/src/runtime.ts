@@ -170,30 +170,6 @@ export async function runJob(options: RunJobOptions): Promise<JobOutcome> {
   }
 }
 
-// ── 素材来源：默认从 URL 读字节，宿主可以注入本地文件实现 ────────────────
-
-export interface LoadedAsset {
-  data: Uint8Array
-  mime: string
-  url?: string
-}
-
-export interface AssetSource {
-  load(ref: string): Promise<LoadedAsset>
-}
-
-export class UrlAssetSource implements AssetSource {
-  constructor(private readonly fetchImpl: typeof fetch = fetch) {}
-
-  async load(ref: string): Promise<LoadedAsset> {
-    const response = await this.fetchImpl(ref)
-    if (!response.ok)
-      throw new ProviderError('unavailable', `素材读取失败：HTTP ${response.status}`)
-    const mime = response.headers.get('content-type') ?? 'application/octet-stream'
-    return { data: new Uint8Array(await response.arrayBuffer()), mime, url: ref }
-  }
-}
-
 // ── 二进制工具：替代 Buffer，core 里不能用 Node 专属 API ─────────────────
 
 export function toBase64(bytes: Uint8Array): string {

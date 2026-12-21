@@ -1,8 +1,6 @@
 /**
  * 各平台适配器共用的请求底座：只管传输、重试规则和脱敏；
  * 端点、参数映射和各家错误码的归类留在适配器里。
- * 类型只依赖 `@modelbay/core`（AdapterContext 是 ProviderContext 的超集），
- * 两种上下文都能原样传入。
  */
 import { ProviderError, type AdapterContext, type ProviderErrorCode } from '@modelbay/core'
 
