@@ -1,10 +1,9 @@
 import { ProviderError, type AdapterContext } from '@modelbay/core'
 import { asJson, readJson, redact, transportError, withRetry, type Method } from '@modelbay/shared'
 
-export { asJson }
 export type { Method }
 
-export const messages = {
+const messages = {
   cancelled: 'DeepSeek 请求已取消',
   network: 'DeepSeek 网络请求失败；提交结果可能未知，请勿自动重试',
   timeout: 'DeepSeek 请求超时；提交结果可能未知，请勿自动重试',

@@ -9,16 +9,11 @@ import {
 } from '@modelbay/shared'
 export {
   asJson,
-  defaultClassify,
-  httpError,
   isJson,
   readJson,
   redactSecrets,
-  retryableFor,
   send,
-  transportError,
   withRetry,
-  type ErrorClassifier,
   type Json,
   type TransportMessages,
 } from '@modelbay/shared'
@@ -43,7 +38,7 @@ export function errorInfo(
 }
 
 /** 默认请求体上限。独立接口若有不同限制，由调用方从模型声明传入。 */
-export const MAX_BODY_BYTES = 64 * 1024 * 1024
+const MAX_BODY_BYTES = 64 * 1024 * 1024
 
 function bodyTooLarge(body: string, limit: number): boolean {
   // 字符数 × 3 不超过上限时不可能超；明显超过时不必再编码

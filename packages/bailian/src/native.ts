@@ -523,7 +523,7 @@ export async function editVideo(
 export type UploadAsset = (ctx: AdapterContext, ref: AssetRef, model: string) => Promise<string>
 
 /** 录音文件转写：提交异步任务，返回任务 ID；结果由 poll 读 transcription_url。 */
-export async function asrFiletrans(
+async function asrFiletrans(
   params: Json,
   ctx: AdapterContext,
   models: readonly ModelDeclaration[],
@@ -586,7 +586,7 @@ export async function asrFiletrans(
  * 远端模型列表：DashScope 兼容模式 `/compatible-mode/v1/models`。
  * 业务空间域名的列表接口未经官方确证，暂不支持。
  */
-export async function listModels(ctx: AdapterContext) {
+async function listModels(ctx: AdapterContext) {
   if (bailianSettings(ctx).workspaceId)
     throw new ProviderError(
       'invalid_input',

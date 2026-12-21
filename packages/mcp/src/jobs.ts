@@ -18,7 +18,7 @@ import type {
 import { extensionFor, mimeFromName } from './assets'
 
 /** `wait` 的上限（秒），与工具说明的 1–90 一致。 */
-export const MAX_WAIT_SECONDS = 90
+const MAX_WAIT_SECONDS = 90
 
 interface JobRecord {
   id: string

@@ -14,7 +14,7 @@ import {
   s3Target,
   transcribePlan,
 } from '../src/node/index'
-import { fakeContext, fixture, jsonResponse, type RecordedCall } from './helpers'
+import { fakeContext, fixture, jsonResponse } from './helpers'
 
 const storage = {
   referenceStorage: 's3' as const,
@@ -91,7 +91,7 @@ describe('planDirectoryHeaders / listPlanModels', () => {
   })
 
   it('套餐目录返回去重后的模型 ID', async () => {
-    const recorded = fixture<RecordedCall>('plan-directory')
+    const recorded = fixture('plan-directory')
     const { ctx } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { ARK_PLAN_ACCESS_KEY: 'ak', ARK_PLAN_SECRET_KEY: 'sk' },
     })

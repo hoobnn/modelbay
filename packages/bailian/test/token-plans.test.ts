@@ -5,7 +5,7 @@ import {
   createQwenPlanAdapter,
   models,
 } from '../src/index'
-import { fakeContext, sse, httpResponse } from './helpers'
+import { fakeContext, sse } from './helpers'
 
 const secrets = {
   BAILIAN_API_KEY: 'metered',
@@ -75,7 +75,7 @@ describe.each(products)('$channel 端到端请求协议', ({ channel, key, base,
 
   it('视频提交超时保留未知状态，只用一次本套餐密钥', async () => {
     const { ctx, calls } = fakeContext(
-      [httpResponse(504, { code: 'Timeout', message: 'timeout' })],
+      [Response.json({ code: 'Timeout', message: 'timeout' }, { status: 504 })],
       { secrets },
     )
     await expect(
@@ -294,9 +294,12 @@ describe.each(products)('$channel 端到端请求协议', ({ channel, key, base,
       answers: { id: { choice: 'ok', confidence: 0.9 } },
       usage: { input_tokens: 42 },
     }
-    const { ctx, calls } = fakeContext([response, httpResponse(503, { message: 'unavailable' })], {
-      secrets,
-    })
+    const { ctx, calls } = fakeContext(
+      [response, Response.json({ message: 'unavailable' }, { status: 503 })],
+      {
+        secrets,
+      },
+    )
     expect(await adapter.native!('decision', decision, ctx)).toEqual(response)
     expect(calls()[0]).toMatchObject({
       url: base + '/compatible-mode/v1/systemone',

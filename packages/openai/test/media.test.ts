@@ -8,7 +8,7 @@ import {
   parseImageResponse,
 } from '../src/media'
 import sizeRules from '../src/models/gpt-image-2-5-sunburst'
-import { fakeContext, fixture, type RecordedCall } from './helpers'
+import { fakeContext, fixture } from './helpers'
 
 function ctx() {
   return fakeContext([], {
@@ -38,7 +38,7 @@ describe('imageSize：画幅与尺寸换算', () => {
 
 describe('buildImageBody：图片请求构造', () => {
   it('与录制夹具一致', async () => {
-    const recorded = fixture<RecordedCall>('image-success')
+    const recorded = fixture('image-success')
     const built = await buildImageBody(
       'gpt-image-2.5-sunburst',
       { prompt: '一只猫' },
@@ -153,7 +153,7 @@ describe('buildEditBody：蒙版编辑请求', () => {
 
 describe('parseImageResponse：图片响应解析', () => {
   it('与录制夹具一致', () => {
-    const recorded = fixture<RecordedCall>('image-success')
+    const recorded = fixture('image-success')
     const result = parseImageResponse(recorded.response.body as Record<string, unknown>, 'png')
     expect(result.state).toBe('succeeded')
     if (result.state === 'succeeded') {
@@ -184,7 +184,7 @@ describe('parseImageResponse：图片响应解析', () => {
 
 describe('openAiModelList：模型列表解析', () => {
   it('归一化并过滤空 id', () => {
-    const recorded = fixture<RecordedCall>('model-list')
+    const recorded = fixture('model-list')
     expect(openAiModelList(recorded.response.body)).toEqual([
       { id: 'gpt-6-1-sol', ownedBy: 'openai', created: 1760000000 },
       { id: 'gpt-image-2-5-sunburst' },

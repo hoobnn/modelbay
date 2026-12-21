@@ -2,50 +2,18 @@
  * 百炼 MCP 工具经真实适配器（注入 fetch，不联网）：
  * 断言每个工具参数真的落到了上游请求体，重路由到 native 的工具走对了端点。
  */
+import { recordedHandlers } from './handlers'
 import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAdapterContext, readSecrets } from '@modelbay/core'
 import { describe, expect, it } from 'vite-plus/test'
-import { createMcpAssetSource } from '../src/assets'
-import { generateTools } from '../src/generate'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
-import { platformOf } from './fixtures'
 
 /** 请求体按需逐层断言，用宽松的递归类型避免到处断言。 */
 // oxlint-disable-next-line typescript/no-explicit-any -- 请求体逐层断言，不值得为每层写类型
 type Body = Record<string, any>
 
-interface Captured {
-  url: string
-  body: Body
-}
-
-function handlersWith(reply: (url: string) => Response) {
-  const platform = platformOf('bailian')
-  const adapter = platform.createAdapters()[0]!
-  const captured: Captured[] = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
-    captured.push({ url: String(url), body })
-    return reply(String(url))
-  }) as typeof fetch
-  const handlers = createHandlers({
-    set: generateTools(platform, { adapter }),
-    adapter,
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, { BAILIAN_API_KEY: 'k' }),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: platform.primaryChannel,
-    serverInfo: { name: 'test', version: '0.0.0' },
-  })
-  return { handlers, captured }
-}
+const handlersWith = (reply: (url: string) => Response) =>
+  recordedHandlers<Body>('bailian', { BAILIAN_API_KEY: 'k' }, reply)
 
 /** 调用工具；上游回复不是重点，错误吞掉，只看发出的请求。 */
 async function call(

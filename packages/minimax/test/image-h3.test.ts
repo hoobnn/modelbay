@@ -1,7 +1,7 @@
 /** MiniMax-H3-Image：文生图 / 图片编辑的请求形状、尺寸映射、逐张失败与错误码，以及单独的 Prompt 增强。 */
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { minimaxAdapter } from '../src/index'
-import { fakeContext, hostContext, httpResponse } from './helpers'
+import { fakeContext, hostContext, type Reply } from './helpers'
 
 // https://platform.minimax.cn/docs/api-reference/image-generation-h3-generations
 // https://platform.minimax.cn/docs/api-reference/image-generation-h3-edits
@@ -15,8 +15,8 @@ const ok = (urls: string[], extra = {}) => ({
   ...extra,
 })
 
-function submit(input: Record<string, unknown>, replies: unknown[] = [], model = MODEL) {
-  const f = hostContext(replies as never)
+function submit(input: Record<string, unknown>, replies: Reply[] = [], model = MODEL) {
+  const f = hostContext(replies)
   const result = minimaxAdapter.submit(
     { capability: 'image.generate', model, input: { prompt: '一只猫', ...input } as never },
     f.ctx,
@@ -197,20 +197,23 @@ describe('MiniMax-H3-Image', () => {
         http_code: '422',
       },
     }
-    const { result } = submit({}, [httpResponse(422, body)])
+    const { result } = submit({}, [Response.json(body, { status: 422 })])
     await expect(result).rejects.toMatchObject({ code: 'content_policy' })
     const quota = submit({}, [
-      httpResponse(402, {
-        error: { type: 'insufficient_balance_error', message: 'insufficient balance (1008)' },
-      }),
+      Response.json(
+        {
+          error: { type: 'insufficient_balance_error', message: 'insufficient balance (1008)' },
+        },
+        { status: 402 },
+      ),
     ])
     await expect(quota.result).rejects.toMatchObject({ code: 'quota' })
   })
 })
 
 describe('MiniMax-H3-Image Prompt 增强（image-context-ir）', () => {
-  const native = (params: Record<string, unknown>, replies: unknown[] = []) => {
-    const f = fakeContext(replies as never, { mime: 'image/png' })
+  const native = (params: Record<string, unknown>, replies: Reply[] = []) => {
+    const f = fakeContext(replies, { mime: 'image/png' })
     return { f, result: minimaxAdapter.native!('image-context-ir', params, f.ctx) }
   }
 

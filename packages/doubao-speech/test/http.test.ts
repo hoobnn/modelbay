@@ -4,7 +4,6 @@ import {
   ACCESS_TOKEN_NAMES,
   API_KEY_NAMES,
   APP_ID_NAMES,
-  asJson,
   events,
   failure,
   firstSecret,
@@ -13,50 +12,20 @@ import {
   headers,
   HOST,
   incomplete,
-  isJson,
   postJson,
   postText,
   scrub,
-  send,
-  transportError,
-  retryableFor,
-  withRetry,
   SECRET_NAMES,
 } from '../src/http'
 import { fakeContext, fixture, fixtureReply } from './helpers'
 
 describe('helpers', () => {
-  it('isJson / asJson / scrub', () => {
-    expect(isJson({})).toBe(true)
-    expect(isJson([])).toBe(false)
-    expect(asJson(null)).toEqual({})
+  it('检查凭据别名并脱敏', () => {
     expect(HOST).toBe('https://openspeech.bytedance.com')
     expect(SECRET_NAMES).toContain('DOUBAO_APP_ID')
     expect(SECRET_NAMES).toContain('DOUBAO_ACCESS_TOKEN')
     expect(SECRET_NAMES).toContain('VOLC_SPEECH_API_KEY')
     expect(scrub('Bearer sk-longsecret failed', fakeContext().ctx)).toBe('Bearer <redacted> failed')
-  })
-  it('retryableFor / withRetry', () => {
-    expect(retryableFor('GET', 'rate_limit')).toBe(true)
-    expect(retryableFor('POST', 'rate_limit')).toBe(false)
-    expect(withRetry(new ProviderError('unavailable', 'x'), 'POST', 503).outcome).toBe('unknown')
-  })
-  it('transportError', () => {
-    const aborted = new AbortController()
-    aborted.abort()
-    const messages = { cancelled: 'c', network: 'n', timeout: 't' }
-    expect(transportError({ signal: aborted.signal }, 'POST', new Error('x'), messages).code).toBe(
-      'cancelled',
-    )
-    const t = new Error('t')
-    t.name = 'TimeoutError'
-    expect(transportError({ signal: new AbortController().signal }, 'GET', t, messages).code).toBe(
-      'timeout',
-    )
-    expect(
-      transportError({ signal: new AbortController().signal }, 'GET', new Error('x'), messages)
-        .code,
-    ).toBe('unavailable')
   })
 })
 
@@ -146,17 +115,6 @@ describe('events (chunked JSON)', () => {
 })
 
 describe('postText / postJson (recorded fixtures)', () => {
-  const messages = { cancelled: 'c', network: 'n' }
-  it('send passes method/headers/body', async () => {
-    const { ctx, calls } = fakeContext([{ ok: true }])
-    await send(ctx, 'https://x', { method: 'POST', headers: { a: 'b' }, body: '{}' }, messages)
-    expect(calls()[0]).toMatchObject({
-      url: 'https://x',
-      method: 'POST',
-      headers: { a: 'b' },
-      body: {},
-    })
-  })
   it('postText builds the recorded TTS request and returns raw text', async () => {
     const f = fixture('tts-success')
     const { ctx, calls } = fakeContext([fixtureReply(f)])

@@ -3,47 +3,13 @@
  * 其余 MCP 测试用假适配器，测不出「工具参数名」和「适配器读的归一化字段」对不上；
  * 这里断言 MCP 参数真的落到了上游请求体里，字节结果按 MCP 标准内容块返回。
  */
+import { recordedHandlers as handlersWith } from './handlers'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAdapterContext, readSecrets } from '@modelbay/core'
 import { describe, expect, it } from 'vite-plus/test'
 import { normalizeArguments } from '../src/arguments'
 import { createMcpAssetSource, mimeFromName } from '../src/assets'
-import { generateTools } from '../src/generate'
-import { createHandlers } from '../src/routing'
-import { MCP_TOOL_GROUPS } from '../src/types'
-import { platformOf } from './fixtures'
-
-interface Captured {
-  url: string
-  body: Record<string, unknown>
-}
-
-function handlersWith(key: string, env: Record<string, string>, reply: (url: string) => Response) {
-  const platform = platformOf(key)
-  const adapter = platform.createAdapters()[0]!
-  const captured: Captured[] = []
-  const fetchImpl = (async (url: string | URL | Request, init?: RequestInit) => {
-    const body = typeof init?.body === 'string' ? JSON.parse(init.body) : {}
-    captured.push({ url: String(url), body })
-    return reply(String(url))
-  }) as typeof fetch
-  const handlers = createHandlers({
-    set: generateTools(platform, { adapter }),
-    adapter,
-    context: createAdapterContext({
-      secrets: readSecrets(platform.secrets, env),
-      fetchImpl,
-      assets: createMcpAssetSource({ fetchImpl }),
-    }),
-    groups: MCP_TOOL_GROUPS.all,
-    secrets: platform.secrets,
-    primaryChannel: platform.primaryChannel,
-    serverInfo: { name: 'test', version: '0.0.0' },
-  })
-  return { handlers, captured }
-}
 
 const chatSse = () =>
   new Response(

@@ -1,67 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
-import {
-  canBeDefault,
-  selectDefaultModel,
-  type ModelDeclaration,
-  type ModelSource,
-} from '@modelbay/core'
+import { selectDefaultModel } from '@modelbay/core'
 import { all } from '../src/models/index'
 import { synthesizePlanSpeech } from '../src/speech'
-import { fakeContext, fixture, jsonResponse, type RecordedCall } from './helpers'
-
-const source: ModelSource = { url: 'https://example.test/docs', checkedAt: '2026-11-04' }
-
-function declaration(
-  canonicalId: string,
-  status: ModelDeclaration['lifecycle']['status'],
-  extra: Partial<ModelDeclaration> = {},
-): ModelDeclaration {
-  return {
-    canonicalId,
-    id: canonicalId.split('/')[1] ?? canonicalId,
-    title: canonicalId,
-    capabilities: ['text.chat'],
-    channels: [{ channel: 'ark', id: canonicalId.split('/')[1] ?? canonicalId }],
-    aliases: {},
-    lifecycle: { status, source },
-    source,
-    ...extra,
-  }
-}
-
-describe('默认模型只能选 active', () => {
-  const declarations = [
-    declaration('volc/sunset', 'sunsetting', {
-      lifecycle: { status: 'sunsetting', sunsetOn: '2026-11-24', source },
-    }),
-    declaration('volc/active', 'active', { default: true }),
-    declaration('volc/retired', 'retired'),
-  ]
-
-  it('canBeDefault 只对 active 为真', () => {
-    expect(canBeDefault(declarations[0]!)).toBe(false)
-    expect(canBeDefault(declarations[1]!)).toBe(true)
-    expect(canBeDefault(declarations[2]!)).toBe(false)
-  })
-
-  it('selectDefaultModel 只认标了 default 的 active 模型', () => {
-    expect(selectDefaultModel(declarations, 'text.chat')?.declaration.canonicalId).toBe(
-      'volc/active',
-    )
-    expect(selectDefaultModel([declarations[0]!, declarations[2]!], 'text.chat')).toBeNull()
-  })
-
-  it('按 channel 过滤默认模型', () => {
-    expect(selectDefaultModel(declarations, 'text.chat', 'ark-plan')).toBeNull()
-  })
-})
-
-describe('声明加载', () => {
-  it('all 是声明数组，每项都有 canonicalId', () => {
-    expect(Array.isArray(all)).toBe(true)
-    for (const item of all) expect(item.canonicalId).toContain('/')
-  })
-})
+import { fakeContext, fixture, jsonResponse } from './helpers'
 
 describe('方舟套餐渠道的 ID', () => {
   // 套餐概览页（2026-11-05 核对）上的写法：点号 / 短横线照抄；
@@ -124,7 +65,7 @@ describe('方舟套餐渠道的 ID', () => {
 
   it('套餐模型目录接口返回的 ID 都能在声明的 ark-plan 渠道里找到', () => {
     // 接口返回的 ID 才是套餐接口真正接受的写法；声明必须与它一致。
-    const recorded = fixture<RecordedCall>('plan-directory')
+    const recorded = fixture('plan-directory')
     const body = recorded.response.body as {
       Result?: { Datas?: Array<{ ModelID?: string }> }
     }

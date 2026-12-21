@@ -6,7 +6,7 @@
  * 全部来自 `ModelDeclaration`，不来自 `test/baselines/*.json` 的快照。
  */
 import { describe, expect, it } from 'vite-plus/test'
-import type { ModelDeclaration } from '@modelbay/core'
+import type { ModelDeclaration } from 'modelbay'
 import { generateTools } from '../src/generate'
 import { MCP_TOOL_GROUPS } from '../src/types'
 import { fakeModels, toolsOf } from './fixtures'

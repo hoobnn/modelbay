@@ -20,11 +20,11 @@ import {
   type ModelLimits,
   type PollResult,
   type ProviderOutput,
-  type RemoteModel,
   type SubmitResult,
   type VideoMedia,
 } from '@modelbay/core'
 import {
+  bearerJsonHeaders,
   executeImage,
   sizeByArea,
   startVideoTask,
@@ -32,22 +32,14 @@ import {
   videoReferenceSources,
 } from '@modelbay/shared'
 import { extraParams } from './chat'
-import { hasFiles, imageData, readFile } from './files'
-import {
-  asJson,
-  errorInfo,
-  request,
-  withRetry,
-  type ErrorClassifier,
-  type Json,
-  type TransportMessages,
-} from './http'
+import { imageData, readFile } from './files'
+import { asJson, errorInfo, request, withRetry, type Json, type TransportMessages } from './http'
 import type { ReferenceVideoUploader } from './reference'
 
 export { ratioOf, sizeByArea, tierEdge } from '@modelbay/shared'
 
 /** 产物 URL 允许的下载域名（`*.x` 只匹配子域名，不含根域名）。 */
-export const RESULT_HOSTS = ['*.volces.com', '*.byteimg.com', '*.ibytedtos.com', '*.byteicdn.com']
+const RESULT_HOSTS = ['*.volces.com', '*.byteimg.com', '*.ibytedtos.com', '*.byteicdn.com']
 
 function domainAllowed(allowed: readonly string[], hostname: string): boolean {
   const host = hostname.toLowerCase()
@@ -217,7 +209,7 @@ export async function cutoutBody(
   const problems = mediaRequirementProblems(
     limits.media?.process,
     { mime: source.mime, size: source.data.length, width: source.width, height: source.height },
-    { title, label: '图层抠图原图', strict: hasFiles(ctx) },
+    { title, label: '图层抠图原图', strict: Boolean(ctx.files) },
   )
   if (problems.length) invalid(problems[0]!)
   return {
@@ -438,7 +430,7 @@ export async function submitVideo(opts: VideoOptions): Promise<SubmitResult> {
   for (const ref of input.references ?? [])
     if (ref.kind === 'image' || ref.kind === 'video' || ref.kind === 'audio') counts[ref.kind]++
   // URL 与 asset:// 不经过 videoReferenceSources 的文件校验，仍须在读取素材或提交前检查数量。
-  if (!hasFiles(ctx) && input.references?.length) {
+  if (!ctx.files && input.references?.length) {
     const media = limits.referenceMedia
     const maxima = { image: limits.references?.max, video: media?.video, audio: media?.audio }
     const labels = { image: '图片', video: '视频', audio: '音频' }
@@ -465,7 +457,7 @@ export async function submitVideo(opts: VideoOptions): Promise<SubmitResult> {
     if (!media && input.references.some((ref) => ref.kind !== 'image'))
       invalid('当前模型不支持视频或音频参考')
     const upload = opts.uploadVideo
-    const sources = hasFiles(ctx)
+    const sources = ctx.files
       ? await videoReferenceSources(input.references, ctx, {
           image: limits.references?.max ?? 9,
           video: media?.video ?? 0,
@@ -510,30 +502,28 @@ export interface TaskOptions {
   key: string
   label: string
   messages: TransportMessages
-  classify?: ErrorClassifier
 }
 
-function taskHeaders(key: string): Record<string, string> {
-  return { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
-}
-
-function submitJson(opts: TaskOptions, path: string, body: string) {
-  return request({
+function taskRequest(opts: TaskOptions, path: string) {
+  return {
     ctx: opts.ctx,
     url: opts.base + path,
-    method: 'POST',
-    headers: taskHeaders(opts.key),
-    body,
+    headers: bearerJsonHeaders(opts.key),
     label: opts.label,
     messages: opts.messages,
     secrets: [opts.key],
-    classify: opts.classify,
-  })
+  }
 }
 
-function taskPath(remoteId: string): string {
-  return `/contents/generations/tasks/${encodeURIComponent(remoteId)}`
+function submitJson(opts: TaskOptions, path: string, body: string) {
+  return request({ ...taskRequest(opts, path), method: 'POST', body })
 }
+
+function videoTask(opts: TaskOptions, remoteId: string) {
+  return taskRequest(opts, `/contents/generations/tasks/${encodeURIComponent(remoteId)}`)
+}
+
+const FAILED_STATUSES = ['failed', 'cancelled', 'expired']
 
 /** Parse a video task status into a normalized poll result. */
 export function parseTaskStatus(
@@ -559,7 +549,7 @@ export function parseTaskStatus(
       },
     }
   }
-  if (['failed', 'cancelled', 'expired'].includes(String(data.status))) {
+  if (FAILED_STATUSES.includes(String(data.status))) {
     // 与提交失败同一套归类（quota / auth / content_policy ...），任务级失败不可重试
     const error = errorInfo(
       data.error ?? { code: data.status, message: `火山方舟视频任务 ${String(data.status)}` },
@@ -583,71 +573,31 @@ export function parseTaskStatus(
 
 /** Poll a video task by remote id. */
 export async function pollVideo(remoteId: string, opts: TaskOptions): Promise<PollResult> {
+  // 轮询允许重试一次，后续退避交给宿主。
   const data = await request({
-    ctx: opts.ctx,
-    url: `${opts.base}${taskPath(remoteId)}`,
+    ...videoTask(opts, remoteId),
     method: 'GET',
-    headers: taskHeaders(opts.key),
-    label: opts.label,
-    messages: opts.messages,
-    secrets: [opts.key],
-    classify: opts.classify,
-    toleratedStatuses: ['failed', 'cancelled', 'expired'],
-    // 可重试的轮询失败最多再试 1 次，其余交给宿主的轮询退避
+    toleratedStatuses: FAILED_STATUSES,
     retries: 1,
   })
-  return parseTaskStatus(data, { key: opts.key, label: opts.label })
+  return parseTaskStatus(data, opts)
 }
 
 /** Cancel a queued video task; running tasks cannot be cancelled. */
 export async function cancelVideo(remoteId: string, opts: TaskOptions): Promise<void> {
+  const task = videoTask(opts, remoteId)
   const data = await request({
-    ctx: opts.ctx,
-    url: `${opts.base}${taskPath(remoteId)}`,
+    ...task,
     method: 'GET',
-    headers: taskHeaders(opts.key),
-    label: opts.label,
-    messages: opts.messages,
-    secrets: [opts.key],
-    classify: opts.classify,
-    toleratedStatuses: ['failed', 'cancelled', 'expired'],
+    toleratedStatuses: FAILED_STATUSES,
     retries: 0,
   })
   if (data.status === 'queued') {
-    await request({
-      ctx: opts.ctx,
-      url: `${opts.base}${taskPath(remoteId)}`,
-      method: 'DELETE',
-      headers: taskHeaders(opts.key),
-      label: opts.label,
-      messages: opts.messages,
-      secrets: [opts.key],
-      classify: opts.classify,
-      retries: 0,
-    })
+    await request({ ...task, method: 'DELETE' })
     return
   }
   if (data.status === 'running')
     throw new ProviderError('invalid_input', '火山方舟不支持取消已经运行的视频任务')
-  if (!['succeeded', 'failed', 'cancelled', 'expired'].includes(String(data.status)))
+  if (data.status !== 'succeeded' && !FAILED_STATUSES.includes(String(data.status)))
     throw new ProviderError('unknown', '火山方舟返回未知任务状态，未执行取消')
-}
-
-/** OpenAI-compatible model list: `{ data: [{ id, owned_by?, created? }] }`. */
-export function openAiModelList(value: unknown): RemoteModel[] {
-  const items = asJson(value).data
-  if (!Array.isArray(items)) throw new ProviderError('unknown', '模型列表响应缺少 data 数组')
-  return items.flatMap((item) => {
-    const entry = asJson(item)
-    if (typeof entry.id !== 'string' || !entry.id) return []
-    return [
-      {
-        id: entry.id,
-        ...(typeof entry.owned_by === 'string' && entry.owned_by
-          ? { ownedBy: entry.owned_by }
-          : {}),
-        ...(typeof entry.created === 'number' ? { created: entry.created } : {}),
-      },
-    ]
-  })
 }

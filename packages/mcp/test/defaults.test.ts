@@ -8,21 +8,9 @@
  * - MiniMax 音乐模型全部归档（retired），音乐生成工具不再提供。
  */
 import { describe, expect, it } from 'vite-plus/test'
-import { canBeDefault, type ModelDeclaration } from '@modelbay/core'
+import { canBeDefault, type ModelDeclaration } from 'modelbay'
 import { generateTools } from '../src/generate'
-import type { PlatformAdapter } from '@modelbay/core'
-import { arkAdapter } from '@modelbay/ark'
-import { bailianAdapter } from '@modelbay/bailian'
-import { doubaoAdapter } from '@modelbay/doubao-speech'
-import { minimaxAdapter } from '@modelbay/minimax'
-import { type McpKey, platformOf } from './fixtures'
-
-const ADAPTERS: Record<McpKey, PlatformAdapter> = {
-  ark: arkAdapter,
-  minimax: minimaxAdapter,
-  bailian: bailianAdapter,
-  'doubao-speech': doubaoAdapter,
-}
+import { ADAPTERS, type McpKey, platformOf } from './fixtures'
 
 /** 每个平台每个带 model 字段的工具的预期默认值；undefined = 不给默认值。 */
 const EXPECTED: Record<McpKey, Record<string, string | null | undefined>> = {
@@ -106,7 +94,7 @@ describe('MCP 工具的 model 默认值', () => {
 
   it('没有默认模型的能力，工具说明里说明必须显式传', () => {
     // 把已归档的音乐模型临时改回 closed-to-new-accounts：可选但不能当默认
-    const models = minimaxAdapter.models.map((model) =>
+    const models = ADAPTERS.minimax.models.map((model) =>
       model.capabilities.includes('audio.music')
         ? ({
             ...model,
@@ -121,7 +109,7 @@ describe('MCP 工具的 model 默认值', () => {
   })
 
   it('能力下的声明全部归档，工具不再提供', () => {
-    const set = generateTools('minimax', { adapter: minimaxAdapter })
+    const set = generateTools('minimax', { adapter: ADAPTERS.minimax })
     expect(set.byName.has('music_generation')).toBe(false)
   })
 })

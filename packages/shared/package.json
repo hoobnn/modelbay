@@ -22,6 +22,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "default": "./dist/index.mjs"
+    },
+    "./node": {
+      "types": "./dist/node/index.d.mts",
+      "default": "./dist/node/index.mjs"
     }
   },
   "scripts": {
@@ -39,10 +43,24 @@
     "ai": "catalog:"
   },
   "peerDependencies": {
+    "sharp": "^0.35.0",
+    "ws": "^8.18.0",
     "zod": "^4.6"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "sharp": "^0.35.6",
     "typescript": "catalog:",
+    "ws": "^8.23.3",
     "zod": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "sharp": {
+      "optional": true
+    },
+    "ws": {
+      "optional": true
+    }
   }
 }

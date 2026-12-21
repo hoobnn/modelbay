@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { runMain } from '../src/main'
-import type { CliDeps, CliIO } from '../src/commands'
-
-function fakeIO(): { io: CliIO; out: string[]; err: string[] } {
-  const out: string[] = []
-  const err: string[] = []
-  const io: CliIO = {
-    stdout: (text) => {
-      out.push(text)
-    },
-    stderr: (text) => {
-      err.push(text)
-    },
-  }
-  return { io, out, err }
-}
+import type { CliDeps } from '../src/commands'
+import { fakeIO } from './helpers'
 
 function fakeDeps(overrides: Partial<CliDeps> = {}): CliDeps {
   return {

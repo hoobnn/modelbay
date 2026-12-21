@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vite-plus/test'
 import { arkAdapter, arkPlanAdapter, createArkAdapter, models } from '../src/index'
-import { fakeContext, fixture, jsonResponse, type RecordedCall } from './helpers'
+import { fakeContext, fixture, jsonResponse } from './helpers'
 
 const id = 'doubao-seed-audio-1-5-261128'
 const model = `ark:${id}`
@@ -15,7 +15,7 @@ const invalid = { code: 'invalid_input' }
 
 // 2026-12-18 在方舟按量接口实测，素材来自官方教程。响应中的请求 ID、对象路径和签名已脱敏。
 function recorded(name: string) {
-  const { request, response } = fixture<RecordedCall>(`audio-${name}`)
+  const { request, response } = fixture(`audio-${name}`)
   const { ctx, fetch, body } = fakeContext([jsonResponse(response.body, response.status)], {
     secret: { ARK_API_KEY: 'test-key' },
   })

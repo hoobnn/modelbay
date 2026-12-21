@@ -45,7 +45,7 @@ export function scrub(text: string, secrets: Array<string | undefined>): string 
  *   （2026-11-06 核对：https://platform.minimax.cn/docs/api-reference/voice-cloning-clone）
  * 超过 2^53 的整数 JSON.parse 会丢精度，所以解析前把 16 位以上的 file_id 整数改写成字符串保留原值。
  */
-export function quoteLargeInt64(text: string): string {
+function quoteLargeInt64(text: string): string {
   return text.replace(/("file_id"\s*:\s*)(\d{16,})/g, '$1"$2"')
 }
 

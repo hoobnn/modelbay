@@ -2,8 +2,33 @@
  * Doubao Speech HTTP transport: chunked JSON streams, signed headers, error mapping.
  * Only `ctx.fetch` / `ctx.secret` are used; raw upstream details go into `cause`.
  */
-import { ProviderError, redact, type ProviderErrorCode } from '@modelbay/core'
-import type { AdapterContext } from '@modelbay/core'
+import { ProviderError, redact, type AdapterContext, type ProviderErrorCode } from '@modelbay/core'
+import {
+  asJson,
+  isJson,
+  readText,
+  redact as maskSecrets,
+  send as sendRequest,
+  type Send,
+  withRetry,
+  type Json,
+} from '@modelbay/shared'
+
+export {
+  arr,
+  asJson,
+  isJson,
+  readText,
+  retryableFor,
+  transportError,
+  withRetry,
+  type Json,
+  type Method,
+  type TransportMessages,
+} from '@modelbay/shared'
+
+/** Doubao Speech requests use text bodies, including JSON. */
+export const send: Send<string> = sendRequest
 
 export const HOST = 'https://openspeech.bytedance.com'
 const REQUEST_ID_HEADER = 'X-Api-Request-Id'
@@ -24,7 +49,6 @@ export const ACCESS_TOKEN_NAMES = [
 /** Every credential name, used for error/log redaction. */
 export const SECRET_NAMES = [...API_KEY_NAMES, ...APP_ID_NAMES, ...ACCESS_TOKEN_NAMES]
 
-/** Resolve the first configured value for a group of alias names. */
 /** 宿主对未声明的密钥名会抛错；别名探测时视为未配置。 */
 export function readSecret(ctx: AdapterContext, name: string): string | undefined {
   try {
@@ -50,118 +74,14 @@ export function hasCredentials(ctx: AdapterContext): boolean {
   )
 }
 
-export type Json = Record<string, unknown>
-export type Method = 'GET' | 'POST' | 'DELETE'
-
-export function isJson(value: unknown): value is Json {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-export function asJson(value: unknown): Json {
-  return isJson(value) ? value : {}
-}
-export function arr(value: unknown): unknown[] {
-  return Array.isArray(value) ? value : []
-}
-
-/** Remove known secrets then apply the generic core redactor. */
+// 先去掉已知密钥，再处理通用的凭据、URL 等敏感内容。
 export function scrub(text: string, ctx: AdapterContext): string {
-  let out = text
-  const known = SECRET_NAMES.map((name) => readSecret(ctx, name)).filter((value): value is string =>
-    Boolean(value),
+  return redact(
+    maskSecrets(
+      text,
+      SECRET_NAMES.map((name) => readSecret(ctx, name)),
+    ),
   )
-  known.sort((a, b) => b.length - a.length)
-  for (const secret of known) out = out.split(secret).join('[redacted]')
-  return redact(out)
-}
-
-export interface TransportMessages {
-  cancelled: string
-  network: string
-  timeout?: string
-}
-
-export function retryableFor(method: Method, code: ProviderErrorCode): boolean {
-  return method === 'GET' && (code === 'rate_limit' || code === 'unavailable' || code === 'timeout')
-}
-
-export function withRetry(error: ProviderError, method: Method, status?: number): ProviderError {
-  const unknown =
-    method === 'POST' &&
-    status !== undefined &&
-    (status === 408 || status >= 500) &&
-    ['unknown', 'timeout', 'unavailable'].includes(error.code)
-  return new ProviderError(error.code, error.message, {
-    retryable: retryableFor(method, error.code),
-    cause: error.cause,
-    ...(error.outcome || unknown ? { outcome: error.outcome ?? 'unknown' } : {}),
-  })
-}
-
-function isTimeout(value: unknown): boolean {
-  return value instanceof Error && value.name === 'TimeoutError'
-}
-
-export function transportError(
-  ctx: Pick<AdapterContext, 'signal'>,
-  method: Method,
-  cause: unknown,
-  messages: TransportMessages,
-): ProviderError {
-  if (messages.timeout && (isTimeout(cause) || isTimeout(ctx.signal.reason)))
-    return new ProviderError('timeout', messages.timeout, {
-      retryable: !ctx.signal.aborted && method === 'GET',
-      cause,
-      ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
-    })
-  if (ctx.signal.aborted)
-    return new ProviderError('cancelled', messages.cancelled, {
-      cause,
-      ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
-    })
-  return new ProviderError('unavailable', messages.network, {
-    retryable: method === 'GET',
-    cause,
-    ...(method === 'POST' ? { outcome: 'unknown' as const } : {}),
-  })
-}
-
-export async function send(
-  ctx: Pick<AdapterContext, 'fetch' | 'signal'>,
-  url: string,
-  init: { method: Method; headers?: Record<string, string>; body?: string },
-  messages: TransportMessages,
-): Promise<Response> {
-  if (ctx.signal.aborted)
-    throw new ProviderError(
-      isTimeout(ctx.signal.reason) ? 'timeout' : 'cancelled',
-      messages.cancelled,
-      {
-        retryable: false,
-      },
-    )
-  try {
-    return await ctx.fetch(url, {
-      method: init.method,
-      headers: init.headers,
-      ...(init.body === undefined ? {} : { body: init.body }),
-      signal: ctx.signal,
-    })
-  } catch (cause) {
-    throw transportError(ctx, init.method, cause, messages)
-  }
-}
-
-export async function readText(
-  ctx: Pick<AdapterContext, 'signal'>,
-  response: Response,
-  method: Method,
-  messages: TransportMessages,
-): Promise<string> {
-  try {
-    return await response.text()
-  } catch (cause) {
-    throw transportError(ctx, method, cause, messages)
-  }
 }
 
 /** Build the request headers; supports the modern API key and the legacy APP ID pair. */

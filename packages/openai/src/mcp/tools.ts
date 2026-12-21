@@ -8,34 +8,7 @@
  * 只覆盖官方渠道（`openai`）；OpenAI 兼容渠道的模型 ID 由使用方自定，没有声明可派生。
  */
 import type { ToolSpec } from '@modelbay/core'
-
-const nullable = (type: string) => ({ anyOf: [{ type }, { type: 'null' }], default: null })
-
-/** 由 MCP 层或通用换算处理、不进 `extra` 的字段（见 docs/mcp.md「路由与元数据」）。 */
-const MCP_FIELDS = ['model', 'wait', 'out_dir', 'output_directory']
-
-/**
- * 除 `keep` 以外的参数都收进 `extra`，交给适配器按声明的 `optionsSchema` 校验：
- * 包括工具目录里的扁平字段和运行时从声明派生出的顶层字段（如 `previous_response_id`），
- * 不会因为没列进白名单被悄悄丢掉。`rename` 把 MCP 字段名换成适配器读的键；
- * 显式顶层字段优先于 `parameters`。
- */
-function intoExtra(
-  args: Record<string, unknown>,
-  keep: string[],
-  rename: Record<string, string> = {},
-): Record<string, unknown> {
-  const { parameters, ...rest } = args
-  const kept: Record<string, unknown> = {}
-  const extra: Record<string, unknown> = {
-    ...(typeof parameters === 'object' && parameters !== null ? parameters : {}),
-  }
-  for (const [key, value] of Object.entries(rest)) {
-    if (keep.includes(key) || MCP_FIELDS.includes(key)) kept[key] = value
-    else extra[rename[key] ?? key] = value
-  }
-  return Object.keys(extra).length > 0 ? { ...kept, extra } : kept
-}
+import { CHAT_FIELDS, mapToolExtras, nullable, nullableArray, toolHelp } from '@modelbay/shared'
 
 export const openaiTools: ToolSpec[] = [
   {
@@ -49,8 +22,7 @@ export const openaiTools: ToolSpec[] = [
     capability: 'text.chat',
     // 字段名与取值见各模型声明的 optionsSchema。
     // 来源：https://developers.openai.com/api/docs/models/gpt-6.1-terra（核对日期 2026-11-05）
-    mapArguments: (args) =>
-      intoExtra(args, ['prompt', 'system', 'history', 'images', 'max_tokens', 'temperature']),
+    mapArguments: (args) => mapToolExtras(args, CHAT_FIELDS),
     inputSchema: {
       type: 'object',
       title: 'chatArguments',
@@ -58,24 +30,12 @@ export const openaiTools: ToolSpec[] = [
         prompt: { type: 'string' },
         model: { type: 'string' },
         system: nullable('string'),
-        history: {
-          anyOf: [
-            { type: 'array', items: { type: 'object', additionalProperties: true } },
-            { type: 'null' },
-          ],
-          default: null,
-        },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
+        history: nullableArray('object'),
+        images: nullableArray('string'),
         reasoning_effort: nullable('string'),
         verbosity: nullable('string'),
         max_tokens: nullable('integer'),
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        parameters: nullable('object'),
       },
       required: ['prompt'],
     },
@@ -94,7 +54,7 @@ export const openaiTools: ToolSpec[] = [
     // 适配器从 extra.aspectRatio / extra.size 换算尺寸，其余字段按声明 optionsSchema 透传。
     // 来源：https://developers.openai.com/api/docs/guides/image-generation（核对日期 2026-11-05）
     mapArguments: (args) =>
-      intoExtra(args, ['prompt', 'images', 'n'], { aspect_ratio: 'aspectRatio' }),
+      mapToolExtras(args, ['prompt', 'images', 'n'], { rename: { aspect_ratio: 'aspectRatio' } }),
     modelParams: { aspect_ratio: 'aspectRatio', n: 'count', images: 'references' },
     inputSchema: {
       type: 'object',
@@ -102,10 +62,7 @@ export const openaiTools: ToolSpec[] = [
       properties: {
         prompt: { type: 'string' },
         model: { type: 'string' },
-        images: {
-          anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }],
-          default: null,
-        },
+        images: nullableArray('string'),
         aspect_ratio: nullable('string'),
         size: nullable('string'),
         n: nullable('integer'),
@@ -113,24 +70,12 @@ export const openaiTools: ToolSpec[] = [
         background: nullable('string'),
         output_format: nullable('string'),
         out_dir: nullable('string'),
-        parameters: {
-          anyOf: [{ type: 'object', additionalProperties: true }, { type: 'null' }],
-          default: null,
-        },
+        parameters: nullable('object'),
       },
       required: ['prompt'],
     },
   },
-  {
-    name: 'get_tool_help',
-    description: '按工具名读取完整用法、模型限制与示例，不联网、不计费。',
-    inputSchema: {
-      type: 'object',
-      title: 'get_tool_helpArguments',
-      properties: { tool: { type: 'string' } },
-      required: ['tool'],
-    },
-  },
+  toolHelp(),
   {
     name: 'list_capabilities',
     description: '列出本 MCP 的 OpenAI 能力和官方来源，不联网，不代表当前账号权限。',

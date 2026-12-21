@@ -1,5 +1,6 @@
 /** DeepSeek 具名服务工具。无 model 参数的服务不派生虚构的模型目录。 */
 import type { ToolSpec, ToolNature } from '@modelbay/core'
+import { CHAT_FIELDS, mapToolExtras } from '@modelbay/shared'
 
 const object = { type: 'object', additionalProperties: true }
 const file = {
@@ -36,34 +37,8 @@ export const deepseekTools: ToolSpec[] = [
     capability: 'text.chat',
     description:
       'DeepSeek 对话、视觉理解、思考与函数工具调用。history 不含当前 prompt；完整协议和文件引用也可用具名 JSON 工具。parameters 传递平台 extra 参数。',
-    mapArguments(args) {
-      const { parameters, ...rest } = args
-      const extra: Record<string, unknown> = {
-        ...(parameters && typeof parameters === 'object' ? parameters : {}),
-      }
-      const kept: Record<string, unknown> = {}
-      const common = [
-        'messages',
-        'tools',
-        'toolChoice',
-        'jsonSchema',
-        'prompt',
-        'model',
-        'system',
-        'history',
-        'images',
-        'max_tokens',
-        'temperature',
-        'wait',
-        'out_dir',
-        'output_directory',
-      ]
-      for (const [key, value] of Object.entries(rest)) {
-        if (common.includes(key)) kept[key] = value
-        else extra[key] = value
-      }
-      return { ...kept, ...(Object.keys(extra).length ? { extra } : {}) }
-    },
+    mapArguments: (args) =>
+      mapToolExtras(args, [...CHAT_FIELDS, 'messages', 'tools', 'toolChoice', 'jsonSchema']),
     inputSchema: {
       type: 'object',
       properties: {

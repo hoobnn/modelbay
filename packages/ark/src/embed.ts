@@ -18,6 +18,7 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
+import { bearerJsonHeaders } from '@modelbay/shared'
 import { asJson, isJson, request, type Json, type TransportMessages } from './http'
 import { optionKeys, validateOptions } from './options'
 
@@ -68,7 +69,7 @@ function mediaItem(url: string, type: 'image_url' | 'video_url'): Json {
   return { type, [type]: { url } }
 }
 
-export function embedInput(input: Record<string, unknown>): Json[] {
+function embedInput(input: Record<string, unknown>): Json[] {
   // `input.input` 是 core 归一化输入里的文本列表，当作 texts
   const texts = strings(input.texts ?? input.input, 'texts')
   const images = strings(input.images, 'images')
@@ -101,12 +102,11 @@ export async function embed(call: EmbedCall): Promise<SubmitResult> {
     ctx,
     url: `${call.baseURL}/embeddings/multimodal`,
     method: 'POST',
-    headers: { Authorization: `Bearer ${call.apiKey}`, 'Content-Type': 'application/json' },
+    headers: bearerJsonHeaders(call.apiKey),
     body: JSON.stringify({ ...extra, model: call.model, input: embedInput(call.input) }),
     label,
     messages: call.messages,
     secrets: [call.apiKey],
-    retries: 0,
   })
   if (data.data === undefined) throw new ProviderError('unknown', `${label}响应缺少向量数据`)
   const usage = asJson(data.usage)

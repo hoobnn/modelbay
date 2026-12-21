@@ -1,6 +1,13 @@
 /** Responses operations that need native items, built-in tools or background status. */
 import { ProviderError, type AdapterContext } from '@modelbay/core'
-import { asJson, isJson, request, type Json, type TransportMessages } from '@modelbay/shared'
+import {
+  bearerJsonHeaders,
+  asJson,
+  isJson,
+  request,
+  type Json,
+  type TransportMessages,
+} from '@modelbay/shared'
 import { classifyOpenAI, OPENAI_BASE } from './chat'
 
 export const nativeOperationSchemas: Record<string, Record<string, unknown>> = {
@@ -70,7 +77,7 @@ export async function responsesRequest(
     ctx,
     url: `${OPENAI_BASE}${path}${query.size ? `?${query}` : ''}`,
     method: method as 'GET' | 'POST' | 'DELETE',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    headers: bearerJsonHeaders(key),
     ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
     label: 'OpenAI',
     messages,

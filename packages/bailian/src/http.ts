@@ -8,6 +8,7 @@ import { ProviderError, redact, type ProviderErrorCode } from '@modelbay/core'
 import type { AdapterContext, AssetRef, LoadedFile } from '@modelbay/core'
 import {
   asJson,
+  readAsset as loadAsset,
   readJson,
   redact as maskSecrets,
   send,
@@ -98,9 +99,8 @@ export function pollAfter(ctx: AdapterContext): number {
 
 /** 读素材：优先宿主的 `files.read`（带媒体元数据），回退到 `assets.load`。 */
 export async function readAsset(ctx: AdapterContext, ref: AssetRef): Promise<LoadedFile> {
-  if (ctx.files) return ctx.files.read(ref)
-  if (!ctx.assets) throw new ProviderError('invalid_input', '读取参考素材需要宿主提供素材来源')
-  const loaded = await ctx.assets.load(ref.assetId)
+  const loaded = await loadAsset(ctx, ref, '读取参考素材需要宿主提供素材来源')
+  if (ctx.files) return loaded
   return { data: loaded.data, mime: (loaded.mime || ref.mime || '').toLowerCase() }
 }
 

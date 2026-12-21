@@ -5,7 +5,7 @@
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAdapterContext, readSecrets } from '@modelbay/core'
+import { createAdapterContext, readSecrets } from 'modelbay'
 import { describe, expect, it } from 'vite-plus/test'
 import { createMcpAssetSource } from '../src/assets'
 import { generateTools } from '../src/generate'

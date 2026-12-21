@@ -114,7 +114,7 @@ export interface GeneratedToolSet {
 }
 
 /** tools/call 的内容块：文本，或 MCP 标准的 base64 图片 / 音频 / 内嵌资源。 */
-export interface TextContent {
+interface TextContent {
   type: 'text'
   text: string
 }

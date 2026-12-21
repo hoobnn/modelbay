@@ -14,7 +14,7 @@ import {
 } from '@modelbay/core'
 import { videoReferences } from '@modelbay/shared'
 import { z } from 'zod'
-import { withFiles } from './files'
+import { fileReader } from './files'
 import { arr, asJson, errorCode, requestJson } from './http'
 import { modelInfo } from './image'
 import { optionSource, pickKeys, required } from './util'
@@ -44,9 +44,8 @@ export async function h3Image(
   request: AdapterRequest<'image.generate'>,
   model: string,
   spec: ModelDeclaration,
-  adapterCtx: AdapterContext,
+  ctx: AdapterContext,
 ): Promise<SubmitResult> {
-  const ctx = withFiles(adapterCtx)
   const input = request.input
   const limits = spec.limits ?? {}
   required(input.prompt, limits.promptMaxLength ?? 32000, '图片提示词')
@@ -97,15 +96,19 @@ export async function h3Image(
 
   const images = references.length
     ? (
-        await videoReferences(references, ctx, {
-          image: limits.references?.max ?? 16,
-          video: 0,
-          audio: 0,
-          platform: 'minimax',
-          requirements: limits.media,
-          title: spec.title,
-          strict: Boolean(adapterCtx.files),
-        })
+        await videoReferences(
+          references,
+          { files: { read: fileReader(ctx) } },
+          {
+            image: limits.references?.max ?? 16,
+            video: 0,
+            audio: 0,
+            platform: 'minimax',
+            requirements: limits.media,
+            title: spec.title,
+            strict: Boolean(ctx.files),
+          },
+        )
       ).map((item) => ({ image_url: asJson(item.image_url).url }))
     : undefined
 

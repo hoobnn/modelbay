@@ -5,14 +5,12 @@
  * 复刻支持两种模式：slot（控制台分配的 `S_` 槽位）与 custom（自定义音色 ID，
  * 后付费协议）；训练状态以 `get_voice` 为准。音色设计支持文字与角色图片。
  */
-import { downloadVoicePreview } from '@modelbay/shared'
+import { downloadVoicePreview, readAsset } from '@modelbay/shared'
 import {
   mediaRequirementProblems,
   ProviderError,
   toBase64,
   type AdapterContext,
-  type AssetRef,
-  type LoadedFile,
   type MediaRequirement,
   type VoiceCloneInput,
   type VoiceCloneState,
@@ -44,13 +42,6 @@ export const CLONE_SAMPLE: MediaRequirement = {
 }
 
 const SLOT_ID = /^S_[A-Za-z0-9_-]{1,100}$/
-
-/** 优先用宿主的 `ctx.files.read`（带元数据），回退到 `ctx.assets.load`。 */
-async function readFile(ctx: AdapterContext, ref: AssetRef): Promise<LoadedFile> {
-  if (ctx.files) return ctx.files.read(ref)
-  if (!ctx.assets) throw new ProviderError('invalid_input', '读取素材需要宿主提供 files 或 assets')
-  return ctx.assets.load(ref.assetId)
-}
 
 /** 复刻接口的响应：HTTP 200 也可能在 code / message 里带错误 */
 function cloneBody(raw: string, ctx: AdapterContext): Json {
@@ -133,7 +124,7 @@ export async function cloneVoice(
       'invalid_input',
       '请填写有效的音色槽位 ID 或符合官方规则的自定义音色 ID',
     )
-  const asset = await readFile(ctx, sample)
+  const asset = await readAsset(ctx, sample)
   // 格式与大小（含空文件）以样本声明为准
   const problems = mediaRequirementProblems(
     CLONE_SAMPLE,
@@ -178,7 +169,7 @@ export async function designVoice(
   text(previewText, '试听文本', 300)
   let imagePrompt: Json | undefined
   if (image) {
-    const asset = await readFile(ctx, image)
+    const asset = await readAsset(ctx, image)
     if (
       !['image/jpeg', 'image/png', 'image/webp'].includes(asset.mime) ||
       !asset.data.length ||

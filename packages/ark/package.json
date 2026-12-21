@@ -34,14 +34,10 @@
   },
   "peerDependencies": {
     "@volcengine/tos-sdk": "^2.9.1",
-    "ws": "^8.18.0",
     "zod": "^4.6"
   },
   "peerDependenciesMeta": {
     "@volcengine/tos-sdk": {
-      "optional": true
-    },
-    "ws": {
       "optional": true
     }
   },
@@ -52,10 +48,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@types/ws": "^8.18.2",
     "@volcengine/tos-sdk": "^2.9.1",
     "typescript": "catalog:",
-    "ws": "^8.23.3",
     "zod": "catalog:"
   }
 }

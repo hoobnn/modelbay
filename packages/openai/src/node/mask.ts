@@ -14,6 +14,7 @@ import {
   type AdapterContext,
   type AssetRef,
 } from '@modelbay/core'
+import { loadSharp } from '@modelbay/shared/node'
 import { all as allModels } from '../models/index'
 import { editRequestBody } from '../media'
 import type { EditMaskPreparer, ImageBytes, PreparedEdit } from '../mask'
@@ -32,22 +33,6 @@ export interface MaskInput {
 export function assertSameSize(source: MaskInput, mask: MaskInput): void {
   if (source.width !== mask.width || source.height !== mask.height)
     throw new ProviderError('invalid_input', '蒙版与原图尺寸不一致')
-}
-
-/**
- * 载入 `sharp`。
- *
- * `sharp` 是 Node 专属依赖（Apache-2.0），由集成方安装；没装时给出明确的错误。
- */
-async function loadSharp(): Promise<(typeof import('sharp'))['default']> {
-  try {
-    const mod = await import('sharp')
-    return mod.default
-  } catch (cause) {
-    throw new ProviderError('unavailable', '蒙版处理需要安装 sharp（Apache-2.0，Node 专属依赖）', {
-      cause,
-    })
-  }
 }
 
 /**

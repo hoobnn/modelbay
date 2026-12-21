@@ -5,7 +5,7 @@ import { ProviderError, toBase64 } from '@modelbay/core'
 import { resolveModel, selectDefaultModel, selectNativeModel } from '@modelbay/core'
 import type { AdapterContext, ModelDeclaration, RemoteModel } from '@modelbay/core'
 import { minimaxModelList, redact } from '@modelbay/shared'
-import { withFiles } from './files'
+import { fileReader } from './files'
 import { required, taskId } from './util'
 import {
   apiKey,
@@ -23,7 +23,7 @@ import {
 } from './http'
 
 export const CONTEXT_IR_PATH = '/v2/h3_context_ir'
-export const IMAGE_CONTEXT_IR_PATH = '/v1/h3_image_context_ir'
+const IMAGE_CONTEXT_IR_PATH = '/v1/h3_image_context_ir'
 /** 再生成目标分辨率：官方两种请求体里 resolution 必填，默认值 2K。 */
 const REGENERATION_RESOLUTION = '2K'
 export const RERENDER_PATH = '/v2/video_regeneration'
@@ -31,7 +31,7 @@ export const UPLOAD_PATH = '/v1/files/upload'
 export const VOICE_CLONE_PATH = '/v1/voice_clone'
 export const VOICE_DESIGN_PATH = '/v1/voice_design'
 export const QUERY_PATH = '/v2/query/video_generation'
-export const VIDEO_PATH = '/v2/video_generation'
+const VIDEO_PATH = '/v2/video_generation'
 
 export const MINIMAX_NATIVE_OPERATIONS = [
   'context-ir',
@@ -362,7 +362,7 @@ export async function listVideoTasks(ctx: AdapterContext, params: Json): Promise
  * DELETE /v2/video_generation/{task_id}，2026-11-06 核对：
  * https://platform.minimax.cn/docs/api-reference/video-generation-v2-delete
  */
-export async function deleteVideoTask(ctx: AdapterContext, params: Json): Promise<Json> {
+async function deleteVideoTask(ctx: AdapterContext, params: Json): Promise<Json> {
   const id = taskId(params.task_id)
   return requestJson(ctx, `${VIDEO_PATH}/${id}`, undefined, { method: 'DELETE' })
 }
@@ -458,7 +458,7 @@ const REMOTE_IMAGE = /^(https?:\/\/|mm_file:\/\/|data:image\/)/i
  * H3-Image-Context-IR：同步返回增强后的 prompt，不生成图片。可用模型和上下限取自声明
  * （`native: ['image-context-ir']`；参考图数量、素材要求、提示词上限同生成接口）。
  */
-export async function imageContextIr(
+async function imageContextIr(
   ctx: AdapterContext,
   params: Json,
   models: readonly ModelDeclaration[],
@@ -495,7 +495,7 @@ export async function imageContextIr(
       'invalid_input',
       `${resolved.title} 的 area 只支持 ${limits.resolutions.join(' / ')}`,
     )
-  const files = withFiles(ctx).files
+  const read = fileReader(ctx, '读取本地参考图需要素材源')
   const requirement = limits.media?.image
   let bytes = 0
   const images: Json[] = []
@@ -504,8 +504,7 @@ export async function imageContextIr(
       images.push({ image_url: source })
       continue
     }
-    if (!files) throw new ProviderError('invalid_input', '读取本地参考图需要素材源')
-    const loaded = await files.read({ assetId: source, kind: 'image' })
+    const loaded = await read({ assetId: source, kind: 'image' })
     const mime = (loaded.mime ?? '').toLowerCase()
     if (requirement?.mime && !requirement.mime.includes(mime))
       throw new ProviderError('invalid_input', `${resolved.title} 不支持 ${mime} 格式的参考图`)

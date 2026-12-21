@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { ProviderError } from '@modelbay/core'
 import {
   createRealtimeEvent,
@@ -120,6 +120,7 @@ describe('parseRealtimeEvent', () => {
 })
 
 describe('openRealtimeSession', () => {
+  const config = { session: { audio: { output: { voice: 'zh_female' } } } }
   it('requires credentials', async () => {
     const { ctx } = fakeContext([], { secrets: {} })
     await expect(openRealtimeSession(ctx)).rejects.toMatchObject({ code: 'auth' })
@@ -137,11 +138,7 @@ describe('openRealtimeSession', () => {
         close: () => {},
       }
     }
-    const session = await openRealtimeSession(
-      ctx,
-      { session: { audio: { output: { voice: 'zh_female' } } } },
-      socket,
-    )
+    const session = await openRealtimeSession({ ...ctx, socket }, config)
     expect(session.id).toBe('log-1')
     expect(session.state).toBe('open')
     expect(session.event).toMatchObject({ type: 'session.create' })
@@ -154,13 +151,19 @@ describe('openRealtimeSession', () => {
   })
   it('回执不是 session.created 时不把半开的会话交出去', async () => {
     const { ctx } = fakeContext()
+    const close = vi.fn()
     const socket = async () => ({
       send: () => {},
       receive: async () => encoder.encode('{"type":"error"}'),
-      close: () => {},
+      close,
     })
-    await expect(openRealtimeSession(ctx, {}, socket)).rejects.toMatchObject({
+    const fallback = vi.fn()
+    await expect(
+      openRealtimeSession({ ...ctx, socket: fallback }, config, socket),
+    ).rejects.toMatchObject({
       code: 'invalid_input',
     })
+    expect(fallback).not.toHaveBeenCalled()
+    expect(close).toHaveBeenCalledOnce()
   })
 })

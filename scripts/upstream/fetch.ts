@@ -10,7 +10,7 @@
  */
 import { isOfficialUrl, RENDER_SELECTORS } from './sources'
 
-export type FetchMethod = 'markdown' | 'markdown-suffix' | 'embedded-markdown' | 'rendered'
+type FetchMethod = 'markdown' | 'markdown-suffix' | 'embedded-markdown' | 'rendered'
 
 export interface FetchedPage {
   url: string

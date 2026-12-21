@@ -1,19 +1,17 @@
 /**
- * 各平台适配器共用的请求底座：只管传输、重试规则、脱敏和素材编码；
+ * 各平台适配器共用的请求底座：只管传输、重试规则和脱敏；
  * 端点、参数映射和各家错误码的归类留在适配器里。
  * 类型只依赖 `@modelbay/core`（AdapterContext 是 ProviderContext 的超集），
  * 两种上下文都能原样传入。
  */
-import {
-  ProviderError,
-  toBase64,
-  type AdapterContext,
-  type AssetRef,
-  type ProviderErrorCode,
-} from '@modelbay/core'
+import { ProviderError, type AdapterContext, type ProviderErrorCode } from '@modelbay/core'
 
 export type Json = Record<string, unknown>
 export type Method = 'GET' | 'POST' | 'DELETE'
+
+export function bearerJsonHeaders(key: string): Record<string, string> {
+  return { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
+}
 
 export function isJson(value: unknown): value is Json {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -107,13 +105,15 @@ export function transportError(
   })
 }
 
-/** 发请求；只处理传输层失败，HTTP 状态交给调用方按平台规则解析 */
-export async function send(
+export type Send<Body extends string | FormData> = (
   ctx: Pick<AdapterContext, 'fetch' | 'signal'>,
   url: string,
-  init: { method: Method; headers?: Record<string, string>; body?: string | FormData },
+  init: { method: Method; headers?: Record<string, string>; body?: Body },
   messages: TransportMessages,
-): Promise<Response> {
+) => Promise<Response>
+
+/** 发请求；只处理传输层失败，HTTP 状态交给调用方按平台规则解析 */
+export const send: Send<string | FormData> = async (ctx, url, init, messages) => {
   // 尚未发出请求时可以确定没有提交；发出后再取消则无法判断平台是否已受理。
   if (ctx.signal.aborted)
     throw new ProviderError(
@@ -166,33 +166,4 @@ export function parseJsonText(text: string): unknown {
   } catch {
     return null
   }
-}
-
-export interface ImageRule {
-  /** 资产不是图片时的报错；不填则只看 MIME */
-  notImage?: string
-  /** 小写后的 MIME 是否接受 */
-  accept: (mime: string) => boolean
-  badMime: string
-  /** 允许的最大字节数（含） */
-  maxBytes: number
-  /** 超过大小时的报错；不允许空文件时空文件也报它 */
-  tooLarge: string
-  allowEmpty?: boolean
-}
-
-/** 读参考图并编码成 base64 data URL */
-export async function imageDataUrl(
-  ctx: Pick<AdapterContext, 'files'>,
-  ref: AssetRef,
-  rule: ImageRule,
-): Promise<string> {
-  if (rule.notImage && ref.kind !== 'image') throw new ProviderError('invalid_input', rule.notImage)
-  if (!ctx.files) throw new ProviderError('invalid_input', '需要宿主注入 files 才能读取图片资产')
-  const file = await ctx.files.read(ref)
-  const mime = file.mime.toLowerCase()
-  if (!rule.accept(mime)) throw new ProviderError('invalid_input', rule.badMime)
-  if ((!rule.allowEmpty && !file.data.length) || file.data.length > rule.maxBytes)
-    throw new ProviderError('invalid_input', rule.tooLarge)
-  return `data:${mime};base64,${toBase64(file.data)}`
 }

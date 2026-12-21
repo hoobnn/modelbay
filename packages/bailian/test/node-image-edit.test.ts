@@ -1,6 +1,5 @@
-import { describe, expect, it } from 'vite-plus/test'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { ProviderError, type AdapterContext } from '@modelbay/core'
-import { vi } from 'vite-plus/test'
 import sharp from 'sharp'
 import {
   buildImageEditRequest,
@@ -11,29 +10,7 @@ import {
   prepareImageEditRequest,
 } from '../src/node/image-edit'
 
-/** 生成一张纯色 PNG。 */
-async function solid(width: number, height: number, value: number): Promise<Uint8Array> {
-  return new Uint8Array(
-    await sharp({
-      create: { width, height, channels: 3, background: { r: value, g: value, b: value } },
-    })
-      .png()
-      .toBuffer(),
-  )
-}
-
-/** 生成一张左黑右灰的蒙版。 */
-async function halfMask(width: number, height: number): Promise<Uint8Array> {
-  const right = Buffer.from(await solid(width, height, 128))
-  return new Uint8Array(
-    await sharp({
-      create: { width, height, channels: 3, background: { r: 0, g: 0, b: 0 } },
-    })
-      .composite([{ input: right, left: Math.floor(width / 2), top: 0 }])
-      .png()
-      .toBuffer(),
-  )
-}
+import { solid, halfMask } from '../../shared/test/images'
 
 describe('Node-only image-edit subpath', () => {
   it('builds a description_edit_with_mask request', () => {
@@ -69,7 +46,7 @@ describe('Node-only image-edit subpath', () => {
 describe('蒙版处理（sharp）', () => {
   it('输出与基准图同尺寸的纯黑白 PNG', async () => {
     const base = await solid(600, 700, 255)
-    const mask = await halfMask(600, 700)
+    const mask = await halfMask(600, 700, 128)
     const prepared = await prepareEditMask(
       { data: base, mime: 'image/png' },
       { data: mask, mime: 'image/png' },
@@ -121,7 +98,7 @@ describe('蒙版处理（sharp）', () => {
 describe('prepareImageEditRequest（蒙版处理 + 上传）', () => {
   it('处理蒙版后把两张图传到临时 OSS，再拼请求体', async () => {
     const base = await solid(600, 600, 255)
-    const mask = await halfMask(600, 600)
+    const mask = await halfMask(600, 600, 128)
     const fetchImpl = vi.fn<typeof globalThis.fetch>(async (input) => {
       const url = String(input)
       if (url.includes('/uploads?action=getPolicy'))

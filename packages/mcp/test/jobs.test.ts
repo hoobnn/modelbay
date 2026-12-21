@@ -1,8 +1,8 @@
 import { mkdtempSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createAdapterContext } from '@modelbay/core'
-import type { PlatformAdapter, ProviderOutput } from '@modelbay/core'
+import { createAdapterContext } from 'modelbay'
+import type { PlatformAdapter, ProviderOutput } from 'modelbay'
 import { describe, expect, it } from 'vite-plus/test'
 import { deliver, pollUntil } from '../src/jobs'
 

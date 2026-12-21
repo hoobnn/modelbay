@@ -1,10 +1,10 @@
+import { openAiModelList } from '@modelbay/shared'
 import { describe, expect, it } from 'vite-plus/test'
 import { ProviderError, type CapabilityInput } from '@modelbay/core'
 import {
   cancelVideo,
   cutoutBody,
   submitImage,
-  openAiModelList,
   parseCutoutResponse,
   parseTaskStatus,
   pollVideo,
@@ -17,7 +17,7 @@ import {
 import type { TransportMessages } from '../src/http'
 import { all } from '../src/models/index'
 import type { ModelLimits } from '@modelbay/core'
-import { fakeContext, fixture, jsonResponse, type RecordedCall } from './helpers'
+import { fakeContext, fixture, jsonResponse } from './helpers'
 
 const messages: TransportMessages = {
   cancelled: '火山方舟请求已取消',
@@ -106,7 +106,7 @@ describe('Seedream 图片请求构造', () => {
   const base: CapabilityInput<'image.generate'> = { prompt: '一只猫' }
 
   it('默认档位换算成 WxH，并带上 response_format', async () => {
-    const recorded = fixture<RecordedCall>('image-success')
+    const recorded = fixture('image-success')
     const body = await imageBody('doubao-seedream-5-0-pro-260628', base, ctx(), PRO, '2K')
     expect(body).toEqual(recorded.request.body)
   })
@@ -174,7 +174,7 @@ describe('Seedream 图片响应解析', () => {
     })
   }
   it('b64_json 与 URL 都转成 file 输出', async () => {
-    const recorded = fixture<RecordedCall>('image-success')
+    const recorded = fixture('image-success')
     const result = await generate(recorded.response.body as Record<string, unknown>)
     expect(result.state).toBe('succeeded')
     if (result.state !== 'succeeded') return
@@ -239,7 +239,7 @@ describe('cutoutBody / parseCutoutResponse：图层抠图', () => {
 
 describe('Seedance 视频请求构造', () => {
   it('与录制夹具一致', async () => {
-    const recorded = fixture<RecordedCall>('video-submit')
+    const recorded = fixture('video-submit')
     const body = await vb('api', 'doubao-seedance-2-0-260128', {
       prompt: '海浪拍岸',
       audio: true,
@@ -267,7 +267,7 @@ describe('Seedance 视频请求构造', () => {
 
 describe('异步任务：提交 / 轮询 / 取消', () => {
   it('提交返回 pending + remoteId + pollAfterMs', async () => {
-    const recorded = fixture<RecordedCall>('video-submit')
+    const recorded = fixture('video-submit')
     const opts = taskOptions([jsonResponse(recorded.response.body, recorded.response.status)])
     const result = await submitVideo({
       ...opts,
@@ -298,7 +298,7 @@ describe('异步任务：提交 / 轮询 / 取消', () => {
   })
 
   it('轮询 running → pending', async () => {
-    const recorded = fixture<RecordedCall>('video-poll-pending')
+    const recorded = fixture('video-poll-pending')
     const result = await pollVideo(
       'cgt-2026-recorded-0001',
       taskOptions([jsonResponse(recorded.response.body, recorded.response.status)]),
@@ -307,7 +307,7 @@ describe('异步任务：提交 / 轮询 / 取消', () => {
   })
 
   it('轮询 succeeded → 视频 + 尾帧 + 用量', async () => {
-    const recorded = fixture<RecordedCall>('video-poll-succeeded')
+    const recorded = fixture('video-poll-succeeded')
     const result = await pollVideo(
       'cgt-2026-recorded-0001',
       taskOptions([jsonResponse(recorded.response.body, recorded.response.status)]),
@@ -320,7 +320,7 @@ describe('异步任务：提交 / 轮询 / 取消', () => {
   })
 
   it('轮询 failed → failed，queued → pending，未知状态抛错', async () => {
-    const failed = fixture<RecordedCall>('video-poll-failed')
+    const failed = fixture('video-poll-failed')
     expect(
       await pollVideo(
         'cgt-2026-recorded-0001',
@@ -358,7 +358,7 @@ describe('异步任务：提交 / 轮询 / 取消', () => {
 
 describe('openAiModelList：模型列表解析', () => {
   it('归一化条目并过滤空 id', () => {
-    const recorded = fixture<RecordedCall>('model-list')
+    const recorded = fixture('model-list')
     expect(openAiModelList(recorded.response.body)).toEqual([
       {
         id: 'doubao-seed-2-1-pro-260628',

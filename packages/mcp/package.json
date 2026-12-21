@@ -64,13 +64,8 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@modelbay/ark": "workspace:*",
-    "@modelbay/bailian": "workspace:*",
-    "@modelbay/doubao-speech": "workspace:*",
-    "@modelbay/minimax": "workspace:*",
     "@types/node": "^26.6.12",
     "typescript": "catalog:",
-    "zod": "catalog:",
-    "@modelbay/core": "workspace:*"
+    "zod": "catalog:"
   }
 }

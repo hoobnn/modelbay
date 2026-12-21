@@ -2,7 +2,7 @@
  * 鉴权命名回归测试：MCP 只按平台描述对象里声明的密钥名（含别名）从环境读 key，
  * 注入 ctx.secret('<名字>')；不打印 key 值；未配置时返回清晰错误。
  */
-import { createAdapterContext, missingSecrets, readSecrets } from '@modelbay/core'
+import { createAdapterContext, missingSecrets, readSecrets } from 'modelbay'
 import { describe, expect, it } from 'vite-plus/test'
 import { generateTools } from '../src/generate'
 import { createHandlers } from '../src/routing'

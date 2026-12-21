@@ -21,7 +21,7 @@
 ```text
 packages/
   core/            @modelbay/core（内部）：能力、声明、校验、任务运行、平台描述类型（运行时无关）
-  shared/          @modelbay/shared（内部）：平台共用的执行器分发、HTTP、素材和模型清单工具
+  shared/          @modelbay/shared（内部）：平台共用的执行器分发、HTTP、素材、模型清单、MCP 字段和 Node 扩展
     src/vercel/    Vercel AI SDK 的按需加载入口和各项协议转换
   ark/             @modelbay/ark（内部）：火山方舟（按量 + 套餐两个渠道）
   bailian/         @modelbay/bailian（内部）：阿里云百炼（按量、百炼和千问 Token Plan）
@@ -33,6 +33,7 @@ packages/
   mcp/             @modelbay/mcp（发布）：MCP 工具与技能，命令 modelbay-mcp <平台>
     skills/        各任务的 SKILL.md，随 npm 包发布
   cli/             @modelbay/cli（发布）：命令 modelbay
+test/              跨包的离线协议样本，不依赖平台实现
 scripts/           仓库级检查：覆盖率、包发布、许可、core 运行时隔离；upstream/ 是上游文档对账
 docs/
 vite.package.ts    各包共用的打包入口探测与测试别名
@@ -75,13 +76,14 @@ flowchart LR
 
 ## 包的约定
 
-- 只发 ESM。`vp pack` 构建到 `dist/`，同时产出 `.d.ts`。`exports` 只指向 `dist`，`sideEffects: false`。
+- 只发 ESM。`vp pack` 构建到 `dist/`，同时产出 `.d.mts`。`exports` 只指向 `dist`，`sideEffects: false`。
 - 只发三个包：`modelbay`、`@modelbay/mcp`、`@modelbay/cli`。其余包标 `private`，只做代码边界，见 [0005](decisions/0005-three-published-packages.md)。
-- 打包入口按目录自动探测：`src/index.ts`，`src/node/index.ts`（或 `src/node.ts`），`src/bin/*.ts`。各包的 `vite.config.ts` 只有一行 `definePackageConfig(import.meta.url)`；`modelbay` 额外传 `bundleWorkspace: true` 把内部包打进产物，并列出 `modelbay/<平台>`、`modelbay/<平台>/node` 子路径入口（源文件在 `src/platform/`）。
+- 打包入口按目录自动探测：`src/index.ts`，`src/node/index.ts`（或 `src/node.ts`），`src/bin/*.ts`。各包共用 `definePackageConfig(import.meta.url)`。`modelbay` 额外传 `bundleWorkspace: true` 把内部包打进产物，按 `package.json` 的 `exports` 从 `src/platform/` 生成平台和平台的 `/node` 入口。
 - 内部包的子路径只有 `"."` 和 `"./node"`。命令行入口放 `src/bin/`。
 - 默认执行器的依赖版本统一在 `pnpm-workspace.yaml` 的 catalog 锁定，`shared` 和 `modelbay` 引用相同条目。变更后用 `pnpm pack` 检查发布包依赖已经解析成实际版本。
 - 内部包的第三方依赖由 `modelbay` 一并声明：普通依赖进 `dependencies`，Node 专属依赖进可选 peer。`@modelbay/mcp`、`@modelbay/cli` 只依赖 `modelbay`，源码只从 `modelbay` 导入，保证依赖树里 core 只有一份。
 - 测试和类型检查直接解析源码：`@modelbay/<包>` → `src/index.ts`，`@modelbay/<包>/node` → `src/node/index.ts`，`modelbay/<平台>` → `packages/modelbay/src/platform/<平台>.ts`。别名在 `vite.package.ts` 和 `tsconfig.base.json` 里统一配置，新包不用改。
+- 各包共用 `tsconfig.package.json`，core 单独限制运行时类型。打包时每个包通过自己的 `tsconfig.build.json` 清空源码别名，只读取依赖已生成的声明。
 - `zod` 是 `peerDependency`（`^4.6`）：宿主会把 core 的 schema 和自己的混用，装两份会出错。
 - 只允许 MIT、Apache-2.0、BSD、ISC 许可的依赖。新增运行时依赖要在 PR 里说明用途。core 尽量不加依赖。
 - 发布包的依赖和产物里不能引用 `private` 内部包。发布前每个包都要过 `publint` 和 `@arethetypeswrong/cli`，并且包目录里有 `README.md`、`LICENSE`（根 LICENSE 的副本），`repository.directory` 指向自己的目录（`pnpm check:packages`）。仓库地址是 `github.com/hoobnn/modelbay`，npm provenance 要求它和发布所在的仓库一致。

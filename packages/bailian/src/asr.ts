@@ -12,11 +12,11 @@ import { optionsProblem } from './options'
 import { asJson, arr, readAsset, requestJson, type Json } from './http'
 
 export const ASR_PATH = '/compatible-mode/v1/chat/completions'
-export const ASR_NATIVE_PATH = '/api/v1/services/aigc/multimodal-generation/generation'
-export const FILETRANS_PATH = '/api/v1/services/audio/asr/transcription'
+const ASR_NATIVE_PATH = '/api/v1/services/aigc/multimodal-generation/generation'
+const FILETRANS_PATH = '/api/v1/services/audio/asr/transcription'
 
 /** 同步识别的协议：chat 走 OpenAI 兼容接口，native 走 DashScope 多模态生成接口。 */
-export type AsrProtocol = 'chat' | 'native' | 'understanding'
+type AsrProtocol = 'chat' | 'native' | 'understanding'
 
 const ASR_ENDPOINTS: Record<string, AsrProtocol> = {
   [ASR_PATH]: 'chat',
@@ -93,7 +93,7 @@ export function checkAsrModel(model: string, models: AsrModels): string | null {
 }
 
 /** 3.1 原生接口要求的 parameters.format：从 data URI 的 MIME 或 URL 扩展名推出。 */
-export function audioFormat(audioData: string): string | undefined {
+function audioFormat(audioData: string): string | undefined {
   const mime = /^data:audio\/([\w.+-]+)[;,]/i.exec(audioData)?.[1]?.toLowerCase()
   if (mime) {
     const subtype = mime.replace(/^x-/, '')

@@ -42,51 +42,6 @@ import doubaoSeedream40260415 from './doubao-seedream-4-0-260415'
 import glm54 from './glm-5-4'
 import doubaoEmbeddingVision from './doubao-embedding-vision'
 
-export {
-  doubaoSeedream55261028,
-  doubaoSeedream50Pro260628,
-  doubaoSeedream50Flash260915,
-  doubaoSeedance25260628,
-  doubaoSeedance26261215,
-  doubaoSeedance25Flash261115,
-  doubaoSeedance20260128,
-  doubaoSeedance20Fast260128,
-  doubaoSeedance20Mini260615,
-  customImage,
-  customVideo,
-  arkCodeLatest,
-  doubaoSeed20Mini,
-  doubaoSeed21Lite,
-  doubaoSeed21Pro,
-  doubaoSeedEvolving,
-  minimaxM4,
-  deepseekV4Flash,
-  deepseekV4Pro,
-  deepseekV41Flash,
-  deepseekV41Flash1214,
-  deepseekV41Flash1214Economy,
-  deepseekV41FlashEconomy,
-  glm53,
-  glm53Flash,
-  kimiK28Preview,
-  kimiK3,
-  kimiK31Pro,
-  customChat,
-  doubaoSeedTts20,
-  doubaoSeedAsr20,
-  doubaoSeedAudio15,
-  doubaoSeed21Pro260628,
-  doubaoSeed21Pro260915,
-  doubaoSeed21Lite260915,
-  doubaoSeed21Turbo260628,
-  doubaoSeed22Turbo261215,
-  coze22Turbo261215,
-  doubaoSeedream50260128,
-  doubaoSeedream40260415,
-  glm54,
-  doubaoEmbeddingVision,
-}
-
 /**
  * 声明顺序就是宿主目录的展示顺序。按量渠道的第一个对话模型
  * doubao-seed-2-1-pro-260628 是宿主默认；套餐专属模型穿插其间，使套餐渠道在每个能力内的顺序也不变。

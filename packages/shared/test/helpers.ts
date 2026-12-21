@@ -1,23 +1,6 @@
-/** 共享包测试的小工具：SSE 响应、请求体读取、已中止信号与合成 WAV。 */
-// oxlint-disable-next-line typescript/no-redundant-type-constituents -- 常见的几种应答类型，便于阅读
-export type Reply = Response | Error | unknown
-
 /** text/event-stream 响应 */
 export function sse(text: string) {
   return new Response(text, { headers: { 'Content-Type': 'text/event-stream' } })
-}
-
-/** 第 index 次 fetch 调用的 JSON 请求体 */
-export function requestBody(fetch: { mock: { calls: unknown[][] } }, index = 0) {
-  const init = fetch.mock.calls[index]?.[1] as RequestInit | undefined
-  return JSON.parse(String(init?.body))
-}
-
-/** 已中止的 signal */
-export function aborted(reason?: unknown) {
-  const controller = new AbortController()
-  controller.abort(reason)
-  return controller.signal
 }
 
 /** 一小段合法的 PCM WAV（RIFF 头 + 正弦波），给试听嗅探测试用 */

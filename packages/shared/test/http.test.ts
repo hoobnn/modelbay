@@ -1,18 +1,31 @@
 import { ProviderError } from '@modelbay/core'
 import { describe, expect, it, vi } from 'vite-plus/test'
+import { fakeContext } from './adapter'
+import { imageDataUrl } from '../src/assets'
 import {
-  imageDataUrl,
+  asJson,
+  isJson,
   readJson,
+  readText,
   redact,
   retryableFor,
   send,
   transportError,
   withRetry,
 } from '../src/http'
-import { aborted } from './helpers'
 
 const messages = { cancelled: '已取消', network: '网络失败', timeout: '超时' }
 const live = () => new AbortController().signal
+
+describe('asJson / isJson', () => {
+  it('只把普通对象当作 Json', () => {
+    expect(isJson({ a: 1 })).toBe(true)
+    expect(isJson([1, 2])).toBe(false)
+    expect(isJson(null)).toBe(false)
+    expect(asJson('x')).toEqual({})
+    expect(asJson({ a: 1 })).toEqual({ a: 1 })
+  })
+})
 
 describe('公共请求层的重试规则', () => {
   it('提交生成的 POST 无论什么错误都不可重试', () => {
@@ -33,6 +46,7 @@ describe('公共请求层的重试规则', () => {
     const error = new ProviderError('unavailable', 'HTTP 503')
     expect(error.retryable).toBe(true)
     expect(withRetry(error, 'POST')).toMatchObject({ code: 'unavailable', retryable: false })
+    expect(withRetry(error, 'POST', 400).outcome).toBeUndefined()
     expect(withRetry(error, 'GET')).toMatchObject({ code: 'unavailable', retryable: true })
   })
 
@@ -83,7 +97,7 @@ describe('公共请求层的重试规则', () => {
   })
 
   it('中止归为 cancelled 且不可重试，GET 也一样', () => {
-    const ctx = { signal: aborted() }
+    const ctx = { signal: AbortSignal.abort() }
     for (const method of ['GET', 'POST'] as const)
       expect(transportError(ctx, method, new Error('aborted'), messages)).toMatchObject({
         code: 'cancelled',
@@ -93,7 +107,7 @@ describe('公共请求层的重试规则', () => {
   })
 
   it('请求已发出后取消 POST 仍保留提交未知，GET 不标记提交未知', () => {
-    const ctx = { signal: aborted() }
+    const ctx = { signal: AbortSignal.abort() }
     expect(transportError(ctx, 'POST', new Error('aborted'), messages).outcome).toBe('unknown')
     expect(transportError(ctx, 'GET', new Error('aborted'), messages).outcome).toBeUndefined()
   })
@@ -101,13 +115,15 @@ describe('公共请求层的重试规则', () => {
   it('调用前已取消不发请求，也不记提交未知', async () => {
     const fetch = vi.fn<typeof globalThis.fetch>()
     await expect(
-      send({ fetch, signal: aborted() }, 'https://x.test', { method: 'POST' }, messages),
+      send({ fetch, signal: AbortSignal.abort() }, 'https://x.test', { method: 'POST' }, messages),
     ).rejects.toMatchObject({ code: 'cancelled', outcome: undefined })
     expect(fetch).not.toHaveBeenCalled()
   })
 
   it('完整的非 JSON 响应留给平台解释；响应体断流按传输失败处理', async () => {
     const ctx = { signal: live() }
+    expect(await readJson(ctx, Response.json({ a: 1 }), 'GET', messages)).toEqual({ a: 1 })
+    expect(await readText(ctx, new Response('plain'), 'GET', messages)).toBe('plain')
     expect(await readJson(ctx, new Response('<html>gateway</html>'), 'GET', messages)).toBeNull()
     expect(await readJson(ctx, Response.json({ id: 'r1' }), 'POST', messages)).toEqual({ id: 'r1' })
     for (const method of ['POST', 'GET'] as const) {
@@ -127,11 +143,27 @@ describe('公共请求层的重试规则', () => {
   })
 
   it('宿主超时中止 signal 时归为不可重试的 timeout', () => {
-    const ctx = { signal: aborted(new DOMException('timed out', 'TimeoutError')) }
+    const ctx = { signal: AbortSignal.abort(new DOMException('timed out', 'TimeoutError')) }
     expect(transportError(ctx, 'GET', new Error('aborted'), messages)).toMatchObject({
       code: 'timeout',
       retryable: false,
     })
+  })
+
+  it('透传 method / headers / body / signal 给宿主 fetch', async () => {
+    const { ctx, fetch } = fakeContext([{ ok: true }])
+    await send(
+      ctx,
+      'https://example.test/x',
+      { method: 'POST', headers: { 'X-Test': '1' }, body: '{"a":1}' },
+      messages,
+    )
+    const [url, init] = fetch.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://example.test/x')
+    expect(init?.method).toBe('POST')
+    expect(init?.headers).toMatchObject({ 'X-Test': '1' })
+    expect(init?.body).toBe('{"a":1}')
+    expect(init?.signal).toBe(ctx.signal)
   })
 
   it('把 signal 传给 fetch，HTTP 错误状态原样返回给调用方解析', async () => {
@@ -160,9 +192,12 @@ describe('公共请求层的脱敏与素材', () => {
       maxBytes: 3,
       tooLarge: '太大或为空',
     }
-    const file = (data: number[], mime = 'IMAGE/PNG') => ({
-      files: { read: async () => ({ data: new Uint8Array(data), mime }) },
-    })
+    const file =
+      (data: number[], mime = 'IMAGE/PNG') =>
+      async () => ({
+        data: new Uint8Array(data),
+        mime,
+      })
     const ref = { assetId: 'a', kind: 'image' as const }
     expect(await imageDataUrl(file([1, 2, 3]), ref, rule)).toBe('data:image/png;base64,AQID')
     await expect(

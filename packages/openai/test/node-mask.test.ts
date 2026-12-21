@@ -3,29 +3,7 @@ import { ProviderError, type AdapterContext } from '@modelbay/core'
 import sharp from 'sharp'
 import { assertSameSize, prepareEditMask, prepareImageEditRequest } from '../src/node/index'
 
-/** 生成一张纯色 PNG。 */
-async function solid(width: number, height: number, value: number): Promise<Uint8Array> {
-  return new Uint8Array(
-    await sharp({
-      create: { width, height, channels: 3, background: { r: value, g: value, b: value } },
-    })
-      .png()
-      .toBuffer(),
-  )
-}
-
-/** 生成一张左黑右白的蒙版。 */
-async function halfMask(width: number, height: number): Promise<Uint8Array> {
-  const right = Buffer.from(await solid(width, height, 255))
-  return new Uint8Array(
-    await sharp({
-      create: { width, height, channels: 3, background: { r: 0, g: 0, b: 0 } },
-    })
-      .composite([{ input: right, left: Math.floor(width / 2), top: 0 }])
-      .png()
-      .toBuffer(),
-  )
-}
+import { solid, halfMask } from '../../shared/test/images'
 
 describe('@modelbay/openai/node：蒙版辅助', () => {
   const source = { data: new Uint8Array([1]), mime: 'image/png', width: 1024, height: 1024 }
@@ -75,7 +53,7 @@ describe('蒙版 alpha 转换（sharp）', () => {
   it('原图摆正后统一转 PNG', async () => {
     const prepared = await prepareEditMask(
       { data: await solid(4, 4, 200), mime: 'image/png' },
-      { data: await halfMask(4, 4), mime: 'image/png' },
+      { data: await halfMask(4, 4, 255), mime: 'image/png' },
     )
     expect(prepared.original.mime).toBe('image/png')
     expect(prepared.mask.mime).toBe('image/png')
@@ -87,7 +65,7 @@ describe('蒙版 alpha 转换（sharp）', () => {
   it('左黑右白的蒙版：左半不透明、右半透明', async () => {
     const prepared = await prepareEditMask(
       { data: await solid(4, 1, 10), mime: 'image/png' },
-      { data: await halfMask(4, 1), mime: 'image/png' },
+      { data: await halfMask(4, 1, 255), mime: 'image/png' },
     )
     const pixels = await sharp(prepared.mask.data).raw().toBuffer()
     // 左两个像素是黑色（保留 → 不透明），右两个是白色（重绘 → 透明）

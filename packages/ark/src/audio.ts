@@ -9,6 +9,7 @@ import {
   type ProviderOutput,
   type SubmitResult,
 } from '@modelbay/core'
+import { bearerJsonHeaders } from '@modelbay/shared'
 import { audioBody } from './audio-input'
 import { asJson, request, type Json, type TransportMessages } from './http'
 import { remoteFile } from './media'
@@ -115,11 +116,10 @@ export async function generateAudio(call: AudioCall, input: Json): Promise<Submi
     messages,
     method: 'POST',
     url: `${call.baseURL}${channel.endpoint}`,
-    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    headers: bearerJsonHeaders(apiKey),
     body: JSON.stringify(body),
     ...(limit !== undefined ? { maxBodyBytes: limit * 1024 * 1024 } : {}),
     secrets: [apiKey],
-    retries: 0,
   })
   const properties = asJson(declaration.optionsSchema?.properties)
   const format = body.output_format ?? asJson(properties.output_format).default

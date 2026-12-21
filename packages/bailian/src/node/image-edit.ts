@@ -13,6 +13,7 @@
  * - 格式支持 JPG / JPEG / PNG / BMP / TIFF / WEBP，大小不超过 10MB。
  */
 import { ProviderError, type AdapterContext, type AssetRef } from '@modelbay/core'
+import { loadSharp } from '@modelbay/shared/node'
 import { IMAGE_EDIT_PATH, prepareProcessRequest, uploadAsset } from '../adapter'
 import type { ImageEditPreparer, ImageProcessPreparer } from '../image-edit'
 import { readAsset, type Json } from '../http'
@@ -70,22 +71,6 @@ export interface PreparedMask {
   mime: string
   width: number
   height: number
-}
-
-/**
- * 载入 `sharp`。
- *
- * `sharp` 是 Node 专属依赖（Apache-2.0），由集成方安装；没装时给出明确的错误。
- */
-async function loadSharp(): Promise<(typeof import('sharp'))['default']> {
-  try {
-    const mod = await import('sharp')
-    return mod.default
-  } catch (cause) {
-    throw new ProviderError('unavailable', '蒙版处理需要安装 sharp（Apache-2.0，Node 专属依赖）', {
-      cause,
-    })
-  }
 }
 
 /**

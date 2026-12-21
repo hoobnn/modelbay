@@ -2,10 +2,10 @@
 import { describe, expect, it } from 'vite-plus/test'
 import type { AdapterRequest } from '@modelbay/core'
 import { minimaxAdapter as adapter } from '../src/index'
-import { hostContext } from './helpers'
+import { hostContext, type Reply } from './helpers'
 
-const run = (request: AdapterRequest, replies: unknown[]) => {
-  const f = hostContext(replies as never[])
+const run = (request: AdapterRequest, replies: Reply[]) => {
+  const f = hostContext(replies)
   return { ...f, done: adapter.submit(request, f.ctx) }
 }
 

@@ -8,8 +8,9 @@
  * protobuf 编解码在 `./ast`（最小实现，不引入第三方库）；
  * WebSocket 用 `ws`（MIT，可选 peer 依赖），宿主也可以注入自己的 socket 工厂。
  */
-import { ProviderError, type AdapterContext } from '@modelbay/core'
-import type { Json } from '../http'
+import { ProviderError, type AdapterContext, type RealtimeSession } from '@modelbay/core'
+import { connectSpeechSocket } from '@modelbay/shared'
+import { asJson, type Json } from '../http'
 import { readPcm, type PcmAudio } from './pcm'
 import {
   AST_EVENT,
@@ -31,11 +32,7 @@ export type InterpretationSocketFactory = (
   headers: Record<string, string>,
 ) => Promise<InterpretationSocket>
 
-export interface InterpretationSocket {
-  send(data: Uint8Array): void
-  receive(): Promise<Uint8Array>
-  close(): void
-}
+export type InterpretationSocket = RealtimeSession
 
 export { readPcm, type PcmAudio }
 
@@ -151,9 +148,8 @@ export async function interpretAudio(
   if (!pcm.data.length) throw new ProviderError('invalid_input', '音频内容为空')
   const sessionId = crypto.randomUUID()
   const connectId = crypto.randomUUID()
-  const remote = socket
-    ? await socket(INTERPRETATION_ENDPOINT, interpretationHeaders(apiKey, connectId))
-    : await connectWithWs(INTERPRETATION_ENDPOINT, interpretationHeaders(apiKey, connectId))
+  const headers = interpretationHeaders(apiKey, connectId)
+  const remote = await connectSpeechSocket(ctx, INTERPRETATION_ENDPOINT, headers, '同传', socket)
 
   const source = new SubtitleCollector()
   const translation = new SubtitleCollector()
@@ -307,65 +303,5 @@ function buildCorpus(options: InterpretOptions): AstCorpus | undefined {
   return {
     hotWords: hotwords,
     glossary: glossary.map(([key, value]) => ({ key, value })),
-  }
-}
-
-function asJson(value: unknown): Json {
-  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : {}
-}
-
-/**
- * 用 `ws` 建连。
- *
- * `ws` 是 Node 专属依赖（MIT），由集成方安装；没装时给出明确的错误。
- */
-async function connectWithWs(
-  url: string,
-  headers: Record<string, string>,
-): Promise<InterpretationSocket> {
-  let ws: typeof import('ws')
-  try {
-    ws = await import('ws')
-  } catch (cause) {
-    throw new ProviderError(
-      'unavailable',
-      '同传需要安装 ws（MIT，Node 专属依赖），或自行传入 socket 工厂',
-      { cause },
-    )
-  }
-  const socket = new ws.WebSocket(url, { headers })
-  const queue: Uint8Array[] = []
-  const waiters: Array<(frame: Uint8Array) => void> = []
-  let failure: Error | undefined
-  socket.on('message', (data: Buffer | ArrayBuffer | Buffer[]) => {
-    const bytes = Array.isArray(data)
-      ? Buffer.concat(data)
-      : Buffer.isBuffer(data)
-        ? data
-        : Buffer.from(data as ArrayBuffer)
-    const waiter = waiters.shift()
-    if (waiter) waiter(new Uint8Array(bytes))
-    else queue.push(new Uint8Array(bytes))
-  })
-  socket.on('error', (error: Error) => {
-    failure = error
-    for (const waiter of waiters.splice(0)) waiter(new Uint8Array())
-  })
-  socket.on('close', () => {
-    for (const waiter of waiters.splice(0)) waiter(new Uint8Array())
-  })
-  await new Promise<void>((resolve, reject) => {
-    socket.once('open', () => resolve())
-    socket.once('error', (error: Error) => reject(error))
-  })
-  return {
-    send: (data) => socket.send(data),
-    receive: async () => {
-      if (failure) throw failure
-      const next = queue.shift()
-      if (next) return next
-      return new Promise<Uint8Array>((resolve) => waiters.push(resolve))
-    },
-    close: () => socket.close(),
   }
 }

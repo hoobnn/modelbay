@@ -1,21 +1,10 @@
-/**
- * 素材读取：宿主给了 `ctx.files`（带媒体元数据）就直接用；
- * 只有 `ctx.assets`（MCP / CLI）时按 assetId 读取，元数据缺省，由下游按声明处理。
- */
-import type { AdapterContext } from '@modelbay/core'
+import type { AdapterContext, AssetRef, LoadedFile } from '@modelbay/core'
+import { readAsset } from '@modelbay/shared'
 
-export type FilesContext = AdapterContext & Required<Pick<AdapterContext, 'files'>>
-
-export function withFiles(ctx: AdapterContext): AdapterContext {
-  if (ctx.files || !ctx.assets) return ctx
-  const assets = ctx.assets
-  return {
-    ...ctx,
-    files: {
-      read: async (ref) => {
-        const loaded = await assets.load(ref.assetId)
-        return { data: loaded.data, mime: ref.mime ?? loaded.mime }
-      },
-    },
+/** MiniMax 读取素材库时优先采用引用的 MIME，宿主直接提供的文件和元数据原样使用。 */
+export function fileReader(ctx: AdapterContext, missing = '需要宿主注入 files 才能读取参考素材') {
+  return async (ref: AssetRef): Promise<LoadedFile> => {
+    const file = await readAsset(ctx, ref, missing)
+    return ctx.files ? file : { data: file.data, mime: ref.mime ?? file.mime }
   }
 }

@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { USAGE, parseCommand, runCli } from '../src/commands'
-import type { CliDeclaration, CliDeps, CliGenerateRequest, CliIO } from '../src/commands'
-
-function fakeIO(): { io: CliIO; out: string[]; err: string[] } {
-  const out: string[] = []
-  const err: string[] = []
-  const io: CliIO = {
-    stdout: (text) => {
-      out.push(text)
-    },
-    stderr: (text) => {
-      err.push(text)
-    },
-  }
-  return { io, out, err }
-}
+import type { CliDeclaration, CliDeps, CliGenerateRequest } from '../src/commands'
+import { fakeIO } from './helpers'
 
 const declarations: CliDeclaration[] = [
   {

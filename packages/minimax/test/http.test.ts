@@ -2,98 +2,30 @@ import { describe, expect, it } from 'vite-plus/test'
 import { ProviderError, type ProviderErrorCode } from '@modelbay/core'
 import {
   apiKey,
-  asJson,
   baseUrl,
   CN_BASE_URL,
   errorCode,
   GLOBAL_BASE_URL,
-  isJson,
   readJson,
-  readText,
   requestJson,
   requestMessages,
-  retryableFor,
   scrub,
-  send,
-  transportError,
-  withRetry,
 } from '../src/http'
 import { fakeContext, fixture, fixtureReply } from './helpers'
 
-describe('JSON helpers, redaction, retry', () => {
-  it('isJson / asJson', () => {
-    expect(isJson({})).toBe(true)
-    expect(isJson([])).toBe(false)
-    expect(asJson(null)).toEqual({})
-  })
+describe('MiniMax 请求与响应', () => {
   it('scrub removes known keys and generic tokens', () => {
     expect(scrub('sk-abcdefgh failed', ['sk-abcdefgh'])).not.toContain('sk-abcdefgh')
     expect(scrub('Bearer sk-abcdefgh', [])).toBe('Bearer <redacted>')
   })
-  it('retryableFor / withRetry', () => {
-    expect(retryableFor('GET', 'rate_limit')).toBe(true)
-    expect(retryableFor('POST', 'unavailable')).toBe(false)
-    expect(withRetry(new ProviderError('unavailable', 'x'), 'POST', 503).outcome).toBe('unknown')
-    expect(withRetry(new ProviderError('unavailable', 'x'), 'GET', 503).outcome).toBeUndefined()
-  })
   it('requestMessages differ by method', () => {
     expect(requestMessages('GET').network).not.toBe(requestMessages('POST').network)
   })
-})
-
-describe('transportError / send / read*', () => {
-  const messages = { cancelled: 'cancelled', network: 'network', timeout: 'timeout' }
-  it('abort, timeout and network', () => {
-    const aborted = new AbortController()
-    aborted.abort()
-    expect(transportError({ signal: aborted.signal }, 'POST', new Error('x'), messages).code).toBe(
-      'cancelled',
-    )
-    const timeout = new Error('t')
-    timeout.name = 'TimeoutError'
-    expect(
-      transportError({ signal: new AbortController().signal }, 'GET', timeout, messages).code,
-    ).toBe('timeout')
-    expect(
-      transportError({ signal: new AbortController().signal }, 'GET', new Error('x'), messages)
-        .code,
-    ).toBe('unavailable')
-  })
-  it('send passes method/headers/body/signal', async () => {
-    const { ctx, calls } = fakeContext([{ ok: true }])
-    await send(ctx, 'https://x/v1', { method: 'POST', headers: { a: 'b' }, body: '{}' }, messages)
-    expect(calls()[0]).toMatchObject({
-      url: 'https://x/v1',
-      method: 'POST',
-      headers: { a: 'b' },
-      body: {},
-    })
-  })
-  it('send refuses an aborted signal and maps a thrown fetch', async () => {
-    const aborted = new AbortController()
-    aborted.abort()
-    const a = fakeContext([{ ok: true }], { signal: aborted.signal })
-    await expect(send(a.ctx, 'https://x', { method: 'GET' }, messages)).rejects.toMatchObject({
-      code: 'cancelled',
-    })
-    const b = fakeContext([new Error('offline')])
-    await expect(send(b.ctx, 'https://x', { method: 'POST' }, messages)).rejects.toMatchObject({
-      code: 'unavailable',
-    })
-  })
-  it('readText / readJson', async () => {
+  it('readJson', async () => {
+    const messages = requestMessages('GET')
     const ctx = fakeContext().ctx
     expect(await readJson(ctx, new Response('{"a":1}'), 'GET', messages)).toEqual({ a: 1 })
     expect(await readJson(ctx, new Response('bad'), 'GET', messages)).toBeNull()
-    expect(await readText(ctx, new Response('plain'), 'GET', messages)).toBe('plain')
-    await expect(
-      readText(
-        ctx,
-        { text: () => Promise.reject(new Error('x')) } as unknown as Response,
-        'GET',
-        messages,
-      ),
-    ).rejects.toBeInstanceOf(ProviderError)
   })
 })
 

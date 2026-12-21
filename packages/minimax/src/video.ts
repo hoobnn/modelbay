@@ -12,7 +12,7 @@ import {
   type SubmitResult,
 } from '@modelbay/core'
 import { videoReferences } from '@modelbay/shared'
-import { withFiles } from './files'
+import { fileReader } from './files'
 import { requestJson } from './http'
 import { optionSource, pickKeys, required, taskId } from './util'
 
@@ -20,11 +20,11 @@ export async function video(
   request: AdapterRequest<'video.generate'>,
   model: string,
   spec: ModelDeclaration,
-  adapterCtx: AdapterContext,
+  ctx: AdapterContext,
 ): Promise<SubmitResult> {
-  const ctx = withFiles(adapterCtx)
   // 只有 assets（MCP / CLI）时读不到宽高、时长等元数据，缺项不拒绝，能读到的仍检查
-  const strict = Boolean(adapterCtx.files)
+  const strict = Boolean(ctx.files)
+  const source = { files: { read: fileReader(ctx) } }
   const input = request.input
   required(input.prompt, 7000, '视频提示词')
   // 参考素材的格式要求以模型声明为准，宿主在运行前读的是同一份声明
@@ -69,7 +69,7 @@ export async function video(
   ] as const) {
     for (const ref of refs) {
       if (ref.kind !== 'image') throw new ProviderError('invalid_input', '首尾帧须为图片资产')
-      const [frame] = await videoReferences([ref], ctx, {
+      const [frame] = await videoReferences([ref], source, {
         image: 1,
         video: 0,
         audio: 0,
@@ -83,7 +83,7 @@ export async function video(
   }
   if (input.references?.length)
     content.push(
-      ...(await videoReferences(input.references, ctx, {
+      ...(await videoReferences(input.references, source, {
         image: imageMax,
         video: limits.referenceMedia?.video ?? 3,
         audio: limits.referenceMedia?.audio ?? 3,

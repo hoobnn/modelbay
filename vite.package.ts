@@ -58,6 +58,8 @@ export function definePackageConfig(configUrl: string, options: PackageConfigOpt
         : entry,
       outDir: 'dist',
       format: 'esm',
+      // tsgo 只读取磁盘配置。各包的构建配置清空 paths，让声明引用依赖包的 dist，
+      // 避免把 .d.ts 写进兄弟包的 src。
       dts: { tsconfig: 'tsconfig.build.json' },
       unbundle: !options.bundleWorkspace,
       clean: true,

@@ -10,7 +10,7 @@
  * 新增平台时在这里加一项，见 docs/upstream.md。
  */
 
-export interface CatalogPage {
+interface CatalogPage {
   url: string
   role: 'list' | 'deprecation'
   /** list 页对应的渠道（`ChannelRef.channel`）。 */
@@ -436,7 +436,7 @@ export const RENDER_SELECTORS: Record<string, string> = {
 }
 
 /** 官方文档域名白名单（按后缀匹配）。声明来源和抓取跳转都必须落在这里。 */
-export const OFFICIAL_HOST_SUFFIXES = [
+const OFFICIAL_HOST_SUFFIXES = [
   'volcengine.com',
   'aliyun.com',
   'qianwenai.com',

@@ -10,7 +10,7 @@ import {
 import { chatCompletion, chatExtras, imageDataUrl } from '@modelbay/shared'
 import { z } from 'zod'
 import { chatTools, validateToolCalls } from './chat-tools'
-import { withFiles } from './files'
+import { fileReader } from './files'
 import { asJson, arr, baseUrl, requestJson, type Json } from './http'
 import { sensitive } from './util'
 
@@ -19,7 +19,7 @@ const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'ima
 /** 参考图 / 人物参考的编码：格式与大小限制按平台要求 */
 export function imageData(ctx: AdapterContext, ref: AssetRef, maxMb = 30, mimes = IMAGE_MIMES) {
   const message = `MiniMax 图片格式不支持或超过 ${maxMb} MB`
-  return imageDataUrl(withFiles(ctx), ref, {
+  return imageDataUrl(fileReader(ctx, '需要宿主注入 files 才能读取图片资产'), ref, {
     notImage: 'MiniMax 参考素材必须是图片',
     accept: (mime) => mimes.includes(mime),
     badMime: message,
@@ -107,8 +107,8 @@ export async function chat(
       stream: false,
       reasoning_split: true,
     }),
-    fetch: async (_url, init) => {
-      const result = await requestJson(ctx, '/v1/chat/completions', String(init?.body))
+    post: async (body) => {
+      const result = await requestJson(ctx, '/v1/chat/completions', body)
       const choice = asJson(arr(result.choices)[0])
       if (
         sensitive(result.input_sensitive) ||

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vite-plus/test'
 import { arkAdapter, arkPlanAdapter } from '../src/index'
-import { fakeContext, fixture, type RecordedCall } from './helpers'
+import { fakeContext, fixture } from './helpers'
 
 const CHAT = 'ark:doubao-seed-2-1-pro-260915'
 const sse = (text: string) =>
@@ -67,7 +67,7 @@ describe('对话（按量）', () => {
   })
 
   it('夹具请求的字段原样到达请求体', async () => {
-    const recorded = fixture<RecordedCall>('chat-success')
+    const recorded = fixture('chat-success')
     const { ctx, body } = fakeContext([say('ok')])
     await arkAdapter.submit(
       chat(CHAT, {

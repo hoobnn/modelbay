@@ -54,7 +54,7 @@ export async function loadAdapter(
 }
 
 /** 创建平台的全部适配器（多渠道平台如方舟有按量、套餐两个）；失败时返回空数组。 */
-export async function loadAdapters(platform: PlatformDescriptor): Promise<PlatformAdapter[]> {
+async function loadAdapters(platform: PlatformDescriptor): Promise<PlatformAdapter[]> {
   try {
     return await createNodeAdapters(platform)
   } catch (error) {

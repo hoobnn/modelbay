@@ -1,14 +1,13 @@
 /** DeepSeek Chat Completions: shared SSE parsing, tools and reasoning replay. */
 import {
   ProviderError,
-  toBase64,
   type AdapterContext,
   type AdapterRequest,
   type AssetRef,
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { asJson, chatCompletion, requireSseDone } from '@modelbay/shared'
+import { asJson, chatCompletion, imageDataUrl, readAsset, requireSseDone } from '@modelbay/shared'
 import { z } from 'zod'
 import { baseUrl, errorInfo, sendRequest } from './http'
 import { responsesChat } from './chat-responses'
@@ -18,18 +17,17 @@ function invalid(message: string): never {
 }
 
 /** Assets are always read through host ports, never by an unrestricted fetch. */
-export async function imageUrl(ctx: AdapterContext, ref: AssetRef): Promise<string> {
-  if (ref.kind !== 'image') invalid('DeepSeek 只接受图片资产')
-  const file = ctx.files
-    ? await ctx.files.read(ref)
-    : ctx.assets
-      ? await ctx.assets.load(ref.assetId)
-      : invalid('DeepSeek 图片输入需要宿主提供 files 或 assets')
-  const mime = file.mime.toLowerCase()
-  if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime))
-    invalid('DeepSeek 图片须为 PNG、JPEG、WebP 或 GIF')
-  if (!file.data.length) invalid('DeepSeek 图片不能为空')
-  return `data:${mime};base64,${toBase64(file.data)}`
+export function imageUrl(ctx: AdapterContext, ref: AssetRef): Promise<string> {
+  return imageDataUrl(
+    (image) => readAsset(ctx, image, 'DeepSeek 图片输入需要宿主提供 files 或 assets'),
+    ref,
+    {
+      notImage: 'DeepSeek 只接受图片资产',
+      accept: (mime) => ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mime),
+      badMime: 'DeepSeek 图片须为 PNG、JPEG、WebP 或 GIF',
+      tooLarge: 'DeepSeek 图片不能为空',
+    },
+  )
 }
 
 export async function chat(
@@ -90,8 +88,8 @@ export async function chat(
     streamError: (error) => errorInfo(error, 200, ctx),
     // 在 SDK 写出请求前回填通过声明校验的原生字段（如 reasoning_effort）。
     transformRequestBody: (body) => ({ ...body, ...extra }),
-    fetch: async (_url, init) => {
-      const res = await sendRequest(ctx, '/chat/completions', 'POST', String(init?.body), {
+    post: async (body) => {
+      const res = await sendRequest(ctx, '/chat/completions', 'POST', body, {
         'Content-Type': 'application/json',
       })
       return requireSseDone(

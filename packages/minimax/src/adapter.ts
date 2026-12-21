@@ -19,7 +19,7 @@ import { chat } from './chat'
 import { asJson, errorCode, requestJson } from './http'
 import { image } from './image'
 import { h3Image } from './image-h3'
-import { MINIMAX_NATIVE_OPERATIONS, nativeOperationSchemas, runMinimaxNative } from './native'
+import { MINIMAX_NATIVE_OPERATIONS, runMinimaxNative } from './native'
 import { fromHex, optionSource, pickKeys, required, taskId, usage } from './util'
 import { video } from './video'
 
@@ -269,4 +269,3 @@ export function createMinimaxAdapter(models: ModelDeclaration[]): PlatformAdapte
 }
 
 export { fromHex }
-export { nativeOperationSchemas }

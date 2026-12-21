@@ -29,6 +29,7 @@ import {
   type RemoteModel,
   type SubmitResult,
 } from '@modelbay/core'
+import { bearerJsonHeaders, openAiModelList } from '@modelbay/shared'
 import { all } from './models/index'
 import { chatCompletion } from './chat'
 import { generateAudio } from './audio'
@@ -37,7 +38,6 @@ import {
   cancelVideo,
   cutoutBody,
   submitImage,
-  openAiModelList,
   parseCutoutResponse,
   pollVideo,
   submitVideo,
@@ -248,12 +248,11 @@ async function submit(
       ctx,
       url: `${base}${path}`,
       method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      headers: bearerJsonHeaders(key),
       body: JSON.stringify(body),
       label: LABEL,
       messages: TRANSPORT,
       secrets: [key],
-      retries: 0,
     })
 
   if (req.capability === 'text.chat') {
@@ -389,7 +388,7 @@ function makeAdapter(
           ctx,
           url: `${planeBase(plane)}/contents/generations/tasks?page_size=1`,
           method: 'GET',
-          headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+          headers: bearerJsonHeaders(key),
           label: LABEL,
           messages: TRANSPORT,
           secrets: [key],
