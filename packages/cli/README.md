@@ -97,6 +97,13 @@ modelbay generate --native audio-generation --model "$model" --params '{"dubbing
 - `1` — parse error, unsupported capability, a failing generation, or `doctor`
   found no configured platform.
 
+## Using a custom executor
+
+Programmatic callers can pass `createCliDeps(createModelbay({ executor }))` to
+`runCli(argv, io, deps)`. Import `createCliDeps` and `runCli` from `@modelbay/cli`
+and `createModelbay` from `modelbay`. Listing models or capabilities does not
+load the default AI SDK providers.
+
 ## Design notes
 
 - `src/index.ts` is a re-export barrel. The command parsing and dispatch logic

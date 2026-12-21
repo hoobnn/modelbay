@@ -18,10 +18,11 @@
     "check:coverage": "node scripts/check-coverage.mjs",
     "check:packages": "node scripts/check-packages.mjs",
     "check:licenses": "node scripts/check-licenses.mjs",
+    "check:execution": "node scripts/check-execution.mjs",
     "check:core-runtime": "node scripts/check-core-runtime.mjs",
     "check:sources": "vpx -s scripts/upstream/cli.ts coverage",
     "upstream:audit": "vpx -s scripts/upstream/cli.ts audit",
-    "verify": "pnpm dedupe --check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm check:coverage && pnpm check:sources && pnpm build && pnpm check:packages && pnpm check:licenses && pnpm check:core-runtime",
+    "verify": "pnpm dedupe --check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm check:coverage && pnpm check:sources && pnpm build && pnpm check:packages && pnpm check:execution && pnpm check:licenses && pnpm check:core-runtime",
     "changeset": "changeset",
     "version-packages": "changeset version",
     "prepare": "husky"

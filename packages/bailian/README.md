@@ -131,6 +131,12 @@ It sets `image_url.detail` on every input image. Bailian treats `original` like
 
 `submit` supports `text.chat`, `image.generate`, `audio.speech`, synchronous `audio.transcribe` and asynchronous
 `video.generate`. Use `poll` and `cancel` with DashScope task IDs.
+The default executor uses the [Alibaba AI SDK provider](https://ai-sdk.dev/providers/ai-sdk-providers/alibaba)
+to submit supported Wan video tasks. It selects the native endpoint for
+other protocols and additional vendor parameters before making a request.
+Standard text embeddings use the OpenAI-compatible provider and retain the
+upstream indices and request ID.
+
 Chat streams through the OpenAI-compatible endpoint. Keep assistant-message
 continuations for multi-turn tool calls on reasoning models. Image and video
 requests validate options against the selected model and map supported fields

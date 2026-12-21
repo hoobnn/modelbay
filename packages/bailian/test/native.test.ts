@@ -66,7 +66,25 @@ describe('textEmbed (recorded fixture)', () => {
     const result = await textEmbed({ texts: ['你好'], dimensions: 1024 }, ctx, models)
     expect(calls()[0]?.url).toBe(f.request.url)
     expect(calls()[0]?.body).toEqual(f.request.body)
-    expect(result.model).toBe('text-embedding-v4')
+    expect(result).toMatchObject({
+      model: 'text-embedding-v4',
+      data: [{ index: 0, embedding: [0.1, 0.2, 0.3] }],
+      request_id: 'req-embed-1',
+      usage: { prompt_tokens: 2 },
+    })
+  })
+  it('does not retry malformed vectors or accept simultaneous text and multimodal batches', async () => {
+    const { ctx, calls } = fakeContext([{ data: [{ embedding: ['bad'] }] }])
+    await expect(
+      textEmbed({ texts: ['a', 'b'], contents: [{ text: 'c' }] }, ctx, models),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(calls()).toHaveLength(0)
+    await expect(textEmbed({ texts: ['a'] }, ctx, models)).rejects.toMatchObject({
+      code: 'unknown',
+      outcome: 'unknown',
+      retryable: false,
+    })
+    expect(calls()).toHaveLength(1)
   })
   it('routes multimodal contents to the multimodal endpoint', async () => {
     const { ctx, calls } = fakeContext([{ data: [], usage: {} }])

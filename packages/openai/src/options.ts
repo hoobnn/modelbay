@@ -1,7 +1,7 @@
 /** Validate model options from the same declaration used by SDK consumers. */
 import { ProviderError, type ModelDeclaration } from '@modelbay/core'
 import { z } from 'zod'
-import { asJson, type Json } from './http'
+import { asJson, type Json } from '@modelbay/shared'
 
 export function validateOptions(model: ModelDeclaration | undefined, extra: Json): void {
   if (!model?.optionsSchema) return

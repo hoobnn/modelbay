@@ -22,7 +22,6 @@ import {
   type Json,
   type TransportMessages,
 } from './http'
-import { capturePlanContinuation } from './plan-chat'
 import { responsesChat, usesResponses } from './responses'
 
 /**
@@ -97,28 +96,35 @@ export async function chatCompletion(call: ChatCall): Promise<SubmitResult> {
     ctx,
     label,
     baseURL: call.baseURL,
-    // 鉴权、传输失败和 HTTP 错误码归类走这里；流必须以 [DONE] 结束
+    replayReasoning: call.plan,
+    replayEncrypted: call.plan,
+    // 只在同一次 SDK 解析中累积原始片段。工具调用可能把思考分成多段，必须原样拼接。
+    onStreamChunk: call.plan
+      ? (chunk) => {
+          const choices = asJson(chunk).choices
+          const delta = asJson(asJson(Array.isArray(choices) ? choices[0] : undefined).delta)
+          if (typeof delta.reasoning_content === 'string')
+            continuation.reasoningContent =
+              (continuation.reasoningContent ?? '') + delta.reasoning_content
+          if (typeof delta.encrypted_content === 'string')
+            continuation.encryptedContent =
+              (continuation.encryptedContent ?? '') + delta.encrypted_content
+          if (
+            (continuation.reasoningContent?.length ?? 0) +
+              (continuation.encryptedContent?.length ?? 0) >
+            256 * 1024
+          )
+            throw new ProviderError('unknown', '方舟思考续传内容超过预算，未继续调用工具')
+        }
+      : undefined,
     fetch: async (url, init) => {
-      const body = asJson(JSON.parse(String(init?.body)))
-      if (call.plan && Array.isArray(body.messages)) {
-        body.messages = body.messages.map((message, index) => {
-          const saved = input.messages[index]?.continuation
-          return saved?.model === continuation.model && asJson(message).role === 'assistant'
-            ? {
-                ...asJson(message),
-                ...(saved.reasoningContent ? { reasoning_content: saved.reasoningContent } : {}),
-                ...(saved.encryptedContent ? { encrypted_content: saved.encryptedContent } : {}),
-              }
-            : message
-        })
-      }
       const res = await send(
         ctx,
         String(url),
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify(body),
+          body: String(init?.body),
         },
         messages,
       )
@@ -127,8 +133,9 @@ export async function chatCompletion(call: ChatCall): Promise<SubmitResult> {
         throw withRetry(errorInfo(asJson(data).error, res.status, label, [key]), 'POST')
       }
       return requireSseDone(
-        call.plan ? capturePlanContinuation(res, continuation) : res,
+        res,
         () => new ProviderError('unknown', `${label}回答不完整或未收到 [DONE]；请勿自动重新提交`),
+        call.plan ? 512 * 1024 : undefined,
       )
     },
     model: call.model,

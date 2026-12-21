@@ -30,6 +30,7 @@ import type {
   JobOutcome,
   JobStore,
   ModelbayHooks,
+  ModelExecutor,
   NativeOperation,
   NativeOperationName,
   NormalizedCapability,
@@ -73,6 +74,8 @@ export function defaultAdapters(
 
 /** key 由宿主传入，SDK 不存储；fetch 可注入（夹具测试不联网）。 */
 export interface ModelbayOptions {
+  /** Replace individual operations while retaining the built-in platform adapters. */
+  executor?: Partial<ModelExecutor>
   /** 覆盖默认注册的适配器；传了就完全用传入的列表 */
   adapters?: readonly PlatformAdapter[]
   /** 显式传入的密钥，键名与适配器 ctx.secret(name) 一致；不传时从环境变量读 */
@@ -159,6 +162,7 @@ export function createModelbay(options: ModelbayOptions = {}): Modelbay {
 
   function contextFor(signal?: AbortSignal): AdapterContext {
     return createAdapterContext({
+      executor: options.executor,
       ...(options.fetch ? { fetchImpl: options.fetch } : {}),
       secrets,
       ...(options.hooks ? { hooks: options.hooks } : {}),

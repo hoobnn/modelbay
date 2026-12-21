@@ -2,6 +2,32 @@
 
 新增模型、平台、能力或 MCP 工具时照这里的清单做。每一项做完都跑 `pnpm verify`。
 
+## 优先复用 Vercel AI SDK
+
+先查 [AI SDK Core](https://ai-sdk.dev/docs/ai-sdk-core/overview) 和[官方 provider](https://ai-sdk.dev/providers/ai-sdk-providers)，再核对仓库锁定版本的类型、请求和返回值。能直接调用的能力交给 SDK。需要扩展时，在平台包里说明具体缺口，并用请求夹具验证。升级 SDK 时用相同的夹具检查能否删掉扩展。
+
+| 场景           | 复用的实现                                                                                                                                                                       | Modelbay 负责的部分                                                                                                           |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| 标准对话       | [`generateText`](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-text)、[`streamText`](https://ai-sdk.dev/docs/reference/ai-sdk-core/stream-text)、工具和 `Output.object` | 声明校验、平台字段、续传内容和流结束标志。工具交给宿主执行                                                                    |
+| 套餐渠道       | [兼容 provider](https://ai-sdk.dev/providers/openai-compatible-providers) 可设置地址、密钥和 `fetch`                                                                             | 用渠道选择模型 ID、密钥、端点及允许的参数。套餐密钥缺失时在提交前报错                                                         |
+| OpenAI 图片    | [`generateImage`](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-image) 和 [OpenAI provider](https://ai-sdk.dev/providers/ai-sdk-providers/openai)                       | 单次批量、SVG 额外用量。[JSON 编辑和编辑状态续传](https://developers.openai.com/api/docs/guides/image-generation)保留原生请求 |
+| 百炼文本向量   | [兼容向量模型](https://ai-sdk.dev/docs/ai-sdk-core/embeddings)的 `doEmbed()`                                                                                                     | 保留响应索引和请求 ID。多模态或带 `text_type` 等专属参数的请求走百炼原生接口                                                  |
+| 方舟图片       | [ByteDance](https://ai-sdk.dev/providers/ai-sdk-providers/bytedance) 的 `image().doGenerate()`                                                                                   | 国内分辨率、组图约束、混排的下载地址和逐项错误。组图一次提交                                                                  |
+| 方舟与百炼视频 | ByteDance 和 [Alibaba](https://ai-sdk.dev/providers/ai-sdk-providers/alibaba) 的 `video().doStart()`                                                                             | 校验和上传素材，保留 `asset://` 和 `oss://`。按原渠道和远端 ID 续查、取消。百炼目录外协议或未支持的厂商参数走原生接口         |
+| 厂商专属事件   | `parseJsonEventStream`                                                                                                                                                           | DeepSeek Responses 的终包、搜索历史和工具续传，MiniMax H3 的图片顺序和逐项失败                                                |
+
+## 替换执行器
+
+平台实现 `PlatformAdapter`，调用 [ModelExecutor](../packages/core/src/execution.ts) 的一项能力。平台选定渠道、校验声明和处理素材，执行器负责一次调用。平台自己的语音、图像编辑等原生操作继续走原生接口。
+
+- 接入新平台时，先在平台包内解析渠道、密钥和模型。通过 `@modelbay/shared` 的 `chatCompletion`、`executeImage`、`startVideoTask`、`executeEmbedding` 或 `jsonEvents` 发起调用。平台将 URL 和鉴权绑定在 `post` 内，上游网络请求经 `ctx.fetch`。
+- 接入另一种实现时，给 `createModelbay({ executor })`、`createAdapterContext({ executor })` 或 `startServer(key, { executor })` 传入 `Partial<ModelExecutor>`。命令行宿主可将客户端传给 `createCliDeps`。覆盖项只作用于当前实例，未覆盖项继续使用默认实现。
+- 对话处理 `input`、`structured` 和 `image`，序列化前应用 `transformRequestBody`，流式回复调用 `onText` 和 `onStreamChunk`。工具交回宿主。事件解码只产出 JSON 对象，坏帧产出 `null`，是否中断由平台协议决定。
+- 发送一次序列化后的 JSON 给 `request.post`。它只能在调用期间使用一次。视频遇到无法表达的请求时，可在发送前选择平台提供的 `submitNative`，两条路径共用这一次发送机会。返回远端 ID 后，轮询和取消仍在原平台完成。
+- 仅 [默认实现目录](../packages/shared/src/vercel/) 可以导入 `ai` 或 `@ai-sdk/*`。在这里转换 `providerOptions` 和 SDK 事件，高层生成接口使用 `maxRetries: 0`。新增实现时保持模块按需导入，避免通过公共入口重新导出第三方类型。
+
+更换整个默认实现，只需替换 [执行器分发入口](../packages/shared/src/execution.ts) 引入的实现并调整依赖。用 `pnpm build && pnpm check:execution` 验证第三方 SDK 不参与目录查询、CLI 和 MCP 自定义调用。请求夹具还要核对实际 URL、鉴权、请求体和请求次数。
+
 ## 新增或修改一个模型
 
 1. 在 `packages/<平台>/src/models/` 下新建 `<模型>.ts`，写成 `export default { ... } satisfies ModelDeclaration`。只写数据，不写函数、条件分支或计算出来的值。格式见 [0003](decisions/0003-capabilities-and-model-declarations.md)。

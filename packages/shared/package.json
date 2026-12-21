@@ -29,10 +29,14 @@
     "build": "vp pack"
   },
   "dependencies": {
-    "@ai-sdk/openai": "4.0.140",
-    "@ai-sdk/openai-compatible": "3.0.109",
+    "@ai-sdk/alibaba": "catalog:",
+    "@ai-sdk/bytedance": "catalog:",
+    "@ai-sdk/openai": "catalog:",
+    "@ai-sdk/openai-compatible": "catalog:",
+    "@ai-sdk/provider": "catalog:",
+    "@ai-sdk/provider-utils": "catalog:",
     "@modelbay/core": "workspace:*",
-    "ai": "7.1.14"
+    "ai": "catalog:"
   },
   "peerDependencies": {
     "zod": "^4.6"

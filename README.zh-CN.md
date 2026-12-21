@@ -9,6 +9,10 @@ Modelbay 是开源（MIT）的 TypeScript SDK、MCP 服务和命令行工具，�
 
 用 `npm i modelbay zod` 安装 SDK，或用 `npx -y @modelbay/mcp ark` 给 Claude Code、Codex、Cursor、Claude Desktop 接入 MCP 服务。npm 上有三个包：[`modelbay`](https://www.npmjs.com/package/modelbay)、`@modelbay/mcp`、`@modelbay/cli`。
 
+标准对话、工具调用、结构化输出及已支持的图像和视频请求默认按需加载 [Vercel AI SDK](https://ai-sdk.dev/docs)。Modelbay 补充方舟 Agent Plan、百炼和千问 Token Plan 的渠道选择、模型与素材校验，支持按原渠道和任务 ID 续查。
+
+宿主可以用 [ModelExecutor](docs/extending.md#替换执行器) 按实例替换对话、生图、视频提交、文本向量和事件解码。读取模型目录或启动 MCP 服务时无需加载 AI SDK。
+
 SDK、MCP、CLI 共用一份 TypeScript 实现。模型参数、上下限、默认值和生命周期都写成声明数据，MCP 工具 schema 从声明派生，上游改动只需改一处。
 平台注册表提供静态模型目录，供上游文档对账和 MCP 枚举使用。实际调用由三个入口共用的平台适配器执行。
 

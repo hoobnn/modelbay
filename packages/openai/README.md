@@ -77,6 +77,10 @@ OpenAI-specific Responses guarantees do not apply to that channel.
 
 ## Images
 
+Standard text-to-image requests use [`generateImage`](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-image)
+with a single batch and automatic retries disabled. JSON edits and requests for
+encrypted edit state use the native Images API.
+
 Both image generations and edits forward declared `quality`, `background`,
 `output_format`, `output_compression`, `moderation`, `safety_identifier` and `size`
 options. Size precedence is explicit `width` / `height`, then `extra.size`, then

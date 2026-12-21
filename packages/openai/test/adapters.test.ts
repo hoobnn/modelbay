@@ -96,7 +96,7 @@ describe('openaiAdapter.submit：官方数据面', () => {
 
   it('图片生成走 /v1/images/generations', async () => {
     const recorded = fixture<RecordedCall>('image-success')
-    const { ctx, fetch } = fakeContext([jsonResponse(recorded.response.body)], {
+    const { ctx, fetch, body } = fakeContext([jsonResponse(recorded.response.body)], {
       secret: { OPENAI_API_KEY: 'k' },
     })
     const result = await openaiAdapter.submit(
@@ -109,6 +109,7 @@ describe('openaiAdapter.submit：官方数据面', () => {
     )
     const [url] = fetch.mock.calls[0] as [string, RequestInit]
     expect(url).toBe(recorded.request.url)
+    expect(body()).toEqual(recorded.request.body)
     expect(result.state).toBe('succeeded')
   })
 

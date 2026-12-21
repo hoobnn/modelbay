@@ -22,14 +22,22 @@ import {
   type ProviderOutput,
   type RemoteModel,
   type SubmitResult,
+  type VideoMedia,
 } from '@modelbay/core'
-import { sizeByArea, tierEdge, videoReferences } from '@modelbay/shared'
+import {
+  executeImage,
+  sizeByArea,
+  startVideoTask,
+  tierEdge,
+  videoReferenceSources,
+} from '@modelbay/shared'
 import { extraParams } from './chat'
 import { hasFiles, imageData, readFile } from './files'
 import {
   asJson,
   errorInfo,
   request,
+  withRetry,
   type ErrorClassifier,
   type Json,
   type TransportMessages,
@@ -62,18 +70,17 @@ const DEFAULT_MAX_COUNT = 15
 /** 声明里没写 `references` 时，参考图的兜底上限。 */
 const DEFAULT_MAX_REFERENCES = 10
 
-/**
- * Seedream image generation request body.
- *
- * `model` 是目标渠道的渠道内 ID（请求体里用这个）；`limits` 是模型声明里的上限。
- */
-export async function imageBody(
-  model: string,
-  input: CapabilityInput<'image.generate'>,
-  ctx: AdapterContext,
-  limits: ModelLimits,
-  defaultResolution: string,
-): Promise<Json> {
+interface ImageOptions extends TaskOptions {
+  model: string
+  input: CapabilityInput<'image.generate'>
+  limits: ModelLimits
+  defaultResolution: string
+  defaultFormat?: unknown
+}
+
+/** Submit one Seedream request, including for a batch of related images. */
+export async function submitImage(opts: ImageOptions): Promise<SubmitResult> {
+  const { model, input, ctx, limits, defaultResolution } = opts
   if (!input.prompt.trim()) invalid('图片提示词不能为空')
   if (input.negativePrompt) invalid('Seedream 不支持独立 negativePrompt，请合并到 prompt')
   if (input.seed !== undefined && limits.seed === false)
@@ -94,27 +101,18 @@ export async function imageBody(
   if (count > 1 && refs.length + count > maxTotal)
     invalid(`所选模型的参考图与生成图片合计最多 ${maxTotal} 张`)
 
-  const body: Json = {
-    // 云端默认开启；作为下游视频参考的图片默认不叠加可见水印。
-    watermark: false,
-    ...extraParams(input.extra, [
-      'aspectRatio',
-      'size',
-      'watermark',
-      'output_format',
-      'background',
-      'optimize_prompt_options',
-    ]),
-    model,
-    prompt: input.prompt,
-    response_format: 'b64_json',
-  }
-  if (body.background === 'transparent' && body.output_format === 'jpeg')
+  const { aspectRatio, output_format, ...parameters } = extraParams(input.extra, [
+    'aspectRatio',
+    'size',
+    'watermark',
+    'output_format',
+    'background',
+    'optimize_prompt_options',
+  ])
+  if (parameters.background === 'transparent' && output_format === 'jpeg')
     invalid('透明图片必须使用 PNG 输出格式')
-  const aspectRatio = body.aspectRatio
-  delete body.aspectRatio
   // 未选分辨率时使用模型默认档位；固定画幅与显式选择走同一尺寸换算。
-  if (body.size === undefined && input.width === undefined && input.height === undefined) {
+  if (parameters.size === undefined && input.width === undefined && input.height === undefined) {
     const resolution = input.resolution ?? defaultResolution
     const edge = tierEdge(resolution)
     // 声明里写了分辨率档位才校验这一项；没写就按声明的默认档位换算。
@@ -122,9 +120,9 @@ export async function imageBody(
       invalid('所选模型不支持该分辨率')
     const { width, height } = sizeByArea(String(aspectRatio ?? '1:1'), edge * edge)
     // 智能画幅只给档位，比例由模型按提示词决定
-    body.size = aspectRatio === 'auto' ? resolution : `${width}x${height}`
+    parameters.size = aspectRatio === 'auto' ? resolution : `${width}x${height}`
   }
-  if (body.size === undefined && (input.width !== undefined || input.height !== undefined)) {
+  if (parameters.size === undefined && (input.width !== undefined || input.height !== undefined)) {
     if (
       !Number.isInteger(input.width) ||
       !Number.isInteger(input.height) ||
@@ -133,12 +131,12 @@ export async function imageBody(
     )
       invalid('图片宽高必须同时指定为正整数')
     // 像素与宽高比范围统一在下面按 size 校验
-    body.size = `${input.width}x${input.height}`
+    parameters.size = `${input.width}x${input.height}`
   }
   const sizeRule = limits.image?.size
-  if (body.size !== undefined && sizeRule) {
+  if (parameters.size !== undefined && sizeRule) {
     const tiers = sizeRule.tiers ?? limits.resolutions
-    const dimensions = typeof body.size === 'string' ? PIXELS.exec(body.size) : null
+    const dimensions = typeof parameters.size === 'string' ? PIXELS.exec(parameters.size) : null
     if (dimensions) {
       const width = Number(dimensions[1])
       const height = Number(dimensions[2])
@@ -149,18 +147,34 @@ export async function imageBody(
         (sizeRule.maxRatio !== undefined && width / height > sizeRule.maxRatio)
       )
         invalid('图片尺寸超出所选模型的像素 / 宽高比范围')
-    } else if (tiers && !tiers.includes(String(body.size))) invalid('所选模型不支持该 size')
+    } else if (tiers && !tiers.includes(String(parameters.size))) invalid('所选模型不支持该 size')
   }
-  if (input.seed !== undefined) body.seed = input.seed
-  if (refs.length) {
-    const images = await Promise.all(refs.map((ref) => imageData(ctx, ref)))
-    body.image = images.length === 1 ? images[0] : images
-  }
-  if (count > 1) {
-    body.sequential_image_generation = 'auto'
-    body.sequential_image_generation_options = { max_images: count }
-  }
-  return body
+  const references = await Promise.all(refs.map((ref) => imageData(ctx, ref)))
+  const { images, usage } = await executeImage(ctx, {
+    protocol: 'seedream',
+    model,
+    baseURL: opts.base,
+    signal: ctx.signal,
+    prompt: input.prompt,
+    count,
+    references,
+    parameters: { watermark: false, ...parameters, output_format, seed: input.seed },
+    post: (body) => submitJson(opts, '/images/generations', body),
+  })
+  if (!images.length) throw new ProviderError('unknown', '火山方舟响应缺少图片')
+  const outputs = images.map((item): ProviderOutput => {
+    if (item.error) throw withRetry(errorInfo(item.error, 0, opts.label, [opts.key]), 'POST')
+    const format = item.format ?? output_format ?? opts.defaultFormat
+    const mime = format === 'png' ? 'image/png' : 'image/jpeg'
+    if (item.data === undefined) return remoteFile(item.url, 'image', mime)
+    if (item.data instanceof Uint8Array)
+      return { type: 'file', kind: 'image', mime, data: item.data }
+    const encoded = item.data.replace(/^data:image\/[a-z]+;base64,/, '')
+    if (!encoded || !BASE64.test(encoded))
+      throw new ProviderError('unknown', '火山方舟返回无效图片 Base64')
+    return { type: 'file', kind: 'image', mime, data: fromBase64(encoded) }
+  })
+  return { state: 'succeeded', outputs, usage: { ...usage, images: outputs.length } }
 }
 
 type RemoteFile = Extract<ProviderOutput, { type: 'file' }>
@@ -183,31 +197,6 @@ export function remoteFile(url: unknown, kind: RemoteFile['kind'], mime: string)
   )
     throw new ProviderError('unknown', '火山方舟产物 URL 超出允许的下载域名')
   return { type: 'file', kind, mime, url }
-}
-
-/** Parse `/images/generations` response into file outputs. */
-export function parseImageResponse(
-  data: Json,
-  opts: { key?: string; outputFormat?: unknown } = {},
-): SubmitResult {
-  const items = Array.isArray(data.data) ? data.data : []
-  if (!items.length) throw new ProviderError('unknown', '火山方舟响应缺少图片')
-  const outputs = items.map((item): ProviderOutput => {
-    const result = asJson(item)
-    if (result.error) {
-      const error = errorInfo(result.error, 0, '火山方舟', [opts.key])
-      throw new ProviderError(error.code, error.message, { retryable: false })
-    }
-    const format = result.output_format ?? opts.outputFormat ?? 'jpeg'
-    const mime = format === 'png' ? 'image/png' : 'image/jpeg'
-    if (typeof result.b64_json === 'string' && result.b64_json.length) {
-      const encoded = result.b64_json.replace(/^data:image\/[a-z]+;base64,/, '')
-      if (!BASE64.test(encoded)) throw new ProviderError('unknown', '火山方舟返回无效图片 Base64')
-      return { type: 'file', kind: 'image', mime, data: fromBase64(encoded) }
-    }
-    return remoteFile(result.url, 'image', mime)
-  })
-  return { state: 'succeeded', outputs, usage: { images: outputs.length } }
 }
 
 /** Seedream layer-decomposition (cutout) request body. */
@@ -310,22 +299,19 @@ const REMOTE_REFERENCE = /^(?:https?|asset):\/\//i
 /**
  * 只有 `ctx.assets`（没有时长 / 编码元数据）时的参考素材编码：
  * 图片与音频走 data URL，视频先交给注入的上传实现换成限时地址。
- * 有 `ctx.files` 时不走这里，改用与宿主一致的完整素材校验（`videoReferences`）。
+ * 有 `ctx.files` 时不走这里，改用与宿主一致的完整素材校验（`videoReferenceSources`）。
  */
 async function assetReferences(
   ctx: AdapterContext,
   refs: AssetRef[],
   uploadVideo: ReferenceVideoUploader | undefined,
-): Promise<Json[]> {
-  const content: Json[] = []
+) {
+  const sources: Awaited<ReturnType<typeof videoReferenceSources>> = []
   for (const ref of refs) {
-    // 方舟原生支持公网 URL 与 asset://ID 的参考视频 / 音频：原样转给上游，不读取、不转存
-    const remote = REMOTE_REFERENCE.test(ref.assetId) ? ref.assetId : undefined
-    if (remote && ref.kind === 'video') {
-      content.push({ type: 'video_url', video_url: { url: remote }, role: 'reference_video' })
-    } else if (remote && ref.kind === 'audio') {
-      content.push({ type: 'audio_url', audio_url: { url: remote }, role: 'reference_audio' })
-    } else if (ref.kind === 'video') {
+    const { kind, assetId } = ref
+    if (REMOTE_REFERENCE.test(assetId) && (kind === 'video' || kind === 'audio')) {
+      sources.push({ kind, url: assetId })
+    } else if (kind === 'video') {
       if (!uploadVideo)
         invalid(
           '火山方舟参考视频需要上传到对象存储：请从 modelbay/ark/node 引入 uploadReferenceVideo，' +
@@ -333,30 +319,20 @@ async function assetReferences(
         )
       const file = await readFile(ctx, ref)
       if (!file.data.length) invalid('参考视频不能是空文件')
-      content.push({
-        type: 'video_url',
-        video_url: {
-          url: await uploadVideo(ctx, { data: file.data, mime: file.mime || 'video/mp4' }),
-        },
-        role: 'reference_video',
-      })
-    } else if (ref.kind === 'audio') {
+      const url = await uploadVideo(ctx, { data: file.data, mime: file.mime || 'video/mp4' })
+      sources.push({ kind, url })
+    } else if (kind === 'audio') {
       const file = await readFile(ctx, ref)
       const mime = file.mime.toLowerCase()
-      content.push({
-        type: 'audio_url',
-        audio_url: { url: `data:${AUDIO_FORMAT[mime] ?? mime};base64,${toBase64(file.data)}` },
-        role: 'reference_audio',
+      sources.push({
+        kind,
+        url: `data:${AUDIO_FORMAT[mime] ?? mime};base64,${toBase64(file.data)}`,
       })
     } else {
-      content.push({
-        type: 'image_url',
-        image_url: { url: await imageData(ctx, ref) },
-        role: 'reference_image',
-      })
+      sources.push({ kind: 'image', url: await imageData(ctx, ref) })
     }
   }
-  return content
+  return sources
 }
 
 /** 方舟视频任务的 `extra` 白名单（`generate_audio` 是 MCP `generate_video` 的 audio 参数）。 */
@@ -373,12 +349,10 @@ const VIDEO_EXTRA = [
 
 const TASK_TYPES = ['auto', 'reference', 'edit', 'extend']
 
-export interface VideoBodyOptions {
-  plane: 'api' | 'plan'
+interface VideoOptions extends TaskOptions {
   /** 请求体里的模型名 */
   model: string
   input: CapabilityInput<'video.generate'>
-  ctx: AdapterContext
   defaultResolution: string
   /** 模型声明的上限（`duration` / `resolutions` / `aspectRatios` / `referenceMedia` / `media` 等） */
   limits: ModelLimits
@@ -394,8 +368,8 @@ function optionNames(schema: Record<string, unknown> | undefined): Set<string> {
   return new Set(Object.keys(asJson(schema?.properties)))
 }
 
-/** Seedance video generation request body. */
-export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
+/** Validate and resolve all media before starting a Seedance task. */
+export async function submitVideo(opts: VideoOptions): Promise<SubmitResult> {
   const { plane, model, input, ctx, limits } = opts
   const title = opts.title ?? '当前模型'
   const options = optionNames(opts.optionsSchema)
@@ -409,17 +383,13 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
   const { adaptive_duration, ...extra } = input.extra ?? {}
   if (adaptive_duration !== undefined && typeof adaptive_duration !== 'boolean')
     invalid('自动时长必须为布尔值')
-  const body: Json = {
-    ...extraParams(extra, VIDEO_EXTRA),
-    ...(input.audio !== undefined ? { generate_audio: input.audio } : {}),
-    model,
-    content: [],
-    resolution: input.resolution ?? opts.defaultResolution,
-    ratio:
-      input.aspectRatio === 'auto'
-        ? 'adaptive'
-        : (input.aspectRatio ?? (input.firstFrame ? 'adaptive' : '16:9')),
-  }
+  const { generate_audio, ...parameters } = extraParams(extra, VIDEO_EXTRA)
+  const resolution = input.resolution ?? opts.defaultResolution
+  let ratio =
+    input.aspectRatio === 'auto'
+      ? 'adaptive'
+      : (input.aspectRatio ?? (input.firstFrame ? 'adaptive' : '16:9'))
+  let duration = input.duration
   const range = typeof limits.duration === 'object' ? limits.duration : undefined
   // 声明了参考任务类型的模型：首帧与编辑 / 延长任务统一保持输入比例
   const omni = options.has('omni_reference_task_type')
@@ -430,7 +400,7 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
   if (taskType === 'edit' || taskType === 'extend') {
     if (!input.references?.some((ref) => ref.kind === 'video'))
       invalid('编辑或延长任务需要参考视频')
-    body.ratio = 'adaptive'
+    ratio = 'adaptive'
   }
 
   if (input.seed !== undefined && limits.seed === false)
@@ -445,31 +415,29 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
           ? `${title} 时长必须为 -1 或 ${range.min}–${range.max} 的整数秒`
           : `${title} 时长必须为整数秒`,
       )
-    body.duration = input.duration
   }
-  if (taskType === 'edit' || (range && adaptive_duration === true)) body.duration = -1
-  if (input.seed !== undefined) body.seed = input.seed
+  if (taskType === 'edit' || (range && adaptive_duration === true)) duration = -1
   if (limits.aspectRatios) {
     const ratios = limits.aspectRatios.map((value) => (value === 'auto' ? 'adaptive' : value))
-    if (!ratios.includes(String(body.ratio))) invalid(`${title} 不支持该宽高比`)
+    if (!ratios.includes(ratio)) invalid(`${title} 不支持该宽高比`)
   }
-  if (omni && input.firstFrame) body.ratio = 'adaptive'
-  if (limits.resolutions && !limits.resolutions.includes(String(body.resolution)))
+  if (omni && input.firstFrame) ratio = 'adaptive'
+  if (limits.resolutions && !limits.resolutions.includes(resolution))
     invalid(`${title} 不支持该分辨率`)
-  if (body.draft && plane === 'plan') invalid('Agent Plan 不支持 Seedance 草稿模式')
-  if (body.draft && (!options.has('draft') || body.resolution !== '480p'))
+  if (parameters.draft && plane === 'plan') invalid('Agent Plan 不支持 Seedance 草稿模式')
+  if (parameters.draft && (!options.has('draft') || resolution !== '480p'))
     invalid('draft 仅支持声明了草稿模式的模型的 480p 输出')
   // 输出格式以模型声明为准，宿主在运行前读的是同一份声明
   if (
-    body.output_format !== undefined &&
-    (!['mp4', 'mov'].includes(String(body.output_format)) ||
-      (limits.outputFormats && !limits.outputFormats.includes(String(body.output_format))))
+    parameters.output_format !== undefined &&
+    (!['mp4', 'mov'].includes(String(parameters.output_format)) ||
+      (limits.outputFormats && !limits.outputFormats.includes(String(parameters.output_format))))
   )
     invalid(`${title} 不支持该 output_format`)
   const counts = { image: 0, video: 0, audio: 0 }
   for (const ref of input.references ?? [])
     if (ref.kind === 'image' || ref.kind === 'video' || ref.kind === 'audio') counts[ref.kind]++
-  // URL 与 asset:// 不经过 videoReferences 的文件校验，仍须在读取素材或提交前检查数量。
+  // URL 与 asset:// 不经过 videoReferenceSources 的文件校验，仍须在读取素材或提交前检查数量。
   if (!hasFiles(ctx) && input.references?.length) {
     const media = limits.referenceMedia
     const maxima = { image: limits.references?.max, video: media?.video, audio: media?.audio }
@@ -485,24 +453,20 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
   const referenceProblem = videoReferenceProblem(prompt, counts, 'ark-video')
   if (referenceProblem) invalid(referenceProblem)
 
-  const content: Json[] = prompt.trim()
-    ? [{ type: 'text', text: videoReferencePrompt(prompt, 'ark') }]
-    : []
-  for (const [ref, role] of [
+  const resolvedMedia: VideoMedia[] = []
+  for (const [ref, frameType] of [
     [input.firstFrame, 'first_frame'],
     [input.lastFrame, 'last_frame'],
-  ] as Array<readonly [AssetRef | undefined, string]>) {
-    if (ref)
-      content.push({ type: 'image_url', image_url: { url: await imageData(ctx, ref) }, role })
+  ] as const) {
+    if (ref) resolvedMedia.push({ type: frameType, url: await imageData(ctx, ref) })
   }
   if (input.references?.length) {
     const media = limits.referenceMedia
     if (!media && input.references.some((ref) => ref.kind !== 'image'))
       invalid('当前模型不支持视频或音频参考')
-    if (hasFiles(ctx)) {
-      const upload = opts.uploadVideo
-      content.push(
-        ...(await videoReferences(input.references, ctx, {
+    const upload = opts.uploadVideo
+    const sources = hasFiles(ctx)
+      ? await videoReferenceSources(input.references, ctx, {
           image: limits.references?.max ?? 9,
           video: media?.video ?? 0,
           audio: media?.audio ?? 0,
@@ -511,17 +475,32 @@ export async function videoBody(opts: VideoBodyOptions): Promise<Json> {
           requirements: limits.media,
           title,
           ...(taskType === 'edit' ? { videoTask: 'edit' } : {}),
-          ...(upload && input.references.some((ref) => ref.kind === 'video')
+          ...(upload
             ? { uploadVideo: (_ref: AssetRef, file: LoadedFile) => upload(ctx, file) }
             : {}),
-        })),
-      )
-    } else {
-      content.push(...(await assetReferences(ctx, input.references, opts.uploadVideo)))
-    }
+        })
+      : await assetReferences(ctx, input.references, upload)
+    for (const { kind, url } of sources) resolvedMedia.push({ type: `reference_${kind}`, url })
   }
-  body.content = content
-  return body
+  return startVideoTask(
+    ctx,
+    {
+      protocol: 'seedance',
+      model,
+      baseURL: opts.base,
+      signal: ctx.signal,
+      prompt: prompt.trim() ? videoReferencePrompt(prompt, 'ark') : undefined,
+      resolution,
+      aspectRatio: ratio,
+      duration,
+      seed: input.seed,
+      audio: input.audio ?? (typeof generate_audio === 'boolean' ? generate_audio : undefined),
+      media: resolvedMedia,
+      parameters,
+      post: (body) => submitJson(opts, '/contents/generations/tasks', body),
+    },
+    5000,
+  )
 }
 
 export interface TaskOptions {
@@ -538,23 +517,18 @@ function taskHeaders(key: string): Record<string, string> {
   return { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }
 }
 
-/** Submit a video task; the platform answers with a remote id to poll. */
-export async function submitVideo(body: Json, opts: TaskOptions): Promise<SubmitResult> {
-  const data = await request({
+function submitJson(opts: TaskOptions, path: string, body: string) {
+  return request({
     ctx: opts.ctx,
-    url: `${opts.base}/contents/generations/tasks`,
+    url: opts.base + path,
     method: 'POST',
     headers: taskHeaders(opts.key),
-    body: JSON.stringify(body),
+    body,
     label: opts.label,
     messages: opts.messages,
     secrets: [opts.key],
     classify: opts.classify,
-    retries: 0,
   })
-  if (typeof data.id !== 'string' || !data.id)
-    throw new ProviderError('unknown', '火山方舟响应缺少任务 ID；不会自动重新提交')
-  return { state: 'pending', remoteId: data.id, pollAfterMs: 5000 }
 }
 
 function taskPath(remoteId: string): string {

@@ -195,6 +195,10 @@ const set = generateTools('ark', { adapter: arkAdapter }) // or pass a PlatformD
 const tools = listTools(set, MCP_TOOL_GROUPS.all) // every tool, including optional groups
 ```
 
+When hosting the stdio server, pass `startServer(key, { executor })` to use a
+partial `ModelExecutor` from `modelbay`. Each server keeps its own overrides.
+Tool and skill discovery can run without loading the default AI SDK providers.
+
 ## Testing
 
 `vp test run packages/mcp` runs the parity tests against the frozen tool-list snapshots in

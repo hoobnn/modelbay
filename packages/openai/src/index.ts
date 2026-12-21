@@ -25,10 +25,17 @@ import { responsesRequest } from './native'
 export { nativeOperationSchemas } from './native'
 import { all } from './models/index'
 import { classifyOpenAI, compatibleChat, responsesChat } from './chat'
-import { asJson, request, type Json, type TransportMessages } from './http'
+import {
+  asJson,
+  openAiModelList,
+  httpError,
+  send,
+  request,
+  type Json,
+  type TransportMessages,
+} from '@modelbay/shared'
 import { normalizedBase } from './config'
-import { buildEditBody, buildImageBody, parseImageResponse } from './media'
-import { openAiModelList } from '@modelbay/shared'
+import { buildEditBody, buildImageBody, generateOpenAIImage, parseImageResponse } from './media'
 import type { OpenAIAdapterOptions } from './mask'
 
 export type { EditMaskInput, EditMaskPreparer, ImageBytes, PreparedEdit } from './mask'
@@ -181,6 +188,32 @@ async function submit(
             tag,
             declaration,
           )
+    // SDK 的编辑接口用 multipart，普通生成的响应也不会保留 encrypted_edit_state。
+    if (kind === 'openai' && declaration && !built.edit && extra.return_edit_state !== true) {
+      return generateOpenAIImage(
+        built,
+        {
+          baseURL: base,
+          post: (body) =>
+            send(
+              ctx,
+              base + '/images/generations',
+              { method: 'POST', headers: authHeaders(key), body },
+              transport,
+            ),
+          responseError: (status, body) =>
+            httpError({
+              label: tag,
+              status,
+              body,
+              method: 'POST',
+              secrets: [key],
+              classify: classifyOpenAI,
+            }),
+        },
+        ctx,
+      )
+    }
     const { store, previous_request_id: previous, encrypted_edit_state: state } = built.body
     // 仅在调用方要求保存或续用已保存的编辑时返回请求 ID，不能以 ID 推断项目已开启保存。
     const returnId = built.edit && (store === true || (previous !== undefined && store !== false))

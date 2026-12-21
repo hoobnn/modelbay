@@ -27,12 +27,15 @@ import {
   type PollResult,
   type ProviderOutput,
   type SubmitResult,
+  type VideoMedia,
+  type VideoExecution,
 } from '@modelbay/core'
 import {
   chatCompletion,
   imageDataUrl,
   requireSseDone,
   sizeByArea,
+  startVideoTask,
   tierEdge,
 } from '@modelbay/shared'
 import {
@@ -656,48 +659,76 @@ async function generateVideo(
       ref.kind === 'video' ? limits.media?.video?.maxMB : undefined,
     )
   }
-  const media: Json[] = []
+  const media: VideoMedia[] = []
   if (input.firstFrame) media.push({ type: 'first_frame', url: await mediaUrl(input.firstFrame) })
   if (input.lastFrame) media.push({ type: 'last_frame', url: await mediaUrl(input.lastFrame) })
   for (const ref of input.references ?? [])
     media.push({
-      type: `reference_${ref.kind}`,
+      type: `reference_${ref.kind}` as VideoMedia['type'],
       url: await mediaUrl(ref),
     })
-  const data = await requestJson(
+  const text =
+    limits.optionalVideoPrompt && !prompt.trim()
+      ? undefined
+      : videoReferencePrompt(prompt, videoPromptStyle(model))
+  const seconds =
+    (adaptive === true || task === 'edit') && adaptiveDuration !== undefined
+      ? adaptiveDuration
+      : input.duration
+  const audio = limits.audio === false ? undefined : (input.audio ?? true)
+  const params = { ...passthroughParameters(input), ...extra }
+  const transport = {
+    asyncTask: true,
+    oss: media.some((item) => item.url.startsWith('oss://')),
+  }
+
+  return startVideoTask(
     ctx,
-    VIDEO_SYNTHESIS_PATH,
     {
+      protocol: 'wan',
       model,
-      input: {
-        prompt:
-          limits.optionalVideoPrompt && !prompt.trim()
-            ? undefined
-            : videoReferencePrompt(prompt, videoPromptStyle(model)),
-        ...(media.length ? { media } : {}),
-      },
+      baseURL: baseUrl(ctx),
+      signal: ctx.signal,
+      prompt: text,
+      resolution,
+      aspectRatio: ratio,
+      duration: seconds,
+      audio,
+      seed: input.seed,
+      media,
+      parameters: params,
+      post: (body) => requestJson(ctx, VIDEO_SYNTHESIS_PATH, body, transport),
+    },
+    pollAfter(ctx),
+    startNativeVideo,
+  )
+}
+
+// HappyHorse 等目录外协议和厂商新增 parameters 保留百炼原生请求。
+async function startNativeVideo(request: VideoExecution): Promise<string> {
+  const { model, prompt, media, parameters, resolution, aspectRatio, audio, duration, seed } =
+    request
+  const data = await request.post(
+    JSON.stringify({
+      model,
+      input: { prompt, media: media.length ? media : undefined },
       parameters: {
         watermark: false,
-        ...passthroughParameters(input),
-        ...extra,
+        ...parameters,
         resolution,
-        ...(ratio ? { ratio } : {}),
-        // 声明 audio: false 的模型没有音频开关，不发这个字段
-        ...(limits.audio === false ? {} : { audio: input.audio ?? true }),
-        ...((adaptive === true || task === 'edit') && adaptiveDuration !== undefined
-          ? { duration: adaptiveDuration }
-          : input.duration !== undefined
-            ? { duration: input.duration }
-            : {}),
-        ...(input.seed !== undefined ? { seed: input.seed } : {}),
+        ratio: aspectRatio,
+        audio,
+        duration,
+        seed,
       },
-    },
-    { asyncTask: true, oss: media.some((item) => String(item.url).startsWith('oss://')) },
+    }),
   )
   const taskId = asJson(data.output).task_id
   if (typeof taskId !== 'string' || !taskId)
-    throw new ProviderError('unknown', '百炼未返回 task_id；请勿重新提交任务')
-  return { state: 'pending', remoteId: taskId, pollAfterMs: pollAfter(ctx) }
+    throw new ProviderError('unknown', '百炼未返回 task_id；请勿重新提交任务', {
+      outcome: 'unknown',
+    })
+  return taskId
 }
 
 export interface BailianAdapterOptions {
@@ -793,10 +824,7 @@ export function createBailianAdapter(
             ctx,
             label: '百炼',
             baseURL: `${baseUrl(ctx)}/compatible-mode/v1`,
-            // 鉴权、传输失败和 HTTP 错误码归类沿用 requestResponse；流必须以 [DONE] 结束
-            fetch: async (url, init) => {
-              const path = String(url).slice(baseUrl(ctx).length)
-              const body = JSON.parse(String(init?.body)) as Json
+            transformRequestBody: (body) => {
               // AI SDK 在带 tools 时会自动填入 tool_choice=auto。
               for (const field of omitted) delete body[field]
               // 兼容接口要求 detail 在每张图片的 image_url 内，不能平铺到请求体。
@@ -808,8 +836,15 @@ export function createBailianAdapter(
                   }
                 }
               }
+              return body
+            },
+            fetch: async (_url, init) => {
               return requireSseDone(
-                await requestResponse(ctx, path, body),
+                await requestResponse(
+                  ctx,
+                  '/compatible-mode/v1/chat/completions',
+                  String(init?.body),
+                ),
                 () =>
                   new ProviderError('unknown', '百炼回答不完整或未收到 [DONE]；请勿自动重新提交'),
               )

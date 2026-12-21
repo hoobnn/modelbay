@@ -27,6 +27,39 @@ const request = (body: CapabilityInput<'text.chat'>, model = 'minimax:MiniMax-M4
 })
 
 describe('MiniMax Chat Completions 工具调用', () => {
+  it('结构化任务先交回工具调用，只校验最后一轮 JSON', async () => {
+    const { ctx, fetch, body } = hostContext([
+      reply({ content: '', tool_calls: [calls[0]] }),
+      reply({ content: '```json\n{"forecast":"晴"}\n```' }, 'stop'),
+    ])
+    const jsonSchema = {
+      type: 'object',
+      properties: { forecast: { type: 'string' } },
+      required: ['forecast'],
+    }
+    const first = await minimaxAdapter.submit(request({ ...input, jsonSchema }), ctx)
+    expect(first).toMatchObject({ outputs: [{ type: 'tool_calls', calls: [{ id: 'a' }] }] })
+    const next = await minimaxAdapter.submit(
+      request({
+        ...input,
+        jsonSchema,
+        messages: [
+          user,
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: 'a', name: weather.name, arguments: { city: '北京' } }],
+          },
+          { role: 'tool', toolCallId: 'a', content: '晴' },
+        ],
+      }),
+      ctx,
+    )
+    expect(next).toMatchObject({ outputs: [{ type: 'json', value: { forecast: '晴' } }] })
+    expect(body(1)).not.toHaveProperty('response_format')
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
   it('保留并行调用、可见文本和用量，下一轮按 ID 关联工具结果并续传可选的思考内容', async () => {
     const message = { content: '查询中', reasoning_content: 'opaque', tool_calls: calls }
     const { ctx, body, fetch } = hostContext([

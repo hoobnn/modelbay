@@ -17,7 +17,7 @@ import {
 import { all as allModels } from '../models/index'
 import { editRequestBody } from '../media'
 import type { EditMaskPreparer, ImageBytes, PreparedEdit } from '../mask'
-import type { Json } from '../http'
+import type { Json } from '@modelbay/shared'
 
 export type { EditMaskInput, EditMaskPreparer, ImageBytes, PreparedEdit } from '../mask'
 

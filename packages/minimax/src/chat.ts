@@ -1,8 +1,4 @@
-/**
- * 对话：手写 /v1/chat/completions（不走 AI SDK）。
- * 看图把 AssetRef 经 ctx.files.read 转 data URI；结构化输出把 Schema 写进指令，
- * 返回后剥离代码围栏并用 z.fromJSONSchema 本地校验。
- */
+/** MiniMax 的非流式 Chat Completions 走共享 AI SDK，平台侧只处理参数和业务响应。 */
 import {
   ProviderError,
   type AdapterContext,
@@ -11,24 +7,12 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { chatMessages, imageDataUrl } from '@modelbay/shared'
+import { chatCompletion, chatExtras, imageDataUrl } from '@modelbay/shared'
 import { z } from 'zod'
-import { chatTools, toolHistory, toolOutput } from './chat-tools'
+import { chatTools, validateToolCalls } from './chat-tools'
 import { withFiles } from './files'
-import { asJson, arr, requestJson, type Json } from './http'
-import { sensitive, usage } from './util'
-
-/** extra 里不允许覆盖的请求字段：模型、输入、流式开关、工具和输出格式由适配器决定 */
-const RESERVED = new Set([
-  'model',
-  'messages',
-  'stream',
-  'stream_options',
-  'tools',
-  'tool_choice',
-  'response_format',
-  'reasoning_split',
-])
+import { asJson, arr, baseUrl, requestJson, type Json } from './http'
+import { sensitive } from './util'
 
 const IMAGE_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif']
 
@@ -46,9 +30,8 @@ export function imageData(ctx: AdapterContext, ref: AssetRef, maxMb = 30, mimes 
 
 /** 由声明限定可调采样字段。固定参数不发送，关闭思考时才接受声明支持的温度。 */
 function chatOptions(input: AdapterRequest<'text.chat'>['input'], spec?: ModelDeclaration): Json {
-  const extra: Json = Object.fromEntries(
-    Object.entries(input.extra ?? {}).filter(([key]) => !RESERVED.has(key)),
-  )
+  const extra = chatExtras(input.extra)
+  delete extra.reasoning_split
   if (input.temperature !== undefined) extra.temperature = input.temperature
   const budget = input.maxTokens ?? extra.max_completion_tokens ?? extra.max_tokens
   delete extra.max_tokens
@@ -101,84 +84,44 @@ export async function chat(
     if (count > maxImages)
       throw new ProviderError('invalid_input', `MiniMax 对话含历史最多支持 ${maxImages} 张图片`)
   }
-  // 未使用平台的严格结构化参数：把 Schema 作为指令发送，返回后仍须校验。
-  const structured = Boolean(input.jsonSchema)
-  let validator: z.ZodType | null = null
-  if (input.jsonSchema) {
-    try {
-      validator = z.fromJSONSchema(input.jsonSchema as Parameters<typeof z.fromJSONSchema>[0])
-    } catch {
-      // Schema 用了 zod 不支持的写法时只检查是不是 JSON
-    }
-  }
-  const content = await chatMessages(input.messages, (ref) => {
-    if (!vision) throw new ProviderError('invalid_input', '当前模型不支持图片输入')
-    const image = spec?.limits?.media?.image
-    return imageData(ctx, ref, image?.maxMB, image?.mime)
-  })
-  const messages = content.map((message, index) => ({
-    ...message,
-    ...toolHistory(input.messages[index]!, model),
-  }))
-  if (input.jsonSchema)
-    messages.unshift({
-      role: 'system',
-      content: `Return only valid JSON matching this schema, without Markdown or explanation: ${JSON.stringify(input.jsonSchema)}`,
-    })
-  const body: Json = {
-    ...extra,
+  return chatCompletion({
+    ctx,
     model,
-    messages,
-    ...(tools.length
-      ? {
-          tools: tools.map(({ name, description, parameters }) => ({
-            type: 'function',
-            function: { name, description, parameters },
-          })),
-        }
-      : {}),
+    label: 'MiniMax',
+    baseURL: baseUrl(ctx) + '/v1',
     stream: false,
-    reasoning_split: true,
-  }
-  const result = await requestJson(ctx, '/v1/chat/completions', body)
-  const choice = asJson(arr(result.choices)[0])
-  if (
-    sensitive(result.input_sensitive) ||
-    sensitive(result.output_sensitive) ||
-    choice.finish_reason === 'content_filter'
-  )
-    throw new ProviderError('content_policy', 'MiniMax 内容审核未通过')
-  const text = asJson(choice.message).content
-  const output = toolOutput(choice, tools, model)
-  if (output)
-    return {
-      state: 'succeeded',
-      outputs: [
-        ...(typeof text === 'string' && text ? [{ type: 'text' as const, text }] : []),
-        output,
-      ],
-      usage: usage(result),
-    }
-  if (typeof text !== 'string' || !text)
-    throw new ProviderError('unknown', 'MiniMax 响应缺少文本', { retryable: false })
-  let value: unknown
-  if (structured) {
-    if (choice.finish_reason === 'length')
-      throw new ProviderError('unknown', 'MiniMax 结构化输出被截断，请增加输出长度', {
-        retryable: false,
-      })
-    try {
-      const parsed: unknown = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ''))
-      value = validator ? validator.parse(parsed) : parsed
-    } catch {
-      throw new ProviderError('unknown', 'MiniMax 返回的 JSON 不符合要求，请修改要求或换模型', {
-        retryable: false,
-      })
-    }
-  }
-  return {
-    state: 'succeeded',
-    outputs: structured ? [{ type: 'json', value }] : [{ type: 'text', text }],
-    usage: usage(result),
-  }
+    replayReasoning: true,
+    structured: 'prompt',
+    // 采样参数和 max_completion_tokens 已由 chatOptions 按模型校验，直接写入上游字段。
+    input: { messages: input.messages, tools, jsonSchema: input.jsonSchema },
+    image: async (ref) => {
+      if (!vision) throw new ProviderError('invalid_input', '当前模型不支持图片输入')
+      const image = spec?.limits?.media?.image
+      return imageData(ctx, ref, image?.maxMB, image?.mime)
+    },
+    transformRequestBody: ({ messages, tools }) => ({
+      ...extra,
+      model,
+      messages,
+      tools,
+      stream: false,
+      reasoning_split: true,
+    }),
+    fetch: async (_url, init) => {
+      const result = await requestJson(ctx, '/v1/chat/completions', String(init?.body))
+      const choice = asJson(arr(result.choices)[0])
+      if (
+        sensitive(result.input_sensitive) ||
+        sensitive(result.output_sensitive) ||
+        choice.finish_reason === 'content_filter'
+      )
+        throw new ProviderError('content_policy', 'MiniMax 内容审核未通过')
+      validateToolCalls(choice, tools)
+      const message = asJson(choice.message)
+      // MiniMax 的提示词模式有时仍返回 Markdown 围栏，清除后交给 Output.object 校验。
+      if (input.jsonSchema && typeof message.content === 'string')
+        message.content = message.content.replace(/^```(?:json)?\s*|\s*```$/g, '')
+      return Response.json(result)
+    },
+  })
 }

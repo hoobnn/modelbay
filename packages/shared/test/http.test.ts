@@ -1,7 +1,6 @@
 import { ProviderError } from '@modelbay/core'
 import { describe, expect, it, vi } from 'vite-plus/test'
 import {
-  chatMessages,
   imageDataUrl,
   readJson,
   redact,
@@ -175,33 +174,5 @@ describe('公共请求层的脱敏与素材', () => {
     expect(await imageDataUrl(file([]), ref, { ...rule, allowEmpty: true })).toBe(
       'data:image/png;base64,',
     )
-  })
-
-  it('对话消息的图片换成 image_url，文本原样保留', async () => {
-    const ref = { assetId: 'a', kind: 'image' as const }
-    expect(
-      await chatMessages(
-        [
-          { role: 'system', content: 'sys' },
-          {
-            role: 'user',
-            content: [
-              { type: 'text', text: 'hi' },
-              { type: 'image', image: ref },
-            ],
-          },
-        ],
-        async () => 'data:x',
-      ),
-    ).toEqual([
-      { role: 'system', content: 'sys' },
-      {
-        role: 'user',
-        content: [
-          { type: 'text', text: 'hi' },
-          { type: 'image_url', image_url: { url: 'data:x' } },
-        ],
-      },
-    ])
   })
 })

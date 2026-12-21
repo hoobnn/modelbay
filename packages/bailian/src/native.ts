@@ -7,9 +7,9 @@
  */
 import { ProviderError, selectDefaultModel, selectNativeModel, toModelInfo } from '@modelbay/core'
 import type { AdapterContext, AssetRef, ModelDeclaration } from '@modelbay/core'
-import { openAiModelList } from '@modelbay/shared'
+import { executeEmbedding, openAiModelList } from '@modelbay/shared'
 import { generateAudio, referenceSources } from './audio-generation'
-import { asJson, arr, bailianSettings, requestJson, type Json } from './http'
+import { asJson, arr, bailianSettings, baseUrl, requestJson, type Json } from './http'
 import { optionKeys, optionsProblem } from './options'
 import { asrModels, buildFiletransRequest, transcribeAudio } from './asr'
 import {
@@ -362,7 +362,7 @@ export async function textEmbed(
 ): Promise<Json> {
   const texts = asStringArray(params.texts)
   const contents = arr(params.contents).map(asJson)
-  if (texts.length === contents.length)
+  if (Boolean(texts.length) === Boolean(contents.length))
     throw new ProviderError('invalid_input', 'texts 与 contents 须二选一')
   const options = { ...asRecord(params.parameters) }
   if (params.dimensions !== undefined) {
@@ -374,20 +374,35 @@ export async function textEmbed(
     asString(params.model) ||
     (contents.length ? '' : (selectDefaultModel(models, 'text.embed', 'bailian')?.channel.id ?? ''))
   if (!model) throw new ProviderError('invalid_input', '多模态向量化请显式指定 model')
-  let body: Json
-  let path: string
+  if (Object.hasOwn(options, 'model') || Object.hasOwn(options, 'input'))
+    throw new ProviderError('invalid_input', 'parameters 不能覆盖 model / input')
+  let data: Json
   if (contents.length) {
-    if (Object.keys(options).some((key) => ['model', 'input'].includes(key)))
-      throw new ProviderError('invalid_input', 'parameters 不能覆盖 model / input')
-    body = { model, input: { contents }, parameters: options }
-    path = EMBED_MULTIMODAL_PATH
+    data = await requestJson(ctx, EMBED_MULTIMODAL_PATH, {
+      model,
+      input: { contents },
+      parameters: options,
+    })
+  } else if (Object.keys(options).some((key) => key !== 'dimensions' && key !== 'user')) {
+    // text_type、稀疏向量等扩展参数不能经兼容 provider 透传。
+    data = await requestJson(ctx, EMBED_TEXT_PATH, {
+      model,
+      input: texts,
+      encoding_format: 'float',
+      ...options,
+    })
   } else {
-    if (Object.keys(options).some((key) => ['model', 'input'].includes(key)))
-      throw new ProviderError('invalid_input', 'parameters 不能覆盖 model / input')
-    body = { model, input: texts, encoding_format: 'float', ...options }
-    path = EMBED_TEXT_PATH
+    const result = await executeEmbedding(ctx, {
+      model,
+      baseURL: baseUrl(ctx) + '/compatible-mode/v1',
+      texts,
+      dimensions: options.dimensions as number | undefined,
+      user: options.user as string | undefined,
+      signal: ctx.signal,
+      post: (body) => requestJson(ctx, EMBED_TEXT_PATH, body),
+    })
+    data = { data: result.data, usage: result.usage, request_id: result.requestId }
   }
-  const data = await requestJson(ctx, path, body)
   return {
     model,
     data: data.data ?? asJson(data.output).embeddings ?? [],

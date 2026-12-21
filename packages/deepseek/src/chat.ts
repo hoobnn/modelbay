@@ -88,11 +88,10 @@ export async function chat(
     structured: 'json_object',
     image: (ref) => imageUrl(ctx, ref),
     streamError: (error) => errorInfo(error, 200, ctx),
+    // 在 SDK 写出请求前回填通过声明校验的原生字段（如 reasoning_effort）。
+    transformRequestBody: (body) => ({ ...body, ...extra }),
     fetch: async (_url, init) => {
-      // The compatible SDK consumes some options (notably reasoning_effort) as
-      // controlled settings. Replay our validated wire fields after its conversion.
-      const body = { ...asJson(JSON.parse(String(init?.body))), ...extra }
-      const res = await sendRequest(ctx, '/chat/completions', 'POST', JSON.stringify(body), {
+      const res = await sendRequest(ctx, '/chat/completions', 'POST', String(init?.body), {
         'Content-Type': 'application/json',
       })
       return requireSseDone(

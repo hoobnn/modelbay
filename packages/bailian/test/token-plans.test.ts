@@ -73,6 +73,29 @@ describe.each(products)('$channel 端到端请求协议', ({ channel, key, base,
     }
   })
 
+  it('视频提交超时保留未知状态，只用一次本套餐密钥', async () => {
+    const { ctx, calls } = fakeContext(
+      [httpResponse(504, { code: 'Timeout', message: 'timeout' })],
+      { secrets },
+    )
+    await expect(
+      adapter.submit(
+        {
+          capability: 'video.generate',
+          model: 'wan3.0-video',
+          input: { prompt: 'sea' },
+        },
+        ctx,
+      ),
+    ).rejects.toMatchObject({ outcome: 'unknown', retryable: false })
+    expect(calls()).toMatchObject([
+      {
+        url: base + '/api/v1/services/aigc/video-generation/video-synthesis',
+        headers: { Authorization: 'Bearer ' + key, 'X-DashScope-Async': 'enable' },
+      },
+    ])
+  })
+
   it('未声明图片精度的套餐在读取素材或提交前拒绝 image_detail', async () => {
     const { ctx, calls } = fakeContext([], { secrets })
     await expect(

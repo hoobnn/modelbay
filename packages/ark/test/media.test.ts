@@ -3,17 +3,15 @@ import { ProviderError, type CapabilityInput } from '@modelbay/core'
 import {
   cancelVideo,
   cutoutBody,
-  imageBody,
+  submitImage,
   openAiModelList,
   parseCutoutResponse,
-  parseImageResponse,
   parseTaskStatus,
   pollVideo,
   ratioOf,
   sizeByArea,
   submitVideo,
   tierEdge,
-  videoBody,
   type TaskOptions,
 } from '../src/media'
 import type { TransportMessages } from '../src/http'
@@ -38,14 +36,24 @@ function ctx(assets = true) {
   }).ctx
 }
 
-/** videoBody 的简写：无声明上限、默认 720p。 */
-function vb(
+/** 经由真实 provider 构造请求，用宿主的 fetch 记录结果。 */
+async function vb(
   plane: 'api' | 'plan',
   model: string,
   input: CapabilityInput<'video.generate'>,
   limits: ModelLimits = {},
 ) {
-  return videoBody({ plane, model, input, ctx: ctx(), defaultResolution: '720p', limits })
+  const host = fakeContext([{ id: 'test-id' }], { assets: ctx().assets })
+  await submitVideo({
+    ...taskOptions([]),
+    plane,
+    model,
+    input,
+    ctx: host.ctx,
+    defaultResolution: '720p',
+    limits,
+  })
+  return host.body()
 }
 
 function taskOptions(replies: Parameters<typeof fakeContext>[0]): TaskOptions {
@@ -81,7 +89,20 @@ function limitsOf(canonicalId: string): ModelLimits {
 const PRO = limitsOf('volc/doubao-seedream-5-0-pro-260628')
 const LITE = limitsOf('volc/doubao-seedream-5-0-260128')
 
-describe('imageBody：图片请求构造', () => {
+async function imageBody(
+  model: string,
+  input: CapabilityInput<'image.generate'>,
+  context: ReturnType<typeof ctx>,
+  limits: ModelLimits,
+  defaultResolution: string,
+) {
+  const host = fakeContext([{ data: [{ b64_json: 'AQID' }] }], { assets: context.assets })
+  await submitImage({ ...taskOptions([]), ctx: host.ctx, model, input, limits, defaultResolution })
+  expect(host.fetch).toHaveBeenCalledTimes(1)
+  return host.body()
+}
+
+describe('Seedream 图片请求构造', () => {
   const base: CapabilityInput<'image.generate'> = { prompt: '一只猫' }
 
   it('默认档位换算成 WxH，并带上 response_format', async () => {
@@ -142,10 +163,19 @@ describe('imageBody：图片请求构造', () => {
   })
 })
 
-describe('parseImageResponse：图片响应解析', () => {
-  it('b64_json 与 URL 都转成 file 输出', () => {
+describe('Seedream 图片响应解析', () => {
+  function generate(response: Record<string, unknown>) {
+    return submitImage({
+      ...taskOptions([response]),
+      model: 'm',
+      input: { prompt: '猫' },
+      limits: PRO,
+      defaultResolution: '2K',
+    })
+  }
+  it('b64_json 与 URL 都转成 file 输出', async () => {
     const recorded = fixture<RecordedCall>('image-success')
-    const result = parseImageResponse(recorded.response.body as Record<string, unknown>)
+    const result = await generate(recorded.response.body as Record<string, unknown>)
     expect(result.state).toBe('succeeded')
     if (result.state !== 'succeeded') return
     expect(result.outputs).toHaveLength(2)
@@ -158,14 +188,14 @@ describe('parseImageResponse：图片响应解析', () => {
     expect(result.usage).toEqual({ images: 2 })
   })
 
-  it('缺图 / 业务错误 / 非法 base64', () => {
-    expect(() => parseImageResponse({})).toThrow(ProviderError)
-    expect(() => parseImageResponse({ data: [{ error: { code: 'x' } }] })).toThrow(ProviderError)
-    expect(() => parseImageResponse({ data: [{ b64_json: '!!!' }] })).toThrow(ProviderError)
+  it('缺图 / 业务错误 / 非法 base64', async () => {
+    await expect(generate({})).rejects.toThrow(ProviderError)
+    await expect(generate({ data: [{ error: { code: 'x' } }] })).rejects.toThrow(ProviderError)
+    await expect(generate({ data: [{ b64_json: '!!!' }] })).rejects.toThrow(ProviderError)
   })
 
-  it('非法产物 URL 被拒绝', () => {
-    expect(() => parseImageResponse({ data: [{ url: 'http://evil.test/x.png' }] })).toThrow(
+  it('非法产物 URL 被拒绝', async () => {
+    await expect(generate({ data: [{ url: 'http://evil.test/x.png' }] })).rejects.toThrow(
       /无效产物 URL|缺少产物 URL|下载域名/,
     )
   })
@@ -207,7 +237,7 @@ describe('cutoutBody / parseCutoutResponse：图层抠图', () => {
   })
 })
 
-describe('videoBody：视频请求构造', () => {
+describe('Seedance 视频请求构造', () => {
   it('与录制夹具一致', async () => {
     const recorded = fixture<RecordedCall>('video-submit')
     const body = await vb('api', 'doubao-seedance-2-0-260128', {
@@ -239,7 +269,13 @@ describe('异步任务：提交 / 轮询 / 取消', () => {
   it('提交返回 pending + remoteId + pollAfterMs', async () => {
     const recorded = fixture<RecordedCall>('video-submit')
     const opts = taskOptions([jsonResponse(recorded.response.body, recorded.response.status)])
-    const result = await submitVideo(recorded.request.body as Record<string, unknown>, opts)
+    const result = await submitVideo({
+      ...opts,
+      model: 'm',
+      input: { prompt: '海浪拍岸' },
+      defaultResolution: '720p',
+      limits: {},
+    })
     expect(result).toEqual({
       state: 'pending',
       remoteId: 'cgt-2026-recorded-0001',
@@ -248,7 +284,15 @@ describe('异步任务：提交 / 轮询 / 取消', () => {
   })
 
   it('提交缺少任务 ID 抛 unknown', async () => {
-    await expect(submitVideo({}, taskOptions([{ ok: true }]))).rejects.toMatchObject({
+    await expect(
+      submitVideo({
+        ...taskOptions([{ ok: true }]),
+        model: 'm',
+        input: { prompt: '海浪拍岸' },
+        defaultResolution: '720p',
+        limits: {},
+      }),
+    ).rejects.toMatchObject({
       code: 'unknown',
     })
   })
