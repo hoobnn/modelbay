@@ -18,6 +18,7 @@ import {
   GROUP_ENV_VAR,
   TOOL_DETAIL_ENV_VAR,
   TOOLS_ENV_VAR,
+  SKILLS_ENV_VAR,
   OUT_DIR_ENV_VAR,
   MCP_TOOL_GROUPS,
   TOOL_GROUPS,
@@ -100,6 +101,15 @@ export function resolveGroups(env: Record<string, string | undefined>): ToolGrou
   return groups.length > 0 ? groups : [...MCP_TOOL_GROUPS.default]
 }
 
+/** 逗号分隔的名称清单；未设置或留空返回 undefined，表示不筛选。 */
+function nameList(raw: string | undefined): string[] | undefined {
+  const names = raw
+    ?.split(',')
+    .map((name) => name.trim())
+    .filter(Boolean)
+  return names?.length ? names : undefined
+}
+
 /** `MODELBAY_MCP_OUT_DIR` → `<目录>/<平台>`；支持开头的 `~`，空值表示不落盘。 */
 export function resolveOutDir(
   env: Record<string, string | undefined>,
@@ -150,10 +160,7 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
   const channels = Object.entries(platform.channelSecrets ?? {})
     .filter(([, keys]) => keys.some((name) => Boolean(secrets[name])))
     .map(([name]) => name)
-  const tools = env[TOOLS_ENV_VAR]
-    ?.split(',')
-    .map((name) => name.trim())
-    .filter(Boolean)
+  const tools = nameList(env[TOOLS_ENV_VAR])
   const set = generateTools(platform, { ...(adapter ? { adapter } : {}), channel, channels, tools })
   const handlers = createHandlers({
     set,
@@ -162,6 +169,7 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
     ...(platform.channelSecrets ? { channelSecrets: platform.channelSecrets } : {}),
     context,
     groups,
+    skills: nameList(env[SKILLS_ENV_VAR]),
     toolDetail: env[TOOL_DETAIL_ENV_VAR] === 'full' ? 'full' : 'compact',
     secrets: platform.secrets,
     primaryChannel: channel,

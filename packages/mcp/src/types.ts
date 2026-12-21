@@ -16,6 +16,9 @@ export const TOOL_DETAIL_ENV_VAR = 'MODELBAY_MCP_TOOL_DETAIL'
 /** 按名称缩小工具范围，仍遵守工具组与渠道限制。 */
 export const TOOLS_ENV_VAR = 'MODELBAY_MCP_TOOLS'
 
+/** 按名称选择当前连接发布的 Skill，`none` 表示不发布。同时连多个平台时用来避免重复。 */
+export const SKILLS_ENV_VAR = 'MODELBAY_MCP_SKILLS'
+
 /** 调用没给 `out_dir` 时的默认输出目录；结果落到 `<目录>/<平台>`。不设就不落盘。 */
 export const OUT_DIR_ENV_VAR = 'MODELBAY_MCP_OUT_DIR'
 

@@ -484,6 +484,47 @@ describe('launch', () => {
     }
   })
 
+  it('MODELBAY_MCP_SKILLS 只筛选 Skill，不影响工具，none 时不发布', async () => {
+    const listSkills = async (value: string | undefined) => {
+      const input = new PassThrough()
+      const output = new PassThrough()
+      const messages: {
+        id: number
+        result?: { tools?: MCPTool[]; skills?: { frontmatter: { name: string } }[] }
+      }[] = []
+      const reader = new FramedReader()
+      output.on('data', (chunk: Uint8Array) => {
+        for (const decoded of reader.push(chunk))
+          messages.push(decoded.message as (typeof messages)[number])
+      })
+      const started = await startServer('minimax', {
+        input,
+        output,
+        env: { MODELBAY_MCP_SKILLS: value },
+      })
+      try {
+        input.write(encodeMessage({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, 'line'))
+        input.write(encodeMessage({ jsonrpc: '2.0', id: 2, method: 'skills/list' }, 'line'))
+        await waitUntil(() => messages.length === 2)
+        const find = (id: number) => messages.find((message) => message.id === id)?.result
+        return {
+          tools: find(1)?.tools?.map((tool) => tool.name),
+          skills: find(2)?.skills?.map((skill) => skill.frontmatter.name),
+        }
+      } finally {
+        started.detach()
+      }
+    }
+    const all = await listSkills(undefined)
+    expect(all.skills?.length).toBeGreaterThan(2)
+    expect(await listSkills(' ')).toEqual(all)
+    expect(await listSkills(' modelbay-video,unknown,modelbay-jobs ')).toEqual({
+      tools: all.tools,
+      skills: ['modelbay-jobs', 'modelbay-video'],
+    })
+    expect(await listSkills('none')).toEqual({ tools: all.tools, skills: [] })
+  })
+
   it('stdio 按环境选工具和完整说明，未知名称与未启用的组不能扩大清单', async () => {
     const input = new PassThrough()
     const output = new PassThrough()

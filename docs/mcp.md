@@ -107,6 +107,7 @@ MODELBAY_MCP_TOOLS=generate_video,get_job,recover_job,list_jobs modelbay-mcp ark
 
 - `metadata.modelbay-entry-tools` 指定这份 Skill 的入口工具。任意入口工具出现在 `tools/list` 时就发布该 Skill。
 - `metadata.modelbay-related-tools` 指定可按需使用的辅助工具。参考文件只列出当前连接提供的入口和辅助工具，以及 schema 的必填字段。
+- `MODELBAY_MCP_SKILLS` 按名称选择当前连接发布的 Skill，多个用逗号分隔，`none` 不发布，未设置或留空发布全部，未知名称忽略。它不影响工具。同时连接多个平台时，同名 Skill 会各出现一份，可让每个 Skill 只由一个连接发布。编程接口给 `createHandlers()` 传 `skills`。
 - `SKILL.md` 说明任务步骤和如何选择工具。模型参数、默认值、生命周期和平台选项由工具 schema、`list_declared_models` 和 `get_tool_help` 提供。
 
 以方舟为例，视频技能的入口是 `skill://modelbay/ark/modelbay-video/SKILL.md`。它教 Agent 先核对模型和参考素材，再提交任务、用同一个 ID 查询状态并交付文件。
