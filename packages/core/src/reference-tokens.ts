@@ -1,9 +1,9 @@
-import type { PortValue } from './ports'
+import type { AssetRef } from './assets'
 
 /**
  * 参考素材在最终提示词里的编号写法。
  *
- * 服务端、面板与提示词正文共用这一份规则：图片节点写「图N」，
+ * 生图提示词写「图N」，
  * MiniMax 视频写「图片N / 视频N / 音频N」，
  * 方舟 Seedance 写「@图片N / @视频N / @音频N」，
  * 百炼万相 3.0 写「图N / 视频N / 音频N」（官方示例不带 @），
@@ -21,7 +21,7 @@ export type ReferenceLabelStyle =
   | 'video'
 export type ReferenceMediaKind = 'image' | 'video' | 'audio'
 
-/** 按节点能力与模型厂商决定编号写法；非参考模式不编号。同一平台写法因模型而异时传 model。 */
+/** 按模型能力与厂商决定编号写法；非参考模式不编号。同一平台写法因模型而异时传 model。 */
 export function referenceLabelStyle(
   capability: string | undefined,
   provider: string | undefined,
@@ -62,23 +62,18 @@ export function referenceMediaLabel(
   return `@${kind}${index}`
 }
 
-/** 图片、视频、音频各自按实际送入顺序编号；同一资产在同一类型里去重。 */
-export function referenceMediaNumbering(style: ReferenceLabelStyle, values: readonly PortValue[]) {
+/** 图片、视频、音频分别编号。重复素材仍占用序号，查找时返回首次出现的位置。 */
+export function referenceMediaNumbering(style: ReferenceLabelStyle, values: readonly AssetRef[]) {
   const indexes: Record<ReferenceMediaKind, Map<string, number>> = {
     image: new Map(),
     video: new Map(),
     audio: new Map(),
   }
   const counts: Record<ReferenceMediaKind, number> = { image: 0, video: 0, audio: 0 }
-  for (const value of values) {
-    if (
-      (value.type !== 'image' && value.type !== 'video' && value.type !== 'audio') ||
-      !('assetId' in value)
-    )
-      continue
-    const kind = value.type
+  for (const { kind, assetId } of values) {
+    if ((kind !== 'image' && kind !== 'video' && kind !== 'audio') || !assetId) continue
     counts[kind]++
-    if (!indexes[kind].has(value.assetId)) indexes[kind].set(value.assetId, counts[kind])
+    if (!indexes[kind].has(assetId)) indexes[kind].set(assetId, counts[kind])
   }
   return {
     index: (kind: ReferenceMediaKind, assetId: string) => indexes[kind].get(assetId),
@@ -89,26 +84,11 @@ export function referenceMediaNumbering(style: ReferenceLabelStyle, values: read
   }
 }
 
-/**
- * 一批送入模型的参考素材的编号表：资产 → 编号与写法。
- * 编号顺序就是最终提示词里的编号顺序，面板顶部列表与正文徽标都用它。
- */
-export function referenceNumbering(
-  style: ReferenceLabelStyle,
-  images: readonly PortValue[],
-): { index(assetId: string): number | undefined; label(assetId: string): string | undefined } {
-  const indexes = new Map<string, number>()
-  let count = 0
-  for (const value of images) {
-    if (value.type !== 'image' || !('assetId' in value)) continue
-    count++
-    if (!indexes.has(value.assetId)) indexes.set(value.assetId, count)
-  }
+/** Look up image numbers and prompt labels in model input order. */
+export function referenceNumbering(style: ReferenceLabelStyle, images: readonly AssetRef[]) {
+  const numbering = referenceMediaNumbering(style, images)
   return {
-    index: (assetId) => indexes.get(assetId),
-    label: (assetId) => {
-      const index = indexes.get(assetId)
-      return index === undefined ? undefined : referenceLabel(style, index)
-    },
+    index: (assetId: string) => numbering.index('image', assetId),
+    label: (assetId: string) => numbering.label('image', assetId),
   }
 }

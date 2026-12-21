@@ -18,11 +18,11 @@ import { validateOptions } from './options'
 import {
   ProviderError,
   defineAdapter,
+  stripModelChannel,
   resolveModel,
   type AdapterContext,
   type AdapterRequest,
   type CapabilityInput,
-  type ChannelRef,
   type ModelDeclaration,
   type ModelLimits,
   type PlatformAdapter,
@@ -127,37 +127,6 @@ function runAudio(
 }
 
 /**
- * 解析引用到目标渠道的渠道内 ID。
- *
- * 同一个模型在两条渠道各有各的 ID（按量渠道在模型列表页、套餐渠道在套餐
- * 模型目录页），所以按量 ID 与套餐 ID 都能定位到同一条声明；发出去的一律是
- * 目标渠道的 ID。这张对照表从声明派生，不再单独维护一份手写映射。
- *
- * 声明里有这个模型、但它不在目标渠道时直接报错：这种请求发出去也是白花
- * 额度（计费请求前失败）。找不到声明的自定义 ID 照旧透传。
- */
-function resolveForPlane(
-  ref: string,
-  plane: Plane,
-  models: ModelDeclaration[],
-): { declaration: ModelDeclaration; channel: ChannelRef } | null {
-  const channel = planeChannel(plane)
-  const colon = ref.indexOf(':')
-  const raw = colon >= 0 ? ref.slice(colon + 1) : ref
-  const found = resolveModel(models, ref)
-  const declaration =
-    found?.declaration ??
-    models.find((item) =>
-      item.channels.some((entry) => entry.id === raw || entry.legacyIds?.includes(raw)),
-    )
-  if (!declaration) return null
-  const entry = declaration.channels.find((item) => item.channel === channel)
-  if (!entry)
-    throw new ProviderError('invalid_input', `所选模型不在 ${channel} 渠道：${declaration.id}`)
-  return { declaration, channel: entry }
-}
-
-/**
  * 一次引用解析的结果。
  *
  * `model` 是请求体里用的模型名（渠道内 ID；自定义槽为设置里的 Endpoint ID）；
@@ -169,19 +138,26 @@ interface ResolvedModel {
   limits: ModelLimits
 }
 
-/** Resolve `渠道:渠道内ID` / canonical id / alias to the platform wire id. */
+/** 按量和套餐的 ID 都能定位声明。只发送目标渠道的 ID，跨渠道不可用时在提交前拒绝。 */
 function resolveModelForPlane(
   ref: string,
   plane: Plane,
   models: ModelDeclaration[],
   ctx: AdapterContext,
 ): ResolvedModel {
-  const colon = ref.indexOf(':')
-  const raw = colon >= 0 ? ref.slice(colon + 1) : ref
-  const found = resolveForPlane(ref, plane, models)
-  if (!found) return { model: raw, limits: {} }
-  const slot = CUSTOM_SLOTS[found.declaration.id]
-  let model = found.channel.id
+  const raw = stripModelChannel(ref, channels)
+  const declaration =
+    resolveModel(models, ref)?.declaration ??
+    models.find((item) =>
+      item.channels.some((entry) => entry.id === raw || entry.legacyIds?.includes(raw)),
+    )
+  if (!declaration) return { model: raw, limits: {} }
+  const channel = planeChannel(plane)
+  const entry = declaration.channels.find((item) => item.channel === channel)
+  if (!entry)
+    throw new ProviderError('invalid_input', `所选模型不在 ${channel} 渠道：${declaration.id}`)
+  const slot = CUSTOM_SLOTS[declaration.id]
+  let model = entry.id
   if (slot) {
     // 占位模型不能当模型名发出去：必须换成设置里的 Endpoint ID
     const configured = ctx.settings ? ctx.settings[slot.setting] : ctx.secret(slot.secret)
@@ -191,8 +167,8 @@ function resolveModelForPlane(
   }
   return {
     model,
-    declaration: found.declaration,
-    limits: { ...found.declaration.limits, ...found.channel.limits },
+    declaration,
+    limits: { ...declaration.limits, ...entry.limits },
   }
 }
 
@@ -331,7 +307,7 @@ async function submit(
 
 /**
  * 套餐模型目录 → 宿主可用的远端模型：
- * 套餐 ID 换回声明里的按量 ID（画布节点换平台不用改模型参数），
+ * 套餐 ID 换回声明里的按量 ID（调用方切换渠道时可复用模型 ID），
  * 嵌入 / 识别模型过滤掉，其余文本模型标成仅内置 Agent 可用。
  */
 function planRemoteModels(entries: RemoteModel[], models: ModelDeclaration[]): RemoteModel[] {

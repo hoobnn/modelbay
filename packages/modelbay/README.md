@@ -18,6 +18,13 @@ pnpm add modelbay zod
 
 `zod` is a peer dependency. Reuse a compatible version if your project already has it.
 
+## Migrating from 0.8.x
+
+Use `PlatformAdapter` and `AdapterContext` for integrations. Canvas, timeline
+and plugin types now belong to the host. `parseModelRef` returns `channel`
+and `model`. See the [migration guide](https://github.com/hoobnn/modelbay/blob/main/docs/migration.md)
+for the removed exports, asset inputs and video option changes.
+
 ## Quick start
 
 Set `ARK_API_KEY` for this Ark example. The SDK polls asynchronous jobs for you.

@@ -11,6 +11,7 @@ import {
   mediaRequirementProblems,
   ProviderError,
   resolveModel,
+  stripModelChannel,
   selectDefaultModel,
   toBase64,
   toModelInfo,
@@ -758,7 +759,7 @@ export function createBailianAdapter(
     docsUrl: options.docsUrl ?? 'https://help.aliyun.com/zh/model-studio/',
 
     async submit(raw: AdapterRequest, ctx: AdapterContext): Promise<SubmitResult> {
-      const bare = raw.model.startsWith('bailian:') ? raw.model.slice('bailian:'.length) : raw.model
+      const bare = stripModelChannel(raw.model, ['bailian'])
       const match = resolveModel(models, bare)
       const id = match?.channel.id ?? bare
       const request = {

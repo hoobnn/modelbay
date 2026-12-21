@@ -27,6 +27,28 @@ const videoRequest = {
 }
 
 describe('按客户端替换执行器，保留平台适配器和任务生命周期', () => {
+  it('自定义模型 ID 中的版本标签穿过 SDK 和兼容适配器后仍完整', async () => {
+    const chat = vi.fn<NonNullable<ModelExecutor['chat']>>(async () => ({
+      state: 'succeeded',
+      outputs: [],
+    }))
+    const client = createModelbay({
+      secrets: {
+        OPENAI_COMPATIBLE_API_KEY: 'fixture',
+        OPENAI_COMPATIBLE_BASE_URL: 'https://example.test/v1',
+      },
+      executor: { chat },
+    })
+    await client.generate({
+      capability: 'text.chat',
+      model: 'openai-compatible:team/my-model:v2',
+      input: { messages: [{ role: 'user', content: 'hi' }] },
+    })
+    expect(chat).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ model: 'team/my-model:v2' }),
+    )
+  })
+
   it('并发客户端使用各自的实现，单独替换对话仍可用默认生图', async () => {
     const chat =
       (text: string): ModelExecutor['chat'] =>

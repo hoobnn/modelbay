@@ -6,14 +6,11 @@ import {
   referenceMediaNumbering,
   referenceNumbering,
 } from './reference-tokens'
-import type { PortValue } from './ports'
+import type { AssetRef } from './assets'
 
-const image = (assetId: string): PortValue => ({ type: 'image', assetId, kind: 'image' })
-const video = (assetId: string): PortValue => ({ type: 'video', assetId, kind: 'video' })
-const audio = (assetId: string): PortValue => ({ type: 'audio', assetId, kind: 'audio' })
-const text = (t: string): PortValue => ({ type: 'text', text: t })
-const json = (): PortValue => ({ type: 'json', value: 1 })
-const noAssetId = { type: 'image', kind: 'image' } as unknown as PortValue
+const image = (assetId: string): AssetRef => ({ assetId, kind: 'image' })
+const video = (assetId: string): AssetRef => ({ assetId, kind: 'video' })
+const audio = (assetId: string): AssetRef => ({ assetId, kind: 'audio' })
 
 describe('referenceLabelStyle', () => {
   it('图片生成用 image，MiniMax 视频用 minimax-video，其余用 video', () => {
@@ -70,9 +67,8 @@ describe('referenceMediaNumbering', () => {
       audio('D'),
       image('B'),
       image('A'),
-      text('hi'),
-      json(),
-      noAssetId,
+      { kind: 'file', assetId: 'x' },
+      image(''),
     ])
     expect(numbering.index('image', 'A')).toBe(1)
     expect(numbering.label('image', 'A')).toBe('@image1')
@@ -80,6 +76,7 @@ describe('referenceMediaNumbering', () => {
     expect(numbering.label('image', 'B')).toBe('@image2')
     expect(numbering.label('video', 'V')).toBe('@video1')
     expect(numbering.label('audio', 'D')).toBe('@audio1')
+    expect(numbering.index('image', '')).toBeUndefined()
     expect(numbering.index('image', 'missing')).toBeUndefined()
     expect(numbering.label('video', 'missing')).toBeUndefined()
   })
@@ -104,9 +101,9 @@ describe('referenceNumbering', () => {
       image('A'),
       image('B'),
       image('A'),
-      text('hi'),
+      { kind: 'file', assetId: 'x' },
       video('V'),
-      noAssetId,
+      image(''),
     ])
     expect(numbering.index('A')).toBe(1)
     expect(numbering.label('A')).toBe('图1')

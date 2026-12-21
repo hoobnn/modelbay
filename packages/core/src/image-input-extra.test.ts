@@ -1,30 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test'
-import { imageLimits, imageModelProblem, selectedImageOptions } from './image-input'
+import { imageLimits, imageModelProblem } from './image-input'
 import type { ModelInfo, ModelLimits } from './provider'
 
 const base: ModelInfo = { id: 'm', title: '示例图片', capabilities: ['image.generate'] }
-
-describe('selectedImageOptions', () => {
-  it('取出 options[model] 里该模型隔离保存的参数对象', () => {
-    const params = {
-      model: 'volc/ark:seedream',
-      options: {
-        'volc/ark:seedream': { resolution: '2K' },
-        other: { resolution: '1K' },
-      },
-    }
-    expect(selectedImageOptions(params)).toEqual({ resolution: '2K' })
-  })
-
-  it('options 不是对象、缺 model 或取出的值不是对象时返回空对象', () => {
-    expect(selectedImageOptions({ model: 'x', options: 'nope' })).toEqual({})
-    expect(selectedImageOptions({ model: 'x', options: [1, 2] })).toEqual({})
-    expect(selectedImageOptions({ model: 'x' })).toEqual({})
-    expect(selectedImageOptions({ model: 'x', options: { x: 'text' } })).toEqual({})
-    expect(selectedImageOptions({ model: 'x', options: { x: null } })).toEqual({})
-    expect(selectedImageOptions({ model: 'x', options: { x: [1] } })).toEqual({})
-  })
-})
 
 describe('imageLimits 画幅收紧', () => {
   const limits = (): ModelLimits => ({

@@ -12,18 +12,6 @@ export interface ImageParams {
   options?: Record<string, unknown>
 }
 
-/** 节点按模型隔离保存的参数；不修改任何历史值。 */
-export function selectedImageOptions(params: Record<string, unknown>): Record<string, unknown> {
-  const options = params.options
-  const value =
-    options && typeof options === 'object' && !Array.isArray(options)
-      ? (options as Record<string, unknown>)[String(params.model)]
-      : undefined
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : {}
-}
-
 export function imageLimits(
   limits: ModelLimits = {},
   params: ImageParams = {},
@@ -235,7 +223,7 @@ const EXPANSION_LABELS = { top: '向上', bottom: '向下', left: '向左', righ
 
 /**
  * 图片精修（image.process）的范围预检：放大倍数、扩图各边比例。
- * 只看模型声明与节点参数，不读素材；返回第一条问题。
+ * 只看模型声明与请求参数，不读素材；返回第一条问题。
  */
 export function imageProcessProblem(
   model: ModelInfo,

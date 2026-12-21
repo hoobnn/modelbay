@@ -90,7 +90,7 @@ export interface ResponsesChatCall {
   label: string
   input: CapabilityInput<'text.chat'>
   messages: TransportMessages
-  /** 声明 `limits.temperature: false` 时不发送节点默认温度。 */
+  /** 声明 `limits.temperature: false` 时不发送宿主默认温度。 */
   temperatureDisabled?: boolean
   declaration?: ModelDeclaration
 }

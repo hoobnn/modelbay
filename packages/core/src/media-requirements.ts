@@ -28,7 +28,7 @@ export interface MediaCheckOptions {
   title: string
   /** 素材类别：参考图片 / 参考视频 / 参考音频 / 精修原图 */
   label: string
-  /** 素材名称（画布上的名字） */
+  /** 宿主提供的素材名称 */
   name?: string
   /**
    * 严格模式：尺寸、时长、编码等信息读不到时也算不满足（适配器提交前用）；

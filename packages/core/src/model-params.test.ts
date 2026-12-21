@@ -57,13 +57,11 @@ describe('时长按模型声明的范围校验', () => {
   })
 
   it('平台接管时长时按平台取值判，不按用户取值报', () => {
-    const ref = 'volc/ark:doubao-seedance-2-5-260628'
     expect(
-      modelParamsProblem(video, 'video.generate', {
-        model: ref,
+      modelParamsProblem({ ...video, id: 'doubao-seedance-2-5-260628' }, 'video.generate', {
         mode: 'text',
         duration: 30,
-        options: { [ref]: { adaptive_duration: true } },
+        extra: { adaptive_duration: true },
       }),
     ).toBeNull()
   })
@@ -79,8 +77,7 @@ describe('视频的画幅与张数按模型声明校验', () => {
 
   it('平台接管画幅时不按用户取值报', () => {
     expect(
-      modelParamsProblem(video, 'video.generate', {
-        model: 'minimax/api:MiniMax-H3',
+      modelParamsProblem({ ...video, id: 'MiniMax-H3' }, 'video.generate', {
         mode: 'image',
         duration: 5,
         aspectRatio: '4:3',

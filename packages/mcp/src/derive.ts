@@ -17,6 +17,7 @@ import {
   deriveModelParam,
   lifecycleNotice,
   modelLimitsText,
+  modelRef,
   selectDefaultModel,
   selectNativeModel,
   type ModelDeclaration,
@@ -158,7 +159,7 @@ export function deriveModelParameterPart(
     ? (selectNativeModel(models, nativeOp as never, channel) ??
       selectDefaultModel(scoped, cap, channel))
     : selectDefaultModel(models, cap, channel)
-  const defaultModel = selected ? `${selected.channel.channel}:${selected.channel.id}` : null
+  const defaultModel = selected ? modelRef(selected.channel.channel, selected.channel.id) : null
 
   const descriptionParts: (string | undefined)[] = [
     baseModel.description as string | undefined,
