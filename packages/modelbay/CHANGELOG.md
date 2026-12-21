@@ -1,5 +1,22 @@
 # modelbay
 
+## 0.9.0
+
+### Minor Changes
+
+- 1052a95: Remove the legacy plugin provider, canvas ports, and media composition APIs from the root export. Use `PlatformAdapter` and `AdapterContext` for provider integrations. Pass `AssetRef[]` to reference numbering and supply video options in `extra`.
+
+  `parseModelRef` now returns `{ channel, model }`. The SDK, CLI and MCP use billing channel prefixes and preserve custom model IDs containing version tags. See the [migration guide](https://github.com/hoobnn/modelbay/blob/main/docs/migration.md).
+
+### Patch Changes
+
+- 1c7313b: Honor the host socket factory for speech connections unless the call specifies its own. Finish pending and subsequent speech socket reads when the peer closes the connection. Close the socket if the realtime session handshake fails. Redact credentials in OpenAI chat error codes as well as messages.
+- 164ca9f: Load the default executor on demand and allow per-operation overrides through `createModelbay`, `createAdapterContext` and MCP `startServer`. Export `createCliDeps` for custom CLI hosts. Model listing and tool discovery work without loading AI SDK modules.
+
+  Use the Vercel AI SDK for MiniMax chat, OpenAI and Seedream image generation, standard Bailian text embeddings, and supported Seedance and Wan video submissions. Keep subscription routing and task recovery on the original channel. Handle SDK warnings per call and reject truncated streams that contain a literal `[DONE]` in their text.
+
+- b5b8d71: Reuse `pollJob` for SDK and MCP task queries. Release abort listeners after each wait, skip submissions when the signal is already aborted, and stop scheduling queries once the wait budget expires. An SDK timeout keeps the pending job in the configured store. MCP status checks with zero wait still perform one query.
+
 ## 0.8.5
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @modelbay/mcp
 
+## 0.9.0
+
+### Patch Changes
+
+- 164ca9f: Load the default executor on demand and allow per-operation overrides through `createModelbay`, `createAdapterContext` and MCP `startServer`. Export `createCliDeps` for custom CLI hosts. Model listing and tool discovery work without loading AI SDK modules.
+
+  Use the Vercel AI SDK for MiniMax chat, OpenAI and Seedream image generation, standard Bailian text embeddings, and supported Seedance and Wan video submissions. Keep subscription routing and task recovery on the original channel. Handle SDK warnings per call and reject truncated streams that contain a literal `[DONE]` in their text.
+
+- 6ec5444: Add `MODELBAY_MCP_SKILLS` to choose which Skills a connection publishes, or `none` to publish no Skills. Connecting several platforms no longer has to list the same Skill once per platform. Tools are unaffected.
+- b5b8d71: Reuse `pollJob` for SDK and MCP task queries. Release abort listeners after each wait, skip submissions when the signal is already aborted, and stop scheduling queries once the wait budget expires. An SDK timeout keeps the pending job in the configured store. MCP status checks with zero wait still perform one query.
+- Updated dependencies [1c7313b]
+- Updated dependencies [164ca9f]
+- Updated dependencies [b5b8d71]
+- Updated dependencies [1052a95]
+  - modelbay@0.9.0
+
 ## 0.8.5
 
 ### Patch Changes
