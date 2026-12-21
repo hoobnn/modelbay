@@ -43,6 +43,13 @@ export default {
       clonePreprocess: true,
     },
   },
+  // 音色列表「旗舰音色」：https://help.aliyun.com/zh/model-studio/qwen-audio-tts-voice-list（2026-12-22 核对）
+  voices: [
+    { id: 'longanlingxin_v3.1', title: '龙安灵心', gender: 'female' },
+    { id: 'xunanchuan_v3.1', title: '许南川', gender: 'male' },
+    { id: 'longanhuan_v3.1', title: '龙安欢', gender: 'female' },
+    { id: 'longanfengyue_v3.1', title: '龙安风悦', gender: 'female' },
+  ],
   channels: [
     {
       channel: 'bailian',
