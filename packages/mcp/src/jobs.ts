@@ -7,7 +7,7 @@
  */
 import { mkdir, stat, writeFile } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
-import { ProviderError } from 'modelbay'
+import { pollJob, ProviderError } from 'modelbay'
 import type {
   AdapterContext,
   PlatformAdapter,
@@ -73,21 +73,6 @@ export function waitSeconds(args: Record<string, unknown>): number {
   return Math.min(value, MAX_WAIT_SECONDS)
 }
 
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((done, fail) => {
-    const onAbort = () => {
-      clearTimeout(timer)
-      fail(new ProviderError('cancelled', '已取消'))
-    }
-    // 正常到点也要摘掉监听：server 整个生命周期共用一个 signal，不摘会越积越多
-    const timer = setTimeout(() => {
-      signal.removeEventListener('abort', onAbort)
-      done()
-    }, ms)
-    signal.addEventListener('abort', onAbort, { once: true })
-  })
-}
-
 /** 轮询到结束或 `wait` 秒用完；`wait` 为 0 时只查一次。 */
 export async function pollUntil(
   adapter: PlatformAdapter,
@@ -95,15 +80,13 @@ export async function pollUntil(
   context: AdapterContext,
   wait: number,
 ): Promise<PollResult> {
-  if (!adapter.poll) throw new ProviderError('invalid_input', '该平台适配器不支持查询任务进度')
-  const deadline = Date.now() + wait * 1000
-  for (;;) {
-    const result = await adapter.poll(id, context)
-    if (result.state !== 'pending') return result
-    const remaining = deadline - Date.now()
-    if (remaining <= 0) return result
-    await sleep(Math.min(result.pollAfterMs ?? 5000, remaining), context.signal)
-  }
+  const poll = adapter.poll?.bind(adapter)
+  if (!poll) throw new ProviderError('invalid_input', '该平台适配器不支持查询任务进度')
+  return pollJob(() => poll(id, context), {
+    signal: context.signal,
+    maxWaitMs: wait * 1000,
+    fallbackDelayMs: 5000,
+  })
 }
 
 /** 提交后若是异步任务且给了 `wait`，接着轮询。 */

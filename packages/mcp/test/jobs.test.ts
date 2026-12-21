@@ -1,15 +1,15 @@
-import { mkdtempSync, readdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { createAdapterContext } from 'modelbay'
-import type { PlatformAdapter, ProviderOutput } from 'modelbay'
-import { describe, expect, it } from 'vite-plus/test'
+import { getEventListeners } from 'node:events'
+import { readdirSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
+import { fakeAdapter, fakeContext } from './fixtures'
+import type { ProviderOutput } from 'modelbay'
+import { describe, expect, it, vi } from 'vite-plus/test'
 import { deliver, pollUntil } from '../src/jobs'
 
 describe('deliver', () => {
   it('适配器给同名文件时也不互相覆盖，多次调用同样如此', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'modelbay-deliver-'))
-    const context = createAdapterContext({ secrets: {} })
+    const dir = testDirectory()
+    const context = fakeContext()
     const image = (byte: number): ProviderOutput => ({
       type: 'file',
       kind: 'image',
@@ -31,31 +31,22 @@ describe('deliver', () => {
 })
 
 describe('pollUntil', () => {
-  it('轮询间隔正常结束后摘掉 abort 监听，长期共用的 signal 不会越积越多', async () => {
-    const controller = new AbortController()
-    let added = 0
-    let removed = 0
-    const signal = controller.signal
-    const add = signal.addEventListener.bind(signal)
-    const remove = signal.removeEventListener.bind(signal)
-    signal.addEventListener = ((...args: Parameters<typeof add>) => {
-      added += 1
-      add(...args)
-    }) as typeof signal.addEventListener
-    signal.removeEventListener = ((...args: Parameters<typeof remove>) => {
-      removed += 1
-      remove(...args)
-    }) as typeof signal.removeEventListener
+  it('轮询间隔正常结束后不残留 abort 监听器', async () => {
+    const context = fakeContext()
     let calls = 0
-    const adapter = {
+    const { adapter } = fakeAdapter({
       poll: async () =>
-        ++calls < 3
-          ? { state: 'pending' as const, pollAfterMs: 1 }
-          : { state: 'succeeded' as const, outputs: [] },
-    } as unknown as PlatformAdapter
-    const context = createAdapterContext({ secrets: {}, signal })
+        ++calls < 3 ? { state: 'pending', pollAfterMs: 1 } : { state: 'succeeded', outputs: [] },
+    })
     expect((await pollUntil(adapter, 'job', context, 5)).state).toBe('succeeded')
-    expect(added).toBe(2)
-    expect(removed).toBe(added)
+    expect(getEventListeners(context.signal, 'abort')).toHaveLength(0)
+  })
+
+  it.each([0, 0.005])('等待 %s 秒不足下一轮时只查一次，保留最近进度', async (wait) => {
+    const pending = { state: 'pending' as const, pollAfterMs: 100, progress: 0.5 }
+    const poll = vi.fn(async () => pending)
+    const { adapter } = fakeAdapter({ poll })
+    expect(await pollUntil(adapter, 'job', fakeContext(), wait)).toEqual(pending)
+    expect(poll).toHaveBeenCalledTimes(1)
   })
 })

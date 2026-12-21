@@ -5,8 +5,8 @@
  * 编出来存在 `test/fixtures/ast-frames.json`，这里用 TypeScript 的解码器解，
  * 保证和官方协议一致。socket 是假的，不联网。
  */
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vite-plus/test'
 import { ProviderError } from '@modelbay/core'
@@ -93,7 +93,7 @@ describe('同传 protobuf 编解码', () => {
 
 describe('读本地音频', () => {
   it('裸 PCM 按 16kHz/16bit/单声道处理', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ast-'))
+    const dir = testDirectory()
     const path = join(dir, 'a.pcm')
     writeFileSync(path, Buffer.alloc(INTERPRETATION_CHUNK_BYTES, 1))
     const pcm = readPcm(path)
@@ -103,7 +103,7 @@ describe('读本地音频', () => {
     expect(pcm.data.length).toBe(INTERPRETATION_CHUNK_BYTES)
   })
   it('WAV 会剥掉容器头', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ast-'))
+    const dir = testDirectory()
     const path = join(dir, 'a.wav')
     const header = Buffer.alloc(44)
     header.write('RIFF', 0, 'ascii')
@@ -125,7 +125,7 @@ describe('读本地音频', () => {
     expect(pcm.data.length).toBe(8)
   })
   it('不认识的格式直接拒绝', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'ast-'))
+    const dir = testDirectory()
     const path = join(dir, 'a.mp3')
     writeFileSync(path, Buffer.alloc(4))
     expect(() => readPcm(path)).toThrow(ProviderError)
@@ -161,7 +161,7 @@ describe('同传会话（假 socket，不联网）', () => {
   }
 
   function writePcm(bytes: number): string {
-    const dir = mkdtempSync(join(tmpdir(), 'ast-'))
+    const dir = testDirectory()
     const path = join(dir, 'a.pcm')
     writeFileSync(path, Buffer.alloc(bytes, 3))
     return path

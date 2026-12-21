@@ -1,5 +1,5 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { testDirectory } from '../../test/temp'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vite-plus/test'
 import {
@@ -35,40 +35,32 @@ describe('上游文档快照', () => {
   })
 
   it('分别保存文件名相似的来源，并可重放原始抓取失败', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'modelbay-capture-'))
-    try {
-      const pages: CapturedPage[] = [
-        { entry: { url: 'https://example.com/v4.1', role: 'reference' }, markdown: '# dot' },
-        { entry: { url: 'https://example.com/v4-1', role: 'reference' }, markdown: '# dash' },
-        {
-          entry: { url: 'https://example.com/missing', role: 'list', channel: 'c' },
-          error: '超时',
-        },
-      ]
-      writeCapture(directory, pages)
-      expect(readCapture(directory)).toEqual(pages)
-      const next = [pages[0]!]
-      writeCapture(directory, next)
-      expect(readCapture(directory)).toEqual(next)
-    } finally {
-      rmSync(directory, { recursive: true, force: true })
-    }
+    const directory = testDirectory()
+    const pages: CapturedPage[] = [
+      { entry: { url: 'https://example.com/v4.1', role: 'reference' }, markdown: '# dot' },
+      { entry: { url: 'https://example.com/v4-1', role: 'reference' }, markdown: '# dash' },
+      {
+        entry: { url: 'https://example.com/missing', role: 'list', channel: 'c' },
+        error: '超时',
+      },
+    ]
+    writeCapture(directory, pages)
+    expect(readCapture(directory)).toEqual(pages)
+    const next = [pages[0]!]
+    writeCapture(directory, next)
+    expect(readCapture(directory)).toEqual(next)
   })
 
   it('用旧索引读正文，无法取得正文时记录失败', () => {
-    const directory = mkdtempSync(join(tmpdir(), 'modelbay-capture-'))
-    try {
-      const list: PageEntry = { url: 'https://example.com/list', role: 'list', channel: 'c' }
-      const reference: PageEntry = { url: 'https://example.com/ref', role: 'reference' }
-      mkdirSync(join(directory, 'pages'))
-      writeFileSync(join(directory, 'pages', 'example-com-list.md'), '# list')
-      writeFileSync(join(directory, 'pages.json'), JSON.stringify([list, reference]))
-      expect(readCapture(directory)).toMatchObject([
-        { entry: list, markdown: '# list' },
-        { entry: reference, error: expect.any(String) },
-      ])
-    } finally {
-      rmSync(directory, { recursive: true, force: true })
-    }
+    const directory = testDirectory()
+    const list: PageEntry = { url: 'https://example.com/list', role: 'list', channel: 'c' }
+    const reference: PageEntry = { url: 'https://example.com/ref', role: 'reference' }
+    mkdirSync(join(directory, 'pages'))
+    writeFileSync(join(directory, 'pages', 'example-com-list.md'), '# list')
+    writeFileSync(join(directory, 'pages.json'), JSON.stringify([list, reference]))
+    expect(readCapture(directory)).toMatchObject([
+      { entry: list, markdown: '# list' },
+      { entry: reference, error: expect.any(String) },
+    ])
   })
 })

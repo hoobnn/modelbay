@@ -13,8 +13,8 @@ import {
 } from '../src/node/asr'
 import { readPcm } from '../src/node/pcm'
 import { fakeContext } from './helpers'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 
 /** Build a valid type-9 response frame (gzip payload, final flag set). */
@@ -67,7 +67,7 @@ function frameSequence(frame: Uint8Array): number {
 
 /** 写一个 WAV 文件，返回路径。 */
 function writeWav(ms: number, rate = 16000, channel = 1): string {
-  const dir = mkdtempSync(join(tmpdir(), 'modelbay-asr-'))
+  const dir = testDirectory()
   const path = join(dir, 'audio.wav')
   const samples = (rate * ms) / 1000
   const data = Buffer.alloc(samples * channel * 2)

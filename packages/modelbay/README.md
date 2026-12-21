@@ -96,6 +96,7 @@ the original channel. Errors never trigger a second implementation or channel.
 | `defaultAdapters(platforms?)`                                     | Runtime-agnostic adapters of every registered platform                 |
 | `PLATFORMS`, `findPlatform(key)`                                  | Platform registry (`PlatformDescriptor` per platform)                  |
 | `Modelbay.generate(request)`                                      | Submit and poll for a `JobOutcome` with typed outputs                  |
+| `pollJob(poll, { maxWaitMs, signal? })`                           | Query an existing job until it finishes or the wait budget expires     |
 | `Modelbay.native({ model, op, params, signal? })`                 | Run a model-declared operation and return its provider-specific result |
 | `Modelbay.registry`                                               | `ModelRegistry` (`all`, `resolve`, `defaultFor`, `list`, ...)          |
 | `Modelbay.capabilities()`                                         | Deduplicated normalized capabilities                                   |
@@ -104,6 +105,11 @@ the original channel. Errors never trigger a second implementation or channel.
 
 Everything exported by `@modelbay/core` is re-exported here as well, so a
 consumer can import the SDK and core types from `modelbay`.
+
+`pollJob` calls your query function immediately unless you set `initialDelayMs`.
+With `maxWaitMs: 0` the default is a single status check. When the wait budget runs
+out, it returns the latest pending result. Pass the signal to your query function
+as well to cancel a request already in flight.
 
 `registry.all()` lists a shared declaration once, including all of its channel IDs.
 Use `registry.list('text.chat', 'ark-plan')` to filter by capability and channel.
