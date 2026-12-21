@@ -14,22 +14,6 @@ import type { ProviderOutput } from './provider'
 
 const textOutput: ProviderOutput = { type: 'text', text: 'done' }
 
-interface CaughtError {
-  code?: string
-  message?: string
-  retryable?: boolean
-  name?: string
-}
-
-const catchError = async (p: Promise<unknown>): Promise<unknown> => {
-  try {
-    await p
-  } catch (err) {
-    return err
-  }
-  throw new Error('预期 runJob 抛错但没有')
-}
-
 const hooks = () => ({ onUsage: vi.fn(), onProgress: vi.fn(), onLog: vi.fn() })
 
 describe('emitUsage / emitProgress', () => {
@@ -176,14 +160,13 @@ describe('runJob', () => {
   })
 
   it('异步但没有实现 poll 时抛 unavailable', async () => {
-    const err = (await catchError(
+    await expect(
       runJob({
         submit: async () => ({ state: 'pending' as const, remoteId: 'r1' }),
         platform: 'p',
         capability: 'c',
       }),
-    )) as CaughtError
-    expect(err.code).toBe('unavailable')
+    ).rejects.toMatchObject({ code: 'unavailable' })
   })
 
   it('pending → poll → succeeded：保存记录并上报', async () => {
@@ -276,7 +259,7 @@ describe('runJob', () => {
       state: 'failed' as const,
       error: { code: 'content_policy' as const, message: 'blocked', retryable: false },
     }))
-    const err = (await catchError(
+    await expect(
       runJob({
         submit: async () => ({ state: 'pending' as const, remoteId: 'r1', pollAfterMs: 0 }),
         poll,
@@ -285,10 +268,7 @@ describe('runJob', () => {
         hooks: h,
         store,
       }),
-    )) as CaughtError
-    expect(err.code).toBe('content_policy')
-    expect(err.message).toBe('blocked')
-    expect(err.retryable).toBe(false)
+    ).rejects.toMatchObject({ code: 'content_policy', message: 'blocked', retryable: false })
     expect(store.list()[0]).toMatchObject({ state: 'failed', error: 'blocked' })
     expect(h.onProgress).toHaveBeenCalledWith({ platform: 'p', remoteId: 'r1', state: 'failed' })
   })
@@ -298,46 +278,39 @@ describe('runJob', () => {
       state: 'failed' as const,
       error: { code: 'rate_limit' as const, message: 'slow down' },
     }))
-    const err = (await catchError(
+    await expect(
       runJob({
         submit: async () => ({ state: 'pending' as const, remoteId: 'r1', pollAfterMs: 0 }),
         poll,
         platform: 'p',
         capability: 'c',
       }),
-    )) as CaughtError
-    expect(err.code).toBe('rate_limit')
-    expect(err.retryable).toBe(true)
+    ).rejects.toMatchObject({ code: 'rate_limit', retryable: true })
   })
 
-  it('超过 maxWaitMs 抛 timeout', async () => {
-    const poll = vi.fn(async () => ({ state: 'pending' as const }))
-    const err = (await catchError(
+  it.each([-1, 5])('等待上限为 %i ms 时不再发起过期查询，保留任务 ID', async (maxWaitMs) => {
+    const store = new InMemoryJobStore()
+    const poll = vi.fn(async () => ({ state: 'succeeded' as const, outputs: [] }))
+    await expect(
       runJob({
-        submit: async () => ({ state: 'pending' as const, remoteId: 'r1', pollAfterMs: 0 }),
+        submit: async () => ({ state: 'pending', remoteId: 'r1', pollAfterMs: 100 }),
         poll,
         platform: 'p',
         capability: 'c',
-        maxWaitMs: -1,
+        maxWaitMs,
+        store,
       }),
-    )) as CaughtError
-    expect(err.code).toBe('timeout')
+    ).rejects.toMatchObject({ code: 'timeout' })
     expect(poll).not.toHaveBeenCalled()
+    expect(store.list()).toMatchObject([{ remoteId: 'r1', state: 'pending' }])
   })
 
-  it('信号已中止时抛 cancelled', async () => {
-    const controller = new AbortController()
-    controller.abort()
-    const err = (await catchError(
-      runJob({
-        submit: async () => ({ state: 'pending' as const, remoteId: 'r1', pollAfterMs: 0 }),
-        poll: async () => ({ state: 'succeeded' as const, outputs: [] }),
-        platform: 'p',
-        capability: 'c',
-        signal: controller.signal,
-      }),
-    )) as CaughtError
-    expect(err.code).toBe('cancelled')
+  it('信号已中止时不提交任务', async () => {
+    const submit = vi.fn(async () => ({ state: 'succeeded' as const, outputs: [] }))
+    await expect(
+      runJob({ submit, platform: 'p', capability: 'c', signal: AbortSignal.abort() }),
+    ).rejects.toMatchObject({ code: 'cancelled' })
+    expect(submit).not.toHaveBeenCalled()
   })
 
   it('等待期间中止信号会取消 delay（覆盖缺省等待 1000ms）', async () => {
@@ -351,8 +324,7 @@ describe('runJob', () => {
       signal: controller.signal,
     })
     setTimeout(() => controller.abort(), 5)
-    const err = (await catchError(running)) as CaughtError
-    expect(err.code).toBe('cancelled')
+    await expect(running).rejects.toMatchObject({ code: 'cancelled' })
     expect(poll).not.toHaveBeenCalled()
   })
 })

@@ -6,8 +6,8 @@
  */
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vite-plus/test'
@@ -45,7 +45,7 @@ interface SmokeResult {
 }
 
 async function runSmoke(framing: Framing, requests: JsonRpcRequest[]): Promise<SmokeResult> {
-  const dir = mkdtempSync(join(tmpdir(), 'modelbay-mcp-smoke-'))
+  const dir = testDirectory()
   const payloadFile = join(dir, 'payload.json')
   writeFileSync(
     payloadFile,
@@ -88,7 +88,6 @@ async function runSmoke(framing: Framing, requests: JsonRpcRequest[]): Promise<S
   } finally {
     child.stdin.end()
     child.kill()
-    rmSync(dir, { recursive: true, force: true })
   }
   return { responses, stderr }
 }

@@ -3,8 +3,8 @@
  * 断言每个已映射的工具参数都进了上游请求，改走 native 的工具能真正执行。
  */
 import { recordedHandlers, type Captured } from './handlers'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vite-plus/test'
 import { generateTools } from '../src/generate'
@@ -146,7 +146,7 @@ describe('MCP MiniMax 参数进上游请求', () => {
   })
 
   it('generate_image：prompt_optimizer / parameters / subject_reference / n / aspect_ratio', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmx-'))
+    const dir = testDirectory()
     const face = join(dir, 'face.png')
     writeFileSync(face, new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]))
     const { handlers, captured } = setup(() =>
@@ -191,7 +191,7 @@ describe('MCP MiniMax 参数进上游请求', () => {
   })
 
   it('generate_image：MiniMax-H3-Image 的多张参考图、面积档与专属参数', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmx-'))
+    const dir = testDirectory()
     const a = join(dir, 'a.png')
     const b = join(dir, 'b.png')
     for (const file of [a, b])
@@ -245,7 +245,7 @@ describe('MCP MiniMax 参数进上游请求', () => {
   })
 
   it('generate_video：本地首帧经 assets 读取，缺宽高元数据也不拒绝', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmx-'))
+    const dir = testDirectory()
     const frame = join(dir, 'frame.png')
     writeFileSync(frame, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]))
     const { handlers, captured } = setup((url) =>
@@ -344,7 +344,7 @@ describe('MCP MiniMax native 工具', () => {
   })
 
   it('upload_file：本地文件走 multipart，purpose 生效', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmx-'))
+    const dir = testDirectory()
     const file = join(dir, 'a.png')
     writeFileSync(file, new Uint8Array([137, 80, 78, 71]))
     const { handlers, captured } = setup(() => json({ ...ok, file: { file_id: 42 } }))
@@ -360,7 +360,7 @@ describe('MCP MiniMax native 工具', () => {
   })
 
   it('clone_voice：改走 voice-clone，先上传样本再复刻，试听 text 与 model 生效', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'mmx-'))
+    const dir = testDirectory()
     const file = join(dir, 'sample.wav')
     writeFileSync(file, new Uint8Array([82, 73, 70, 70]))
     const { handlers, captured } = setup((url) =>

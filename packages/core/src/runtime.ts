@@ -88,18 +88,58 @@ export interface JobOutcome {
   remoteId?: string
 }
 
+const DEFAULT_POLL_DELAY_MS = 1000
+
+function checkCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new ProviderError('cancelled', '任务已取消')
+}
+
 function delay(ms: number, signal?: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, Math.max(0, ms))
-    signal?.addEventListener(
-      'abort',
-      () => {
-        clearTimeout(timer)
-        reject(new ProviderError('cancelled', '任务已取消'))
-      },
-      { once: true },
-    )
+  return new Promise((resolve) => {
+    const timer = setTimeout(finish, Math.max(0, ms))
+    function finish() {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', finish)
+      resolve()
+    }
+    signal?.addEventListener('abort', finish, { once: true })
   })
+}
+
+/**
+ * Poll an existing job without resubmitting it. Unless an initial delay is given,
+ * query once immediately, even with a zero budget. Return the latest pending
+ * result when the next query would start at or after the deadline.
+ */
+export async function pollJob(
+  poll: () => Promise<PollResult>,
+  options: {
+    maxWaitMs: number
+    signal?: AbortSignal
+    initialDelayMs?: number
+    /** Use this delay when a response omits its hint. Defaults to the previous delay or 1 s. */
+    fallbackDelayMs?: number
+    onPending?: (result: Extract<PollResult, { state: 'pending' }>) => void
+  },
+): Promise<PollResult> {
+  const { signal } = options
+  const deadline = Date.now() + options.maxWaitMs
+  let wait = options.initialDelayMs
+  let result: PollResult = { state: 'pending' }
+  for (;;) {
+    checkCancelled(signal)
+    if (wait !== undefined) {
+      const remaining = deadline - Date.now()
+      if (!(remaining > 0)) return result
+      await delay(Math.min(wait, remaining), signal)
+      checkCancelled(signal)
+      if (wait >= remaining || Date.now() >= deadline) return result
+    }
+    result = await poll()
+    if (result.state !== 'pending') return result
+    options.onPending?.(result)
+    wait = result.pollAfterMs ?? options.fallbackDelayMs ?? wait ?? DEFAULT_POLL_DELAY_MS
+  }
 }
 
 /** 提交 + 轮询的完整生命周期：外部项目不用自己写轮询（G3） */
@@ -107,6 +147,7 @@ export async function runJob(options: RunJobOptions): Promise<JobOutcome> {
   const { submit, poll, hooks, store, signal, platform, capability } = options
   const maxWaitMs = options.maxWaitMs ?? 600_000
   const started = Date.now()
+  checkCancelled(signal)
   const submitted = await submit()
   emitProgress(hooks, { platform, state: 'submitted' })
 
@@ -129,44 +170,41 @@ export async function runJob(options: RunJobOptions): Promise<JobOutcome> {
   }
   await store?.save(record)
 
-  let wait = submitted.pollAfterMs ?? 1000
-  for (;;) {
-    if (signal?.aborted) throw new ProviderError('cancelled', '任务已取消')
-    if (Date.now() - started > maxWaitMs) {
-      throw new ProviderError('timeout', `任务超过 ${maxWaitMs}ms 仍未完成`)
-    }
-    await delay(wait, signal)
-    const result = await poll(submitted.remoteId)
-    if (result.state === 'pending') {
-      wait = result.pollAfterMs ?? wait
+  const result = await pollJob(() => poll(submitted.remoteId), {
+    signal,
+    maxWaitMs: maxWaitMs - (Date.now() - started),
+    initialDelayMs: submitted.pollAfterMs ?? DEFAULT_POLL_DELAY_MS,
+    onPending(pending) {
       emitProgress(hooks, {
         platform,
         remoteId: submitted.remoteId,
-        state: result.remote === 'running' ? 'running' : 'queued',
-        ...(result.progress === undefined ? {} : { progress: result.progress }),
+        state: pending.remote === 'running' ? 'running' : 'queued',
+        ...(pending.progress === undefined ? {} : { progress: pending.progress }),
       })
-      continue
-    }
-    if (result.state === 'failed') {
-      record.state = 'failed'
-      record.error = result.error.message
-      await store?.save(record)
-      emitProgress(hooks, { platform, remoteId: submitted.remoteId, state: 'failed' })
-      throw new ProviderError(result.error.code, result.error.message, {
-        retryable: result.error.retryable,
-      })
-    }
-    record.state = 'succeeded'
-    record.outputs = result.outputs
-    record.usage = result.usage
+    },
+  })
+  if (result.state === 'pending') {
+    throw new ProviderError('timeout', `任务超过 ${maxWaitMs}ms 仍未完成`)
+  }
+  if (result.state === 'failed') {
+    record.state = 'failed'
+    record.error = result.error.message
     await store?.save(record)
-    emitUsage(hooks, { ...result.usage, platform, capability })
-    emitProgress(hooks, { platform, remoteId: submitted.remoteId, state: 'succeeded' })
-    return {
-      outputs: result.outputs,
-      ...(result.usage ? { usage: result.usage } : {}),
-      remoteId: submitted.remoteId,
-    }
+    emitProgress(hooks, { platform, remoteId: submitted.remoteId, state: 'failed' })
+    throw new ProviderError(result.error.code, result.error.message, {
+      retryable: result.error.retryable,
+    })
+  }
+  record.state = 'succeeded'
+  record.outputs = result.outputs
+  record.usage = result.usage
+  await store?.save(record)
+  emitUsage(hooks, { ...result.usage, platform, capability })
+  emitProgress(hooks, { platform, remoteId: submitted.remoteId, state: 'succeeded' })
+  return {
+    outputs: result.outputs,
+    ...(result.usage ? { usage: result.usage } : {}),
+    remoteId: submitted.remoteId,
   }
 }
 

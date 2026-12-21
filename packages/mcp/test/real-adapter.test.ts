@@ -4,8 +4,8 @@
  * 这里断言 MCP 参数真的落到了上游请求体里，字节结果按 MCP 标准内容块返回。
  */
 import { recordedHandlers as handlersWith } from './handlers'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vite-plus/test'
 import { normalizeArguments } from '../src/arguments'
@@ -67,7 +67,7 @@ describe('MCP text_to_speech 经真实适配器', () => {
   })
 })
 
-const dir = mkdtempSync(join(tmpdir(), 'modelbay-mcp-'))
+const dir = testDirectory()
 const png = join(dir, 'frame.png')
 writeFileSync(png, Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]))
 

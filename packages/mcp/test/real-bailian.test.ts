@@ -3,8 +3,8 @@
  * 断言每个工具参数真的落到了上游请求体，重路由到 native 的工具走对了端点。
  */
 import { recordedHandlers } from './handlers'
-import { mkdtempSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vite-plus/test'
 
@@ -38,7 +38,7 @@ const chatSse = () =>
     { headers: { 'Content-Type': 'text/event-stream' } },
   )
 
-const dir = mkdtempSync(join(tmpdir(), 'modelbay-bailian-'))
+const dir = testDirectory()
 const wav = join(dir, 'a.wav')
 writeFileSync(wav, Uint8Array.from([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]))
 const png = join(dir, 'a.png')

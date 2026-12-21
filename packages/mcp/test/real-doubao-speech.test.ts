@@ -2,8 +2,8 @@
  * MCP → 真实豆包语音适配器（Node 版，注入 fetch，不联网）。
  * 断言每个声明的 MCP 参数都落到了上游请求里，重路由的工具走到对应的 native 操作。
  */
-import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readdirSync, writeFileSync } from 'node:fs'
+import { testDirectory } from '../../../test/temp'
 import { join } from 'node:path'
 import { createAdapterContext, readSecrets } from 'modelbay'
 import { describe, expect, it } from 'vite-plus/test'
@@ -56,7 +56,7 @@ async function setup(reply: (url: string) => Response = () => new Response('{}')
   return { handlers, captured, set }
 }
 
-const dir = mkdtempSync(join(tmpdir(), 'modelbay-doubao-'))
+const dir = testDirectory()
 const wav = join(dir, 'a.wav')
 writeFileSync(wav, Uint8Array.from([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4]))
 
@@ -334,7 +334,7 @@ describe('generate_podcast 音频输出', () => {
   it('给 out_dir 时把音频存成文件，out_dir 不进上游请求', async () => {
     const text = 'event: 361\ndata: {"data":"AQID"}\n\n'
     const { handlers, captured } = await setup(() => new Response(text))
-    const dir = mkdtempSync(join(tmpdir(), 'modelbay-podcast-'))
+    const dir = testDirectory()
     const res = await handlers.callTool('generate_podcast', { text: 'x', out_dir: dir })
     expect(readdirSync(dir)).toHaveLength(1)
     expect(res.content.some((block) => block.type === 'audio')).toBe(false)
