@@ -170,6 +170,16 @@ describe('generate_audio', () => {
     expect(captured[0]!.body.audio_config).toEqual({ format: 'wav', sample_rate: 48000 })
     expect(captured[0]!.body.text_prompt).toContain('雨声')
   })
+
+  it.each([
+    [{}, '仅生成音乐'],
+    [{ kind: 'music' }, '仅生成音乐'],
+    [{ kind: 'sfx' }, '仅生成音效'],
+  ])('kind 决定生成音乐还是音效 %j', async (options, lead) => {
+    const { handlers, captured } = await setup(audioStream)
+    await handlers.callTool('generate_audio', { prompt: '雷雨', ...options })
+    expect(captured[0]!.body.text_prompt).toContain(lead)
+  })
 })
 
 describe('speech_to_text', () => {

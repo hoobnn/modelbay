@@ -66,6 +66,11 @@ export interface ToolSpec {
    * 通用换算（messages、素材、`wait`、`out_dir` 等）在之后由 `@modelbay/mcp` 处理。
    */
   mapArguments?(args: Record<string, unknown>, context: { model: string }): Record<string, unknown>
+  /**
+   * 一个工具按参数对应多种能力时（如音乐 / 音效），参数名与「取值 → 能力」的映射。
+   * 该参数只用于路由，不传给适配器；没传或取值不在表里时用 `capability`。
+   */
+  capabilityBy?: { param: string; values: Readonly<Record<string, string>> }
 }
 
 /** 一个平台的完整自描述。 */

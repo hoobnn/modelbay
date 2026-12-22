@@ -498,6 +498,26 @@ describe('bailian 转售模型', () => {
     expect(video.captured[0]!.body.input).toMatchObject({ element_list: [{ element_id: 7 }] })
   })
 
+  it('所选模型没有声明的专属参数直接报错，不静默丢掉', async () => {
+    const { handlers, captured } = handlersWith(task)
+    const args = {
+      model: 'bailian:kling/kling-v4-video-generation',
+      prompt: '海上日落',
+      resolution: '4K',
+    }
+    await expect(
+      handlers.callTool('generate_video', { ...args, dynamic_range: 'hdr' }),
+    ).rejects.toThrow(/dynamic_range.*happywan-prime/)
+    expect(captured).toHaveLength(0)
+    // 关闭状态和空值等于没有要求
+    await handlers.callTool('generate_video', {
+      ...args,
+      return_last_frame: false,
+      dynamic_range: null,
+    })
+    expect(captured).toHaveLength(1)
+  })
+
   it('generate_video：编辑任务和官方主体从 parameters 传入', async () => {
     const { captured, error } = await call(
       'generate_video',

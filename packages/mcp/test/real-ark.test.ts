@@ -304,7 +304,7 @@ describe('MCP 方舟工具经真实适配器', () => {
       fast: true,
     })
     expect(captured[0]!.body).toMatchObject({
-      size: expect.stringMatching(/^\d+x\d+$/),
+      size: '1K',
       output_format: 'png',
       watermark: true,
       optimize_prompt_options: { mode: 'fast' },
@@ -337,6 +337,21 @@ describe('MCP 方舟工具经真实适配器', () => {
       }),
     ).rejects.toThrow(/layer_decomposition_options/)
     expect(captured).toHaveLength(0)
+  })
+
+  it.each([
+    [{ size: '2K' }, '2K'],
+    [{}, '2K'],
+    [{ size: '2K', aspect_ratio: '9:16' }, '1536x2720'],
+    [{ size: '1536x1024', aspect_ratio: '9:16' }, '1536x1024'],
+  ])('generate_image：没选画幅时比例交给模型，不固定成正方形 %j', async (options, size) => {
+    const { handlers, captured } = handlersWith(imageJson)
+    await handlers.callTool('generate_image', {
+      model: 'ark:doubao-seedream-5-5-261028',
+      prompt: '竖版 9:16 海报',
+      ...options,
+    })
+    expect(captured[0]!.body.size).toBe(size)
   })
 
   it('generate_image：宽x高像素原样作为 size', async () => {

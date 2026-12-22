@@ -13,7 +13,7 @@
 
 工具定义里不出现模型 ID、上下限数值、默认值或生命周期字符串。改一份声明，MCP 的 schema 和说明就跟着变，`packages/mcp/test/declaration-driven.test.ts` 在内存里改声明并断言生成结果随之变化。
 
-`modelParams` 写明哪些参数随模型变化（`duration`、`resolution`、`aspectRatio`、`count`、`seed`、`speed`、`promptLength`、`references`），由 core 的 `deriveModelParam()` 从 `ModelLimits` / `MediaRequirements` 翻译成 JSON Schema 约束。声明 `optionsSchema` 里的上下限和默认值只增不覆盖地并入。
+`modelParams` 写明哪些参数随模型变化（`duration`、`resolution`、`aspectRatio`、`count`、`seed`、`speed`、`promptLength`、`references`），由 core 的 `deriveModelParam()` 从 `ModelLimits` / `MediaRequirements` 翻译成 JSON Schema 约束。声明 `optionsSchema` 里的上下限和默认值只增不覆盖地并入。这样并入的参数只有部分模型支持，调用时按所选模型核对：没有声明的参数直接报错并列出支持它的模型，不静默丢掉；空值、`false` 和默认值放行。
 
 ## 工具清单与上下文
 
