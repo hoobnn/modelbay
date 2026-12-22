@@ -1,5 +1,13 @@
 # @modelbay/mcp
 
+## 0.10.1
+
+### Patch Changes
+
+- f00aca5: `find_models` without arguments now starts with the enabled platforms and their channels. Previously clients had to infer them from repeated searches.
+- Updated dependencies [f00aca5]
+  - modelbay@0.10.1
+
 ## 0.10.0
 
 ### Minor Changes
