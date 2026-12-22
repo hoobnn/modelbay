@@ -13,6 +13,7 @@ import { CHAT_FIELDS, mapToolExtras, nullable, nullableArray, toolHelp } from '@
 export const openaiTools: ToolSpec[] = [
   {
     name: 'chat',
+    unified: { task: 'chat' },
     summary: '通过 Responses API 进行文本或看图对话。history 传历史消息，按 token 计费。',
     description:
       '调用 OpenAI 官方对话模型（Responses API）。history 用 Chat 消息格式，不含本轮 prompt，工具不保存对话；images 支持本地路径或 URL。\n' +
@@ -42,6 +43,7 @@ export const openaiTools: ToolSpec[] = [
   },
   {
     name: 'embed',
+    unified: { task: 'embed' },
     summary: '把文本列表转成向量，按输入 token 计费。',
     description:
       'OpenAI 文本向量化。texts 是非空文本列表，一次最多 2048 条，每条最多 8192 token。\n' +
@@ -64,6 +66,7 @@ export const openaiTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    unified: { task: 'image', params: { count: 'n' } },
     summary:
       '按张数和画质计费生成图片。传 images 编辑，previous_request_id 续编。加密状态按需返回，详见 get_tool_help。',
     description:

@@ -3,7 +3,7 @@ name: modelbay-voice
 description: 在 Modelbay 查询音色、用录音复刻音色、按描述设计音色，或为后续配音准备音色 ID 时使用。
 metadata:
   modelbay-entry-tools: clone_voice design_voice list_voices get_voice
-  modelbay-related-tools: upload_file text_to_speech get_tool_help list_declared_models
+  modelbay-related-tools: upload_file text_to_speech generate_speech find_models describe_model get_tool_help list_declared_models
 ---
 
 # 查询、复刻和设计音色

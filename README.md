@@ -7,7 +7,7 @@
 
 Modelbay is an open-source (MIT) TypeScript SDK, MCP server and CLI that give you one interface to Chinese and global AI model platforms: Volcengine Ark (Doubao, Seedream, Seedance), Alibaba Cloud Bailian / DashScope (Qwen, Wan), MiniMax, Doubao Speech, OpenAI and DeepSeek. It covers chat, image, video, speech and music generation, and handles async job polling for you.
 
-Install the SDK with `npm i modelbay zod`, or add an MCP server to Claude Code, Codex, Cursor or Claude Desktop with `npx -y @modelbay/mcp ark`. Packages are on npm as [`modelbay`](https://www.npmjs.com/package/modelbay), `@modelbay/mcp` and `@modelbay/cli`. Design decisions live in [`docs/decisions/`](docs/decisions/).
+Install the SDK with `npm i modelbay zod`, or add an MCP server to Claude Code, Codex, Cursor or Claude Desktop with `npx -y @modelbay/mcp`. Packages are on npm as [`modelbay`](https://www.npmjs.com/package/modelbay), `@modelbay/mcp` and `@modelbay/cli`. Design decisions live in [`docs/decisions/`](docs/decisions/).
 
 Modelbay loads the [Vercel AI SDK](https://ai-sdk.dev/docs) on demand for standard chat,
 tool calls, structured output and supported image and video requests. It adds
@@ -32,7 +32,7 @@ Three packages are published to npm:
 | Package         | Role                                                                      |
 | --------------- | ------------------------------------------------------------------------- |
 | `modelbay`      | The SDK: core API, `createModelbay()`, platform registry, `modelbay/node` |
-| `@modelbay/mcp` | MCP tools and on-demand Skills through `modelbay-mcp <platform>`          |
+| `@modelbay/mcp` | MCP tools and on-demand Skills through `modelbay-mcp [platform]`          |
 | `@modelbay/cli` | CLI, command name `modelbay`                                              |
 
 Platform-specific exports live on subpaths of `modelbay`: `modelbay/ark`,
@@ -107,7 +107,7 @@ npx modelbay generate --capability image.generate --prompt "a cat" --model ark:d
 
 **What is Modelbay?** A TypeScript SDK, MCP server and CLI for Volcengine Ark, Alibaba Bailian, MiniMax, Doubao Speech, OpenAI and DeepSeek. One implementation serves all three entry points, driven by a single set of model declarations.
 
-**How do I use it in Claude Code, Codex, Cursor or Claude Desktop?** Add an MCP server that runs `npx -y @modelbay/mcp <platform>` (`ark`, `minimax`, `bailian`, `doubao-speech`, `openai` or `deepseek`) and pass the platform key through the server's environment, for example `ARK_API_KEY`. Each platform is a separate server. See [`packages/mcp/README.md`](packages/mcp/README.md).
+**How do I use it in Claude Code, Codex, Cursor or Claude Desktop?** Add one MCP server that runs `npx -y @modelbay/mcp` and pass your platform keys through its environment, for example `ARK_API_KEY` and `OPENAI_API_KEY`. It serves every platform that has a key, with one tool per task and model search on demand. To serve a single platform with all of its own tools, add the platform name (`ark`, `minimax`, `bailian`, `doubao-speech`, `openai` or `deepseek`). See [`packages/mcp/README.md`](packages/mcp/README.md).
 
 **Which platforms and capabilities are supported?** Ark, Bailian, MiniMax, Doubao Speech, OpenAI and DeepSeek; chat, image generation and editing, video generation, speech, music, voice cloning and design, and transcription, depending on the platform. Run `modelbay models` or `modelbay capabilities` for the current list, or see the [goals](docs/goals.md).
 

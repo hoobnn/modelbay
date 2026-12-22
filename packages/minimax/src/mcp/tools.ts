@@ -32,6 +32,7 @@ const sampleMime = (file: string): string | undefined =>
 export const minimaxTools: ToolSpec[] = [
   {
     name: 'chat',
+    unified: { task: 'chat' },
     summary: 'MiniMax 文本或看图对话，可控制思考和回答长度。自定义函数调用请用 SDK。',
     capability: 'text.chat',
     description:
@@ -152,6 +153,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'generate_video',
+    unified: { task: 'video', params: { aspect_ratio: 'ratio' } },
     summary:
       'H3 生成音画视频，支持首尾帧和多模态参考，混合参考须指定 ratio。按量计费，超时勿重复提交。',
     description:
@@ -285,6 +287,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'text_to_speech',
+    unified: { task: 'speech', params: { voice: 'voice_id' } },
     summary: '按字符计费合成语音。用 list_voices 选 voice_id，设 output_directory 保存文件。',
     // 历史工具名保留兼容，同时注册跨平台统一命名
     description:
@@ -315,6 +318,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'speech_to_text',
+    unified: { task: 'transcribe' },
     summary: '同步转写短录音，返回带说话人和时间戳的分段。按音频时长计费。',
     description:
       '用 MiniMax ASR 把音频转成文字，返回全文和带说话人、起止时间（秒）的分段（json.segments）。\n' +
@@ -336,6 +340,7 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    unified: { task: 'image', params: { count: 'n' } },
     summary: 'MiniMax 文生图或参考图生图，按张计费。参考图参数随模型不同，见 get_tool_help。',
     // 历史工具名保留兼容，同时注册跨平台统一命名
     description:
@@ -408,6 +413,11 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'clone_voice',
+    unified: {
+      task: 'voice_clone',
+      params: { audio: 'file', voice: 'voice_id' },
+      notes: { voice: '自定义音色 ID，必填' },
+    },
     // 历史工具名保留兼容，同时注册跨平台统一命名
     description:
       '音色快速复刻，file（本地绝对路径）或已上传file_id二选一；mp3/m4a/wav，10秒–5分钟，<=20MB。\n' +
@@ -452,6 +462,12 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'design_voice',
+    unified: {
+      task: 'voice_design',
+      modelParam: null,
+      params: { description: 'prompt', voice: 'voice_id' },
+      notes: { voice: '自定义音色 ID，可省略' },
+    },
     // 历史工具名保留兼容，同时注册跨平台统一命名
     description:
       '按文字描述设计音色（POST /v1/voice_design）。prompt<=2000字符，preview_text<=500字符，试听按字符计费；voice_id可选（自定义音色ID，不传则平台自动生成并返回）。生成的音色用于text_to_speech。',

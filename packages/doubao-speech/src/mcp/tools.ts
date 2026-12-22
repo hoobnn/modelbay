@@ -25,6 +25,12 @@ const string = { type: 'string' }
 export const doubaoSpeechTools: ToolSpec[] = [
   {
     name: 'clone_voice',
+    unified: {
+      task: 'voice_clone',
+      modelParam: null,
+      params: { audio: 'audio_file', voice: 'speaker_id' },
+      notes: { voice: '控制台已分配的 S_ 音色 ID，必填' },
+    },
     summary: '用录音训练已分配的 speaker_id，会消耗训练次数，勿自动重试。',
     native: 'voice-clone',
     mapArguments: mapCloneVoice,
@@ -48,6 +54,12 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'design_voice',
+    unified: {
+      task: 'voice_design',
+      modelParam: null,
+      params: { voice: 'speaker_id' },
+      notes: { voice: '控制台已分配的 S_ 音色 ID，必填' },
+    },
     summary: '根据描述和试听台词设计音色。使用控制台分配的 speaker_id。',
     native: 'voice-design',
     mapArguments: mapDesignVoice,
@@ -81,6 +93,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'generate_audio',
+    unified: { task: 'audio', required: ['kind'] },
     description:
       'Seed Audio 按文字描述生成配乐或音效；只朗读文字用 text_to_speech。\n' +
       'kind：music 生成音乐（默认），sfx 生成音效或环境音，两者不混合。prompt 为音频描述。format=mp3 或 wav；sample_rate 为采样率。按服务规则计费。',
@@ -257,6 +270,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'speech_to_text',
+    unified: { task: 'transcribe', modelParam: null },
     summary: '同步转写短录音，可加热词或上下文。需要转写与摘要用 summarize_meeting。',
     description:
       '用豆包录音文件识别大模型（极速版，同步返回）把音频转成文字。返回情绪和语种标签的千问 ASR 用 ali-bailian。\n' +
@@ -318,6 +332,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   },
   {
     name: 'text_to_speech',
+    unified: { task: 'speech', params: { instruction: 'instructions', speed: 'speed' } },
     summary: '豆包语音合成，支持中文、方言及部分音色的语气指令。按字数计费，设 out_dir 保存文件。',
     description:
       '豆包语音合成（中文音色、方言、长文本首选；千问音色用 ali-bailian），text为文本，voice为官方音色ID或S_复刻ID。\n' +

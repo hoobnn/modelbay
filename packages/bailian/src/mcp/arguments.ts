@@ -139,6 +139,13 @@ export function mapChatArguments(args: Args): Args {
   return out
 }
 
+/** generate_image：画幅放进 `extra.aspectRatio`，与宿主走同一套尺寸换算；给了 size 时以 size 为准。 */
+export function mapImageArguments(args: Args): Args {
+  const { aspect_ratio, ...rest } = args
+  if (typeof aspect_ratio !== 'string' || args.size !== undefined) return rest
+  return { ...rest, extra: { aspectRatio: aspect_ratio } }
+}
+
 /** embed → native text-embed：文本与多模态向量化，参数名与 native 一致。 */
 export const mapEmbedArguments = withModel
 

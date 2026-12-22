@@ -34,6 +34,7 @@ const filePurpose = {
 export const deepseekTools: ToolSpec[] = [
   {
     name: 'chat',
+    unified: { task: 'chat' },
     capability: 'text.chat',
     description:
       'DeepSeek 对话、视觉理解、思考与函数工具调用。history 不含当前 prompt；完整协议和文件引用也可用具名 JSON 工具。parameters 传递平台 extra 参数。',

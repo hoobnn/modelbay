@@ -42,6 +42,7 @@ function intoExtra(
 export const arkTools: ToolSpec[] = [
   {
     name: 'generate_audio',
+    unified: { task: 'audio' },
     summary: '方舟按量生成音频、分轨或视频翻配。需 ARK_API_KEY，同步等待，请勿重复提交。',
     capability: 'audio.music',
     native: 'audio-generation',
@@ -65,6 +66,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'chat',
+    unified: { task: 'chat' },
     summary: '方舟文本或看图对话。按量用 ark:，套餐用 ark-plan:。联网需开通插件并另行计费。',
     description:
       '调用方舟语言/多模态模型。其他方舟模型（含目录中的 DeepSeek）传完整ID。不同平台的型号与权限不可通用。\n' +
@@ -112,6 +114,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'embed',
+    unified: { task: 'embed' },
     summary: '向量化文本、图像或视频，texts、contents、images、videos 四选一。按输入 token 计费。',
     description:
       '方舟多模态向量化（doubao-embedding-vision），把文本、图片、视频转成向量。百炼 text-embedding / qwen3-vl-embedding 及 rerank 用 ali-bailian。\n' +
@@ -137,10 +140,11 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    unified: { task: 'image', params: { resolution: 'size', count: 'n' } },
     summary: 'Seedream 文生图或参考图编辑。按成功张数计费，设 out_dir 保存文件。',
     description:
       'Seedream 生成或编辑图片，海报文字渲染可改用 ali-bailian 的 qwen。' +
-      'images为本地路径或URL。aspect_ratio选画幅，不传时由模型按prompt决定。size取档位（如2K）或宽x高像素（优先于aspect_ratio），具体可选值随模型。fast=true使用快速提示词优化（部分模型不支持）。按成功张数计费。' +
+      'images为本地路径或URL。aspect_ratio选画幅，不传时由模型按prompt决定。size取档位（如2K）或宽x高像素（优先于aspect_ratio），具体可选值随模型。n为一次生成的相关图片张数，仅支持组图的模型可大于1。fast=true使用快速提示词优化（部分模型不支持）。按成功张数计费。' +
       '返回job_id、job_state、files、artifacts、usage；recover_job只补交付。parameters仅支持watermark、output_format、background、size、optimize_prompt_options，其余字段会报错。\n',
     capability: 'image.generate',
     // size（档位或 WxH 像素）/ output_format / watermark / optimize_prompt_options 都是 /images/generations 的顶层字段；
@@ -160,7 +164,7 @@ export const arkTools: ToolSpec[] = [
         },
       )
     },
-    modelParams: { size: 'resolution', aspect_ratio: 'aspectRatio' },
+    modelParams: { size: 'resolution', aspect_ratio: 'aspectRatio', n: 'count' },
     inputSchema: {
       type: 'object',
       title: 'generate_imageArguments',
@@ -170,6 +174,7 @@ export const arkTools: ToolSpec[] = [
         images: nullableArray('string'),
         size: nullable('string'),
         aspect_ratio: nullable('string'),
+        n: nullable('integer'),
         output_format: nullable('string'),
         fast: { type: 'boolean', default: false },
         watermark: { type: 'boolean', default: false },
@@ -180,6 +185,7 @@ export const arkTools: ToolSpec[] = [
   },
   {
     name: 'generate_video',
+    unified: { task: 'video', params: { aspect_ratio: 'ratio' } },
     summary:
       'Seedance 生成、编辑或延长视频，支持首尾帧和多模态参考。按生成计费，提交后用 get_job 查询，勿重复提交。',
     description:

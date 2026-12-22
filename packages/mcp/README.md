@@ -1,17 +1,47 @@
 # @modelbay/mcp
 
-MCP tool generator and per-platform stdio servers for [Modelbay](https://github.com/hoobnn/modelbay). MIT licensed.
+MCP tools and stdio servers for [Modelbay](https://github.com/hoobnn/modelbay). MIT licensed.
 
 `@modelbay/mcp` derives tools from Modelbay's declarations and serves them over stdio. Each
 connection also publishes [Agent Skills](https://agentskills.io/) for its available workflows.
 
 ## Command
 
-One command serves every platform that ships MCP tools; the platform is the first argument:
+Run it without arguments to serve every platform that has a key, or name one platform:
 
 ```sh
-npx -y @modelbay/mcp ark            # or: modelbay-mcp ark
+npx -y @modelbay/mcp                # all configured platforms, one tool per task
+npx -y @modelbay/mcp ark            # Ark only, with all of its own tools
 ```
+
+### All platforms in one connection
+
+The tool list stays the same size however many models are declared:
+
+- `find_models` filters by task, vendor, keyword, feature, duration and resolution. Without
+  arguments it returns an overview, including platforms with a missing key.
+- `describe_model` returns one model's limits, voices and model-specific `options`.
+- `chat`, `generate_image`, `generate_video`, `edit_video`, `animate_portrait`,
+  `generate_speech`, `generate_audio`, `transcribe_audio`, `clone_voice`, `design_voice`,
+  `embed` and `rerank` take a `model`, common parameters and `options`.
+- `get_job` checks a task or fetches its files again. Job IDs carry their channel, such as
+  `ark:cgt-…`, and stay valid after reconnecting.
+
+A parameter that the selected model does not support is rejected before the request. The server
+never picks or switches a billed model for you. To make `model` optional, set a default per task:
+
+```sh
+MODELBAY_MCP_DEFAULT_MODELS=image=ark:doubao-seedream-5-5-261028,chat=openai:gpt-6.3-astra modelbay-mcp
+```
+
+Tools that only one platform offers, such as podcasts or meeting notes, are off by default. Enable
+them with `MODELBAY_MCP_PLATFORM_TOOLS`: `platform.tool` names, a platform name, or `all`. Their
+names get a platform prefix, for example `doubao_speech_generate_podcast`.
+
+### One platform per connection
+
+Pass the platform as the first argument. The rest of this guide describes these platform tools;
+keys, output directories, groups and Skills work the same way in both modes.
 
 | Platform        | Argument        | Keys for provider calls                                                                                  |
 | --------------- | --------------- | -------------------------------------------------------------------------------------------------------- |
@@ -49,7 +79,7 @@ The plan tools include `chat`, `generate_image`, `generate_video`, `speech_to_te
 The SDK provides full-duplex voice through a dedicated Node session.
 
 The platform list, key names and aliases come from each platform package's `PlatformDescriptor`;
-running `modelbay-mcp` without an argument prints the available platforms. Keys are supplied by the
+`modelbay-mcp --help` prints the available platforms. Keys are supplied by the
 host through environment variables. Local discovery, help and `list_declared_models` work
 without a key. Calls that need a provider check for missing credentials before submission.
 The installed server's `tools/list` shows the available tools. For example, MiniMax `chat`
@@ -160,10 +190,10 @@ name and any output-directory or tool-group variables you want to forward in
 `~/.codex/config.toml`.
 
 ```toml
-[mcp_servers.modelbay_ark]
+[mcp_servers.modelbay]
 command = "npx"
-args = ["-y", "@modelbay/mcp", "ark"]
-env_vars = ["ARK_API_KEY", "MODELBAY_MCP_OUT_DIR"]
+args = ["-y", "@modelbay/mcp"]
+env_vars = ["ARK_API_KEY", "OPENAI_API_KEY", "MODELBAY_MCP_OUT_DIR"]
 ```
 
 ## How tools are generated
@@ -204,7 +234,7 @@ const set = generateTools('ark', { adapter: arkAdapter }) // or pass a PlatformD
 const tools = listTools(set, MCP_TOOL_GROUPS.all) // every tool, including optional groups
 ```
 
-When hosting the stdio server, pass `startServer(key, { executor })` to use a
+When hosting the stdio server, pass `{ executor }` to `startUnifiedServer()` or `startServer(key)` to use a
 partial `ModelExecutor` from `modelbay`. Each server keeps its own overrides.
 Tool and skill discovery can run without loading the default AI SDK providers.
 

@@ -268,7 +268,9 @@ function unsupportedOptions(
       value !== undefined &&
       value !== false &&
       value !== tool.inputSchema.properties?.[name]?.default &&
-      !accepted.includes(name)
+      !accepted.includes(name) &&
+      // 归一化参数（如语速）写在 limits 里，不在 optionsSchema
+      !(declared.limits as Record<string, unknown> | undefined)?.[name]
     )
   })
   if (!names.length) return undefined
@@ -458,7 +460,13 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
       args.job_id !== args.task_id
     )
       return errorResult('job_id 与 task_id 不属于同一任务')
-    const record = jobs.get(id) ?? jobs.remember(id, name, undefined)
+    // `渠道:任务ID` 直接定渠道；统一入口返回的就是这种 ID
+    const colon = id.indexOf(':')
+    const channel = colon > 0 ? id.slice(0, colon) : ''
+    const known = pool.some((item) => item.channels.includes(channel))
+    const remoteId = known ? id.slice(colon + 1) : id
+    const record =
+      jobs.get(remoteId) ?? jobs.remember(remoteId, name, undefined, known ? channel : undefined)
     const outDir = outputDirectory(args) ?? record.outDir ?? defaultOutDir
     // 已落盘到同一目录且文件都还完整：直接给上次的结果，不重复下载，上游链接过期也不影响。
     // 文件被删或不完整时照常查询并重新下载，recover_job 仍能恢复。
@@ -468,8 +476,8 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
       (await deliveredIntact(record.delivered.payload))
     )
       return result(record.delivered.payload)
-    const value = await pollAcrossChannels(record, id, waitSeconds(args))
-    return jobResult(record.tool, id, value, outDir)
+    const value = await pollAcrossChannels(record, remoteId, waitSeconds(args))
+    return jobResult(record.tool, remoteId, value, outDir)
   }
 
   async function callTool(name: string, args: Record<string, unknown>): Promise<CallToolResult> {

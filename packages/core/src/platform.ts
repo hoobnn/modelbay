@@ -37,6 +37,34 @@ export type ToolNature = 'generate' | 'query' | 'mutate' | 'local' | 'realtime'
 /** MCP 工具组：默认只暴露 `core`，其余组由 `MODELBAY_MCP_GROUPS` 打开。缺省 `core`。 */
 export type ToolGroup = 'core' | 'realtime' | 'management' | 'node'
 
+/** 统一 MCP 入口按任务提供的工具。每种任务在一个平台可由一个或多个工具承接。 */
+export type UnifiedTask =
+  | 'chat'
+  | 'image'
+  | 'video'
+  | 'video_edit'
+  | 'avatar'
+  | 'speech'
+  | 'audio'
+  | 'transcribe'
+  | 'voice_clone'
+  | 'voice_design'
+  | 'embed'
+  | 'rerank'
+
+/** 平台工具怎样承接统一入口的任务。字段名的差异写在平台包里，入口不含平台分支。 */
+export interface UnifiedBinding {
+  task: UnifiedTask
+  /** 通用参数名 → 本工具的参数名。同名的不用写；两边都没有的参数视为不支持。 */
+  params?: Readonly<Record<string, string>>
+  /** 模型 ID 放进哪个参数，缺省 `model`；`null` 表示该操作不选模型。 */
+  modelParam?: string | null
+  /** 通用参数在这个平台的特殊含义，随模型详情返回。 */
+  notes?: Readonly<Record<string, string>>
+  /** 必须由调用方明确给出的专属参数。 */
+  required?: readonly string[]
+}
+
 /**
  * 一条 MCP 工具定义：只写与模型无关的平台特有部分（字段形状、平台开关、参数说明）。
  * 可选模型、默认值、上下限、生命周期提示由 `@modelbay/mcp` 在运行时从声明派生。
@@ -71,6 +99,8 @@ export interface ToolSpec {
    * 该参数只用于路由，不传给适配器；没传或取值不在表里时用 `capability`。
    */
   capabilityBy?: { param: string; values: Readonly<Record<string, string>> }
+  /** 承接统一入口的哪种任务；不写表示平台专属工具，统一入口默认不提供。 */
+  unified?: UnifiedBinding
 }
 
 /** 一个平台的完整自描述。 */

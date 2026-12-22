@@ -59,7 +59,7 @@
    - `models`：直接引用 `src/models/index.ts` 的 `all`，供目录发现、声明自检和上游对账读取；
    - `secrets`：必填密钥（外层任选一组，内层同组要配齐）、可选配置、别名；
    - `createAdapters(options)`：返回本平台的全部适配器；
-   - `mcp.tools`（可选）：有它就自动有 `modelbay-mcp <key>`。
+   - `mcp.tools`（可选）：有它就自动有 `modelbay-mcp <key>`。写了 `unified` 的工具同时进入统一入口。
 5. 有 Node 专属能力（文件 I/O、`sharp`、对象存储 SDK、WebSocket）的，放进 `src/node/`，从 `src/node/index.ts` 导出 `nodeOptions`。这些依赖写成可选 peer 依赖，在实现里惰性导入。
 6. 在 `packages/modelbay` 里登记：
    - `src/platforms.ts` 的 `PLATFORMS` 加一行；
@@ -98,6 +98,7 @@
    - 默认不该暴露的（管理、实时、需要本地文件）写 `group`。
 3. 跨平台通用的工具名（`chat`、`generate_image`、`get_job`……）不用写这些字段，`packages/mcp/src/tool-meta.ts` 会按名字推断。新的通用约定才改那个文件。
 4. `inputSchema` 里的每个参数都要真的生效。通用换算（见 [MCP 工具生成](mcp.md)）覆盖不到的，写 `mapArguments` 换成适配器读的字段或 native 参数；做不到就不要写进目录。在 `packages/mcp/test/real-<平台>.test.ts` 里用真实适配器加注入 fetch 断言请求体。
+5. 属于通用任务（生图、配音、转写等）的，写 `unified` 接入统一入口，字段名不同的在 `params` 里映射。规则见 [统一入口](mcp.md#统一入口)。
 
 完整规则见 [MCP 工具生成](mcp.md)。
 

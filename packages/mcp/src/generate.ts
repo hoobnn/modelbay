@@ -190,6 +190,7 @@ function buildTool(
     route,
     ...(entry.mapArguments ? { mapArguments: entry.mapArguments } : {}),
     ...(entry.capabilityBy ? { capabilityBy: entry.capabilityBy } : {}),
+    ...(entry.unified ? { unified: entry.unified } : {}),
     ...(hasModels ? { modelOptions: modelOptionNames(entry, models) } : {}),
   }
 

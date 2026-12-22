@@ -17,7 +17,7 @@
   | ------ | --------------------------------------------------------------------------------------------------- |
   | SDK    | `modelbay`，平台特有导出走 `modelbay/<平台>` 子路径                                                 |
   | 内部包 | `@modelbay/core`、`@modelbay/shared`、各平台包，不发布，见 [0005](0005-three-published-packages.md) |
-  | MCP    | `@modelbay/mcp`，命令名 `modelbay-mcp <平台>`                                                       |
+  | MCP    | `@modelbay/mcp`，命令名 `modelbay-mcp [平台]`                                                       |
   | CLI    | `@modelbay/cli`，命令名 `modelbay`                                                                  |
   | 仓库   | `github.com/ikuyu-labs/modelbay`                                                                    |
   | 文档站 | `modelbay.ikuyu.com`                                                                                |

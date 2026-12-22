@@ -20,7 +20,7 @@
    | 包              | 内容                                                                                                   |
    | --------------- | ------------------------------------------------------------------------------------------------------ |
    | `modelbay`      | SDK。根入口提供 core 的全部 API、`createModelbay()` 和平台命名空间；`modelbay/node` 提供 Node 版适配器 |
-   | `@modelbay/mcp` | MCP server，命令 `modelbay-mcp <平台>`，只依赖 `modelbay`                                              |
+   | `@modelbay/mcp` | MCP server，命令 `modelbay-mcp [平台]`，只依赖 `modelbay`                                              |
    | `@modelbay/cli` | 命令行，命令 `modelbay`，只依赖 `modelbay`                                                             |
 
 2. **平台特有的导出走 `modelbay` 的子路径。** `modelbay/<平台>` 对应原来的 `@modelbay/<平台>`，`modelbay/<平台>/node` 对应原来的 `@modelbay/<平台>/node`。core 的 API 直接从 `modelbay` 导入。

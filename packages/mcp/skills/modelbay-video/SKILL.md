@@ -2,8 +2,8 @@
 name: modelbay-video
 description: 用 Modelbay 从文本、首尾帧或多种参考素材生成视频，并跟进生成和文件交付时使用。
 metadata:
-  modelbay-entry-tools: generate_video animate_portrait
-  modelbay-related-tools: create_h3_context_ir_task upload_file list_declared_models get_tool_help get_job recover_job list_jobs
+  modelbay-entry-tools: generate_video edit_video animate_portrait
+  modelbay-related-tools: create_h3_context_ir_task upload_file find_models describe_model list_declared_models get_tool_help get_job recover_job list_jobs
 ---
 
 # 生成视频
