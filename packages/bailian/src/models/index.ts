@@ -77,6 +77,7 @@ import decisionModel from './decision-model'
 import qwenAudio30RealtimePlus from './qwen-audio-3-0-realtime-plus'
 import qwenAudio30AsrFlash from './qwen-audio-3-0-asr-flash'
 import happywan from './happywan'
+import happywanPrime from './happywan-prime'
 import qwenImage20 from './qwen-image-2-0'
 import qwenImage20Pro from './qwen-image-2-0-pro'
 
@@ -154,6 +155,7 @@ export const all: ModelDeclaration[] = [
   qwenAudio30RealtimePlus,
   qwenAudio30AsrFlash,
   happywan,
+  happywanPrime,
   qwenImage20,
   qwenImage20Pro,
   minimaxSpeech28Hd,

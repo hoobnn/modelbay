@@ -13,7 +13,7 @@
  * - `undeclared`：官方列表页当前小节里有、我们没声明的模型 ID。历史模型不再支持，不报；
  *   决定不接的型号可按 ID（`skipped`）或系列（`skippedFamilies`，仅非套餐渠道）跳过。
  */
-import { dates, parseRows, plainText, type Row, tokens } from './markdown'
+import { dates, htmlTables, parseRows, plainText, type Row, tokens } from './markdown'
 
 type PageRole = 'list' | 'deprecation' | 'reference'
 
@@ -218,22 +218,16 @@ function candidatePrefixes(input: AuditInput): Set<string> {
 const FILE_LIKE = /\.(md|png|jpe?g|gif|svg|html?|json|ya?ml|py|js|ts|mp[34]|wav|zip)$/i
 const MODEL_ID_COLUMN = /^(?:模型\s*ID(?:\s*[(（]Model\s+ID[)）])?|Model\s+ID)$/i
 
+/** 百炼模型广场的详情页地址，最后一段就是模型 ID。 */
+const MODEL_DETAIL_LINK = /\/model\/market\/detail\/([A-Za-z0-9._-]+)/g
+
+/** 目录页的模型卡片。标题带数字和连字符才算，普通导航卡片的标题不是 ID。 */
+const MODEL_CARD = /<Card\b[^>]*?\stitle="(?=[^"]*\d)([a-z][a-z0-9._/]*-[a-z0-9._/-]*[a-z0-9])"/g
+
 /** 套餐文档在同一节混用 HTML 和 Markdown 表格，仅取官方模型列，保留 ID 大小写。 */
 export function planCatalog(markdown: string): Map<string, Row> {
-  const tables = markdown.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (table) => {
-    const lines: string[] = []
-    for (const [row] of table.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
-      const cells = Array.from(row.matchAll(/<t[hd]\b[^>]*>([\s\S]*?)<\/t[hd]>/gi), (cell) =>
-        plainText(cell[1]!).replaceAll('|', ' '),
-      )
-      if (!cells.length) continue
-      lines.push(`|${cells.join('|')}|`)
-      if (lines.length === 1) lines.push(`|${cells.map(() => '-').join('|')}|`)
-    }
-    return `\n${lines.join('\n')}\n`
-  })
   const models = new Map<string, Row>()
-  for (const row of parseRows(tables)) {
+  for (const row of parseRows(htmlTables(markdown))) {
     if (!row.path.some((heading) => heading.text === '支持的模型')) continue
     const index = row.header.findIndex((name) => MODEL_ID_COLUMN.test(name) || name === '模型')
     if (index < 0) continue
@@ -244,8 +238,27 @@ export function planCatalog(markdown: string): Map<string, Row> {
 }
 
 /**
+ * 官方明确当作模型 ID 写出来的名字：「模型 ID」列里的每一项，以及目录页的模型卡片和模型广场链接。
+ * 这些位置不用猜，新系列的首个型号、不带数字或连字符的 ID（`happywan`）都直接算候选。
+ */
+function explicitIds(row: Row): Set<string> {
+  const column = row.header.findIndex((name) => MODEL_ID_COLUMN.test(name))
+  // 一格可以列多个 ID；夹着说明文字的整项不算
+  const cell = column < 0 ? [] : (row.cells[column] ?? '').split(/<br\s*\/?>|<\/p>|[、，,；;]/i)
+  // 横跨整行的分组标题（「Legacy」）展开后每格都相同，不是 ID
+  if (row.cells.length > 1 && new Set(row.cells).size === 1) return new Set()
+  const market = Array.from(row.raw.matchAll(MODEL_DETAIL_LINK), (match) => match[1]!)
+  const cards = Array.from(row.raw.matchAll(MODEL_CARD), (match) => match[1]!)
+  return new Set(
+    [...cell.map(plainText), ...market, ...cards].filter(
+      (id) => id.length <= 80 && /^[a-z][a-z0-9._/-]*[a-z0-9]$/i.test(id) && !FILE_LIKE.test(id),
+    ),
+  )
+}
+
+/**
  * 记号像不像模型 ID：含字母和连接符、前缀在候选前缀里、不是文件名。
- * 只有明确标为 Model ID 的整格值可省略前缀白名单，让新系列的首个型号也能被发现。
+ * 官方明确标出的模型 ID 不走这里，见 `explicitIds`。
  *
  * 默认要求带版本号（数字），免得把文档路径、栏目名当成模型；
  * 有些平台的模型 ID 不带数字（OpenAI 的 `gpt-transcribe`），由平台配置的
@@ -253,7 +266,7 @@ export function planCatalog(markdown: string): Map<string, Row> {
  */
 export function isCandidateId(
   token: string,
-  prefixes: Set<string> | undefined,
+  prefixes: Set<string>,
   lowercaseOnly = false,
   digitless: Set<string> = new Set(),
 ): boolean {
@@ -263,7 +276,7 @@ export function isCandidateId(
   if (!/[a-z]/i.test(token) || !/[-.]/.test(token)) return false
   if (FILE_LIKE.test(token)) return false
   const word = /^[a-z]+/.exec(lower(token))?.[0]
-  if (word === undefined || (prefixes && !prefixes.has(word))) return false
+  if (word === undefined || !prefixes.has(word)) return false
   if (!/\d/.test(token) && !digitless.has(word)) return false
   return true
 }
@@ -341,8 +354,11 @@ export function linkIds(markdown: string): string[] {
     const path = match[2]!.split(/[?#]/)[0]!.replace(/\/$/, '').replace(/\.md$/, '')
     const last = path.split('/').pop()
     if (!last) continue
+    // 链接文字本身就是完整 ID 时以文字为准，路径只是它的短横线写法（百炼的 `wan2-7-t2v`）
+    const text = plainText(match[1]!)
+    const complete = /^[a-z0-9][a-z0-9._/-]*$/.test(text) && /[\d./-]/.test(text)
     const qualified = tokens(match[1]!).some((id) => lower(id).endsWith(`/${lower(last)}`))
-    if (!qualified) found.push(last)
+    if (!qualified && !(complete && lower(text) !== lower(last))) found.push(last)
   }
   return found
 }
@@ -458,7 +474,10 @@ export function audit(input: AuditInput): Gap[] {
 
   const parsed = input.snapshots.map((snapshot) => ({
     snapshot,
-    rows: snapshot.role === 'reference' || snapshot.planTier ? [] : parseRows(snapshot.markdown),
+    rows:
+      snapshot.role === 'reference' || snapshot.planTier
+        ? []
+        : parseRows(snapshot.role === 'list' ? htmlTables(snapshot.markdown) : snapshot.markdown),
   }))
 
   const isModelId = (token: string) =>
@@ -622,15 +641,17 @@ export function audit(input: AuditInput): Gap[] {
         row.path.some((heading) => LEGACY_SECTION.test(heading.text)) ||
         (row.header.length > 0 && explicitlyRetired(row))
       const text = legacy ? relevantText(row) : row.raw
-      const idColumn = row.header.findIndex((header) => MODEL_ID_COLUMN.test(header))
-      const cell = idColumn < 0 ? '' : plainText(row.cells[idColumn] ?? '')
-      const explicitId = excluded.has(/^[a-z]+/.exec(lower(cell))?.[0] ?? '') ? '' : cell
+      const explicit = new Set(
+        [...explicitIds(row)]
+          .map(lower)
+          .filter((id) => !excluded.has(/^[a-z]+/.exec(id)?.[0] ?? '')),
+      )
       for (const { id, product, label } of catalogMentions(row, text, isModelId)) {
         const name = lower(id)
         const target = aliases?.get(name)
         const listedName = target && byChannel.has(`${channel}\n${target}`) ? target : name
-        // 方舟套餐也可能新增已在按量目录声明的同名型号。
-        const model = plan ? byChannel.get(`${channel}\n${listedName}`) : byName.get(listedName)
+        // 逐渠道核对：同一个型号可能只登记了套餐或只登记了按量，另一个渠道的声明不能作证。
+        const model = byChannel.get(`${channel}\n${listedName}`)
         if (legacy) {
           if (model && !legacyHits.has(`${channel}\n${model.canonicalId}`)) {
             legacyHits.set(`${channel}\n${model.canonicalId}`, {
@@ -656,7 +677,10 @@ export function audit(input: AuditInput): Gap[] {
           (product && declaredStems.has(name)) ||
           skipped.has(name) ||
           candidates.has(key) ||
-          !isCandidateId(id, id === explicitId ? undefined : prefixes, lowercaseOnly, digitless) ||
+          !(
+            (explicit.has(name) && !(lowercaseOnly && id !== name)) ||
+            isCandidateId(id, prefixes, lowercaseOnly, digitless)
+          ) ||
           // 顶层有 | 时，首尾锚点可能只约束其中一个分支，仍须核对完整匹配。
           families.some((pattern) => pattern.exec(name)?.[0] === name)
         ) {

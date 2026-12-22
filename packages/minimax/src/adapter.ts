@@ -16,6 +16,7 @@ import {
   type PollResult,
   type SubmitResult,
 } from '@modelbay/core'
+import { transcribe } from './asr'
 import { chat } from './chat'
 import { asJson, errorCode, requestJson } from './http'
 import { image } from './image'
@@ -164,6 +165,8 @@ export function createMinimaxAdapter(models: ModelDeclaration[]): PlatformAdapte
             usage: usage(data),
           }
         }
+        case 'audio.transcribe':
+          return transcribe(request as AdapterRequest<'audio.transcribe'>, model, spec!, ctx)
         case 'audio.music': {
           const input = request.input as CapabilityInput<'audio.music'>
           required(input.prompt, 2000, '音乐描述')

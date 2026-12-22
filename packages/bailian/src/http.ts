@@ -87,6 +87,18 @@ export function baseUrl(ctx: AdapterContext): string {
   return REGION_HOSTS[region] ?? DEFAULT_BASE_URL
 }
 
+/**
+ * 部分模型只在业务空间专属域名上提供。还是 DashScope 公共域名时，在上传素材和提交之前报错，
+ * 免得用户拿到一条看不出原因的上游错误。
+ */
+export function requireWorkspaceHost(ctx: AdapterContext, title: string): void {
+  if (!/^https?:\/\/dashscope(?:-[a-z]+)?\.aliyuncs\.com(?:[/:]|$)/i.test(baseUrl(ctx))) return
+  throw new ProviderError(
+    'invalid_input',
+    `${title} 只支持业务空间专属域名：请在百炼设置里填写业务空间 ID，或把 BAILIAN_BASE_URL 设为 https://{业务空间 ID}.cn-beijing.maas.aliyuncs.com；已订阅 Token Plan 的可改用 bailian-plan: 或 qwen-plan: 前缀`,
+  )
+}
+
 /** 任务轮询间隔：宿主设置优先，其次 MCP 的环境变量，默认 10 秒。 */
 export function pollAfter(ctx: AdapterContext): number {
   const fromSettings = bailianSettings(ctx).pollIntervalMs

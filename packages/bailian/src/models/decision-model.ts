@@ -61,6 +61,16 @@ export default {
       endpoint: '/compatible-mode/v1/systemone',
       source: qwenPersonalSource,
     },
+    // 放在套餐之后：SDK 里不带渠道前缀的 decision-model 仍解析到套餐
+    {
+      channel: 'bailian',
+      id: 'decision-model',
+      endpoint: '/compatible-mode/v1/systemone',
+      source: {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/decision-model-api',
+        checkedAt: '2026-12-22',
+      },
+    },
   ],
   aliases: { official: [], short: [] },
   lifecycle: {

@@ -17,8 +17,8 @@ import {
   type PlatformAdapter,
 } from '@modelbay/core'
 import { createBailianAdapter, type BailianAdapterOptions } from './adapter'
-import { API_KEY_NAMES, asJson, isJson, requestJson, type Json } from './http'
-import { optionsProblem } from './options'
+import { requestDecision } from './decision'
+import { API_KEY_NAMES } from './http'
 
 export const PLAN_CHANNEL = 'bailian-plan'
 export const PLAN_API_KEY = 'BAILIAN_TOKEN_PLAN_API_KEY'
@@ -60,36 +60,6 @@ function planContext(ctx: AdapterContext, channel: TokenPlanChannel): AdapterCon
           ? plan.base
           : ctx.secret(name),
   }
-}
-
-function decisionInput(schema: Json | undefined, params: Json): Json {
-  const { state, questions, image, images } = params
-  if (
-    !schema ||
-    optionsProblem(schema, params) ||
-    !isJson(questions) ||
-    !Object.keys(questions).length
-  )
-    throw new ProviderError('invalid_input', '决策需要 state 和有效的 questions')
-  const refs: unknown[] = []
-  for (const item of [params, ...Object.values(questions).map(asJson)]) {
-    if (item.image !== undefined && item.images !== undefined)
-      throw new ProviderError('invalid_input', '决策图片请选用 image 或 images')
-    if (item.image !== undefined) refs.push(item.image)
-    if (Array.isArray(item.images)) refs.push(...item.images)
-  }
-  const max = asJson(asJson(schema.properties).images).maxItems
-  if (typeof max === 'number' && refs.length > max)
-    throw new ProviderError('invalid_input', `一次决策最多使用 ${max} 张图片`)
-  if (
-    refs.some(
-      (item) =>
-        typeof asJson(item).url !== 'string' ||
-        !/^(?:https?:\/\/\S+|data:image\/[^;]+;base64,.+)$/i.test(String(asJson(item).url)),
-    )
-  )
-    throw new ProviderError('invalid_input', '决策图片需要公网 URL 或图片 Data URL')
-  return { state, questions, image, images }
 }
 
 function createPlanAdapter(
@@ -144,12 +114,8 @@ function createPlanAdapter(
       const { declaration, channel: ref } = resolve(
         typeof params.model === 'string' ? params.model : (selected?.channel.id ?? ''),
       )
-      if (op === 'decision') {
-        if (!declaration.native?.includes(op) || !ref.endpoint)
-          throw new ProviderError('invalid_input', `${ref.id} 不支持决策`)
-        const input = decisionInput(declaration.optionsSchema, params)
-        return requestJson(planContext(ctx, channel), ref.endpoint, { model: ref.id, ...input })
-      }
+      if (op === 'decision')
+        return requestDecision(declaration, ref, params, planContext(ctx, channel))
       if (!declaration.capabilities.includes('audio.transcribe'))
         throw new ProviderError('invalid_input', `${ref.id} 不支持语音识别`)
       return inner.native!(op, { ...params, model: ref.id }, planContext(ctx, channel))

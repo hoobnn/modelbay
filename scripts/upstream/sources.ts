@@ -181,6 +181,22 @@ export const SOURCES: PlatformSources[] = [
         role: 'list',
         channel: 'bailian',
       },
+      // 上面两页只列推荐型号，按系列的完整清单（含转售的第三方模型）在模型列表分页
+      {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/model-list-image-generation',
+        role: 'list',
+        channel: 'bailian',
+      },
+      {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/model-list-video-generation',
+        role: 'list',
+        channel: 'bailian',
+      },
+      {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/model-list-audio-generation',
+        role: 'list',
+        channel: 'bailian',
+      },
       {
         url: 'https://help.aliyun.com/zh/model-studio/embedding-rerank-model',
         role: 'list',
@@ -312,12 +328,52 @@ export const SOURCES: PlatformSources[] = [
       'Tripo-P1.0',
       // 不是模型 ID：文档链接路径
       'tripo-3d-generation-guide',
+      // 2026-12-22 按完整清单补核。
+      // 世界模型：需要创建世界并建立实时会话，不能按异步视频任务生成
+      'happyoyster-1.0-adventure',
+      'happyoyster-1.0-directing',
+      'happyoyster-1.0-acting',
+      // 仅美国部署范围提供，能力与已声明的 happywan-prime 一致
+      'happywan-prime-us',
+      // 旧版本：已声明 qwen-image-3.0、wan2.7-image-pro、wan3.0-video 与 happywan
+      'qwen-image-2.1-pro',
+      'qwen-image-2.1-turbo',
+      'wanx-v1',
+      'wanx2.0-t2i-turbo',
+      'wanx2.1-t2i-plus',
+      'wanx2.1-t2i-turbo',
+      'wanx2.1-t2v-plus',
+      'wanx2.1-t2v-turbo',
+      'wanx2.1-i2v-plus',
+      'wanx2.1-i2v-turbo',
+      'wanx2.1-kf2v-plus',
+      'wanx2.1-vace-plus',
+      'wan2.7-r2v',
+      // 专用工具模型（图片翻译、海报、人像风格重绘、对口型前的图片检测），没有对应的归一化能力
+      'qwen-mt-image-2.0',
+      'wanx-poster-generation-v1',
+      'wanx-style-repaint-v1',
+      'wan2.2-s2v-detect',
+      // 旧版本：已声明 qwen3-vl-embedding（同样支持独立向量）与 qwen3.7-text-rerank
+      'tongyi-embedding-vision-plus',
+      'tongyi-embedding-vision-plus-2026-03-06',
+      'tongyi-embedding-vision-flash',
+      'tongyi-embedding-vision-flash-2026-03-06',
+      'gte-rerank-v2',
+      // 可灵、爱诗、Vidu 和 MiniMax/MiniMax-H3 等转售的图片、视频模型还没决定接不接，
+      // 不写在这里，留在报告的未声明清单里。
     ],
   },
   {
     key: 'minimax',
     pages: [
       { url: 'https://platform.minimax.cn/docs/faq/models', role: 'list', channel: 'minimax' },
+      // 模型列表页漏列语音识别（asr-1.0），定价页按全部计费型号列出
+      {
+        url: 'https://platform.minimax.cn/docs/pricing/overview',
+        role: 'list',
+        channel: 'minimax',
+      },
     ],
     // DeepSeek-Flash、MiniMax-Internal-Model 等目录 ID 不含数字。
     prefixes: ['deepseek'],
@@ -336,6 +392,13 @@ export const SOURCES: PlatformSources[] = [
       // 01 系列仅作历史兼容保留，新项目推荐使用已声明的 2.8 系列。
       'speech-01-hd',
       'speech-01-turbo',
+      // 定价页的计费项名称：三方模型的展示名（API ID 是 DeepSeek-Flash）、视频再生成和提示词增强（已有原生操作）
+      'DeepSeek-V4.1-Flash-1214',
+      'MiniMax-H3-Regeneration',
+      'MiniMax-H3-Context-IR',
+      // 已下线的音乐模型，定价页的常见问题里仍提到
+      'Music-2.5',
+      'Music-2.0',
       // 旧版本：已声明 MiniMax-H3 视频与 speech-2.8
       'MiniMax-Hailuo-2.3',
       'MiniMax-Hailuo-2.3-Fast',
@@ -382,8 +445,16 @@ export const SOURCES: PlatformSources[] = [
     key: 'openai',
     pages: [
       { url: 'https://developers.openai.com/api/docs/models', role: 'list', channel: 'openai' },
+      // 模型首页只列推荐型号，向量等其余型号在完整清单
+      {
+        url: 'https://developers.openai.com/api/docs/models/all',
+        role: 'list',
+        channel: 'openai',
+      },
       { url: 'https://developers.openai.com/api/docs/deprecations', role: 'deprecation' },
     ],
+    // 向量模型一个都没声明过，前缀推不出来，要写明才看得见
+    prefixes: ['text'],
     // OpenAI 的语音与研究模型 ID 不带版本号（gpt-transcribe、gpt-rosalind-research 等）。
     digitless: ['gpt'],
     skippedFamilies: [
@@ -420,6 +491,10 @@ export const SOURCES: PlatformSources[] = [
       'gpt-live-transcribe',
       'gpt-realtime-whisper',
       'gpt-realtime-translate',
+      // 向量：OpenAI 适配器还没有 text.embed
+      'text-embedding-3-large',
+      'text-embedding-3-small',
+      'text-embedding-ada-002',
       // 需单独申请权限的生命科学推理模型
       'gpt-rosalind-research',
     ],

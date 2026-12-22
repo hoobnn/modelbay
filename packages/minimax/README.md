@@ -22,8 +22,9 @@ can override the environment-based selection. An explicit host region in
 
 ## Capabilities
 
-`submit` supports `text.chat`, `image.generate`, asynchronous `video.generate`
-and `audio.speech`. For H3 V2 tasks, `poll` reads the status and `cancel`
+`submit` supports `text.chat`, `image.generate`, asynchronous `video.generate`,
+`audio.speech` and `audio.transcribe`. [`asr-1.0`](https://platform.minimax.cn/docs/api-reference/speech-to-text)
+accepts up to 500 seconds or 50 MB and returns speaker-labelled segments. For H3 V2 tasks, `poll` reads the status and `cancel`
 sends a cancellation only for a queued task. The [official catalog](https://platform.minimax.cn/docs/faq/models)
 lists the music models as retired and allows historical paid customers to keep using
 the existing API directly. Modelbay keeps those declarations for reference only.

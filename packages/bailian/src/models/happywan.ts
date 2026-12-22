@@ -6,7 +6,7 @@ export default {
   id: 'happywan',
   title: 'happywan',
   capabilities: ['video.generate'],
-  // 媒体限制核对于 2026-12-18，套餐的分辨率以 Token Plan 文档为准。
+  // 媒体限制核对于 2026-12-22，套餐的分辨率以 Token Plan 文档为准。
   // https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference
   limits: {
     promptMaxLength: 25000,
@@ -74,6 +74,16 @@ export default {
     },
   },
   channels: [
+    // 按量渠道只能走业务空间专属域名，适配器在提交前检查
+    {
+      channel: 'bailian',
+      id: 'happywan',
+      protocol: 'happywan',
+      source: {
+        url: 'https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference',
+        checkedAt: '2026-12-22',
+      },
+    },
     {
       channel: 'bailian-plan',
       id: 'happywan',

@@ -649,13 +649,65 @@ describe('列表对账', () => {
         '| `ignore-4` | 新 |',
         '| changelog-1.md | 参考 |',
         '| guide-2 说明 | 参考 |',
-        '| future-model | 缺少数字 |',
+        '| future-model | 不带数字的新系列 |',
+        '| future | 不带连字符的新系列 |',
         '',
         'coze-3-guide',
       ].join('\n'),
     }
     expect(run([catalog], [], { excludePrefixes: ['ignore'] })).toMatchObject([
       { kind: 'undeclared', id: 'coze-2-2-turbo-261215', capability: 'text.chat' },
+      { kind: 'undeclared', id: 'future-model' },
+      { kind: 'undeclared', id: 'future' },
+    ])
+  })
+
+  it('HTML 表格按表头认模型 ID 列，合并单元格不错位，分组标题不算 ID', () => {
+    const catalog: Snapshot = {
+      url: 'https://x/list',
+      role: 'list',
+      channel: 'c',
+      markdown: [
+        '## 视频',
+        '<table><tr><th>系列</th><th><p><strong>模型ID</strong></p></th><th>说明</th></tr>',
+        '<tr><td rowspan="2">HappyWan</td><td><p><code>happywan</code></p></td><td>标准</td></tr>',
+        '<tr><td><p>happywan-prime</p></td><td>优速</td></tr>',
+        '<tr><td colSpan={3}><strong>Legacy</strong></td></tr></table>',
+      ].join('\n'),
+    }
+    expect(run([catalog], []).map((gap) => 'id' in gap && gap.id)).toEqual([
+      'happywan',
+      'happywan-prime',
+    ])
+  })
+
+  it('卡片标题和模型广场链接里的 ID 算候选，导航卡片不算', () => {
+    const catalog: Snapshot = {
+      url: 'https://x/list',
+      role: 'list',
+      channel: 'c',
+      markdown: [
+        '<Card title="happywan" href="https://x/cn-beijing/model/market/detail/happywan">',
+        '<Card title="happyoyster-1.0-acting" href="/zh/happyoyster-1-0-acting">',
+        '<Card title="quick-start" href="/zh/quick-start">',
+      ].join('\n'),
+    }
+    expect(run([catalog], []).map((gap) => 'id' in gap && gap.id)).toEqual([
+      'happywan',
+      'happyoyster-1.0-acting',
+    ])
+  })
+
+  it('只登记了套餐渠道的型号出现在按量目录时仍报未声明', () => {
+    const catalog: Snapshot = {
+      url: 'https://x/list',
+      role: 'list',
+      channel: 'c',
+      markdown: '| 模型 ID | 说明 |\n| --- | --- |\n| happywan | 视频 |',
+    }
+    const planOnly = model('happywan', { channels: [{ channel: 'c-plan', id: 'happywan' }] })
+    expect(run([catalog], [planOnly])).toMatchObject([
+      { kind: 'undeclared', channel: 'c', id: 'happywan' },
     ])
   })
 

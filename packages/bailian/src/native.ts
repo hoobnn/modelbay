@@ -5,9 +5,17 @@
  * Schema itself (see `nativeOperationSchemas`) instead of deriving it from a declaration.
  * 与模型有关的取值（可用的 TTS 模型、复刻/设计的目标模型）从声明派生。
  */
-import { ProviderError, selectDefaultModel, selectNativeModel, toModelInfo } from '@modelbay/core'
+import {
+  ProviderError,
+  resolveModel,
+  selectDefaultModel,
+  selectNativeModel,
+  stripModelChannel,
+  toModelInfo,
+} from '@modelbay/core'
 import type { AdapterContext, AssetRef, ModelDeclaration } from '@modelbay/core'
 import { executeEmbedding, openAiModelList } from '@modelbay/shared'
+import { requestDecision } from './decision'
 import { generateAudio, referenceSources } from './audio-generation'
 import { asJson, arr, bailianSettings, baseUrl, requestJson, type Json } from './http'
 import { optionKeys, optionsProblem } from './options'
@@ -52,6 +60,7 @@ export const BAILIAN_NATIVE_OPERATIONS = [
   'voice-query',
   'digital-human-lipsync',
   'edit-video',
+  'decision',
   'raw-request',
 ] as const
 
@@ -70,6 +79,7 @@ export function nativeOperationSchemas(
   const rerankModel = selectNativeModel(models, 'rerank', 'bailian')?.channel.id
   const audioGen = selectNativeModel(models, 'audio-generation', 'bailian')
   const filetrans = selectNativeModel(models, 'asr-filetrans', 'bailian')
+  const decision = selectNativeModel(models, 'decision', 'bailian')
   const rerankOptions = Object.assign(
     {},
     ...models
@@ -232,6 +242,14 @@ export function nativeOperationSchemas(
         audio_setting: { type: 'string' },
         seed: { type: 'integer' },
         parameters: { type: 'object' },
+      },
+    },
+    decision: {
+      type: 'object',
+      required: ['state', 'questions'],
+      properties: {
+        model: { type: 'string', ...(decision ? { default: decision.channel.id } : {}) },
+        ...((decision?.declaration.optionsSchema?.properties ?? {}) as Record<string, unknown>),
       },
     },
     'raw-request': {
@@ -763,6 +781,15 @@ export async function runBailianNative(
       return digitalHumanLipsync(p, ctx, models)
     case 'edit-video':
       return editVideo(p, ctx, models)
+    case 'decision': {
+      const id = asString(p.model)
+      const found = id
+        ? resolveModel(models, `bailian:${stripModelChannel(id, ['bailian'])}`)
+        : selectNativeModel(models, 'decision', 'bailian')
+      if (!found || found.channel.channel !== 'bailian')
+        throw new ProviderError('invalid_input', `百炼按量渠道没有决策模型 ${id}`)
+      return requestDecision(found.declaration, found.channel, p, ctx)
+    }
     case 'raw-request': {
       const path = asString(p.path)
       if (!path.startsWith('/'))
