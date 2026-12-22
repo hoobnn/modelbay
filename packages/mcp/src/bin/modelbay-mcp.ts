@@ -1,12 +1,15 @@
 #!/usr/bin/env node
-/** `modelbay-mcp <platform>`：启动某个平台的 MCP stdio 服务。 */
-import { mcpPlatforms, startServer } from '../launch'
+/** `modelbay-mcp [平台]`：不带参数启动统一入口，带平台名只启动该平台。 */
+import { mcpPlatforms, startServer, startUnifiedServer } from '../launch'
 
 const key = process.argv[2]
-if (!key) {
+if (key === '--help' || key === '-h') {
   const keys = mcpPlatforms().map((platform) => platform.key)
-  process.stderr.write(`用法：modelbay-mcp <platform>\n可选平台：${keys.join('、')}\n`)
-  process.exitCode = 2
-} else {
+  process.stdout.write(
+    `用法：modelbay-mcp [平台]\n不带参数时提供所有已配置密钥的平台。\n可选平台：${keys.join('、')}\n`,
+  )
+} else if (key) {
   await startServer(key)
+} else {
+  await startUnifiedServer()
 }

@@ -2,8 +2,8 @@
 name: modelbay-transcribe
 description: 用 Modelbay 转写音频文件、识别语音内容、整理会议纪要或处理同声传译时使用。
 metadata:
-  modelbay-entry-tools: speech_to_text transcribe_speech transcribe_file summarize_meeting interpret_audio
-  modelbay-related-tools: translate_text get_speech_usage_examples get_tool_help list_declared_models
+  modelbay-entry-tools: transcribe_audio speech_to_text transcribe_speech transcribe_file summarize_meeting interpret_audio
+  modelbay-related-tools: translate_text get_speech_usage_examples get_tool_help list_declared_models find_models describe_model
 ---
 
 # 转写和理解语音

@@ -7,7 +7,7 @@
 
 Modelbay 是开源（MIT）的 TypeScript SDK、MCP 服务和命令行工具，统一接入火山方舟（豆包、Seedream、Seedance）、阿里云百炼 / DashScope（千问、万相）、MiniMax、豆包语音、OpenAI 和 DeepSeek，覆盖对话、图像、视频、语音和音乐。SDK 负责轮询异步任务。
 
-用 `npm i modelbay zod` 安装 SDK，或用 `npx -y @modelbay/mcp ark` 给 Claude Code、Codex、Cursor、Claude Desktop 接入 MCP 服务。npm 上有三个包：[`modelbay`](https://www.npmjs.com/package/modelbay)、`@modelbay/mcp`、`@modelbay/cli`。
+用 `npm i modelbay zod` 安装 SDK，或用 `npx -y @modelbay/mcp` 给 Claude Code、Codex、Cursor、Claude Desktop 接入 MCP 服务。npm 上有三个包：[`modelbay`](https://www.npmjs.com/package/modelbay)、`@modelbay/mcp`、`@modelbay/cli`。
 
 标准对话、工具调用、结构化输出及已支持的图像和视频请求默认按需加载 [Vercel AI SDK](https://ai-sdk.dev/docs)。Modelbay 补充方舟 Agent Plan、百炼和千问 Token Plan 的渠道选择、模型与素材校验，支持按原渠道和任务 ID 续查。
 
@@ -55,7 +55,7 @@ npx modelbay generate --capability image.generate --prompt "a cat" --model ark:d
 
 **Modelbay 是什么？** 面向火山方舟、阿里云百炼、MiniMax、豆包语音、OpenAI 和 DeepSeek 的 TypeScript SDK、MCP 服务和 CLI。三个入口共用一套适配器和模型声明。
 
-**怎么在 Claude Code、Codex、Cursor、Claude Desktop 里用？** 添加一个运行 `npx -y @modelbay/mcp <平台>` 的 MCP 服务，平台取 `ark`、`minimax`、`bailian`、`doubao-speech`、`openai` 或 `deepseek`，并通过服务的环境变量传入密钥，例如 `ARK_API_KEY`。每个平台是独立的服务，详见 [`packages/mcp/README.md`](packages/mcp/README.md)（英文）。
+**怎么在 Claude Code、Codex、Cursor、Claude Desktop 里用？** 添加一个运行 `npx -y @modelbay/mcp` 的 MCP 服务，并通过它的环境变量传入各平台密钥，例如 `ARK_API_KEY` 和 `OPENAI_API_KEY`。它提供所有配了密钥的平台，每种任务一个工具，模型按需查找。只想用一个平台的全部专属工具时，在命令后加平台名：`ark`、`minimax`、`bailian`、`doubao-speech`、`openai` 或 `deepseek`。详见 [`packages/mcp/README.md`](packages/mcp/README.md)（英文）。
 
 **支持哪些平台和能力？** 方舟、百炼、MiniMax、豆包语音、OpenAI 和 DeepSeek 按平台提供对话、生图与改图、生视频、语音合成、音乐、音色复刻与设计、语音识别。可用 `modelbay models`、`modelbay capabilities` 查看当前清单。详见[目标与范围](docs/goals.md)。
 

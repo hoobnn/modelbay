@@ -20,6 +20,7 @@ import {
   mapCloneArguments,
   mapDesignArguments,
   mapEditVideoArguments,
+  mapImageArguments,
   mapEmbedArguments,
   mapGenerateAudioArguments,
   mapPortraitArguments,
@@ -38,6 +39,7 @@ const RERANK_ITEM = {
 export const bailianTools: ToolSpec[] = [
   {
     name: 'animate_portrait',
+    unified: { task: 'avatar' },
     summary: '让图片中的人物跟随人声对口型，按输出秒数计费。',
     channels: ['bailian'],
     native: 'digital-human-lipsync',
@@ -62,6 +64,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'chat',
+    unified: { task: 'chat' },
     summary:
       '百炼文本或看图对话。渠道为 bailian:、bailian-plan: 或 qwen-plan:，部分型号仅团队版。联网搜索另计费。',
     description:
@@ -94,6 +97,12 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'clone_voice',
+    unified: {
+      task: 'voice_clone',
+      modelParam: 'target_model',
+      params: { voice: 'prefix' },
+      notes: { voice: '音色名前缀；完整音色 ID 由平台生成并返回' },
+    },
     summary: '从录音复刻音色，创建后仅限对应 target_model 使用。未收到音色 ID 时勿重复创建。',
     channels: ['bailian'],
     description:
@@ -125,6 +134,12 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'design_voice',
+    unified: {
+      task: 'voice_design',
+      modelParam: 'target_model',
+      params: { description: 'voice_prompt', voice: 'prefix' },
+      notes: { voice: '音色名前缀；完整音色 ID 由平台生成并返回' },
+    },
     summary: '根据描述和试听文本创建音色，返回的音色仅适用于对应 target_model。',
     channels: ['bailian'],
     description:
@@ -154,6 +169,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'embed',
+    unified: { task: 'embed' },
     summary: '百炼文本或多模态向量化。texts、contents 二选一，按输入计费。',
     channels: ['bailian'],
     description:
@@ -178,6 +194,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_audio',
+    unified: { task: 'audio', params: { reference_audios: 'references' } },
     summary: '根据提示词和可选参考素材生成音频，按 token 计费。指定音色朗读用 text_to_speech。',
     channels: ['bailian'],
     native: 'audio-generation',
@@ -205,13 +222,20 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_image',
+    unified: { task: 'image', params: { count: 'n' } },
     summary: '生成或编辑图片，可传多张参考图。按生成张数计费，设 out_dir 保存文件。',
     description:
       '百炼生成或编辑图片；中英文字渲染选 qwen，多图融合选 wan，图层拆分/透明背景用 volcengine-ark。' +
-      'images 为本地路径或 URL，resolution 选分辨率档位，size 填宽*高。默认不加 watermark。返回job_id、job_state、files、artifacts、usage，交付失败可recover_job补下载。' +
+      'images 为本地路径或 URL，aspect_ratio 选画幅，resolution 选分辨率档位，size 填宽*高（优先）。默认不加 watermark。返回job_id、job_state、files、artifacts、usage，交付失败可recover_job补下载。' +
       '多张按生成数量计费。未列出的官方字段放parameters。完整参数与限制见get_tool_help。\n',
     capability: 'image.generate',
-    modelParams: { resolution: 'resolution', n: 'count', seed: 'seed' },
+    modelParams: {
+      resolution: 'resolution',
+      aspect_ratio: 'aspectRatio',
+      n: 'count',
+      seed: 'seed',
+    },
+    mapArguments: mapImageArguments,
     inputSchema: {
       type: 'object',
       title: 'generate_imageArguments',
@@ -220,6 +244,7 @@ export const bailianTools: ToolSpec[] = [
         model: { type: 'string' },
         images: nullableArray('string'),
         size: nullable('string'),
+        aspect_ratio: nullable('string'),
         n: nullable('integer'),
         negative_prompt: nullable('string'),
         prompt_extend: nullable('boolean'),
@@ -234,6 +259,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'generate_video',
+    unified: { task: 'video', params: { aspect_ratio: 'ratio' } },
     summary:
       '文生、首尾帧或多模态参考生视频。本地参考音视频会上传，按输出秒数计费。用 get_job 查询。',
     description:
@@ -250,6 +276,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'edit_video',
+    unified: { task: 'video_edit' },
     summary: '根据指令和可选参考图编辑已有视频。传原视频、prompt 和模型。',
     native: 'edit-video',
     capability: 'video.generate',
@@ -371,6 +398,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'rerank',
+    unified: { task: 'rerank' },
     summary: '按与查询的相关性重排候选文档，返回索引和得分。按输入计费。',
     native: 'rerank',
     nature: 'query',
@@ -397,6 +425,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'speech_to_text',
+    unified: { task: 'transcribe' },
     summary: '同步转写短音频，长录音用 transcribe_file。语言与上下文选项随模型不同。',
     description:
       '用千问 ASR 把一段音频转成文字（同步返回）。超过 10MB / 5 分钟的录音用 transcribe_file（文件转写，最长 12 小时）。\n' +
@@ -428,6 +457,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'text_to_speech',
+    unified: { task: 'speech', params: { instruction: 'instructions', speed: 'speed' } },
     summary:
       '百炼朗读文本。自定义音色须同时指定对应的 target_model 作为 model。用 get_tool_help 查询音色要求。',
     description:
@@ -470,6 +500,7 @@ export const bailianTools: ToolSpec[] = [
   },
   {
     name: 'transcribe_file',
+    unified: { task: 'transcribe' },
     summary: '异步转写录音文件。传公网 URL、OSS 地址或本地文件。按 token 计费，多音轨分别计费。',
     native: 'asr-filetrans',
     capability: 'audio.transcribe',

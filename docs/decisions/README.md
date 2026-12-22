@@ -10,11 +10,12 @@
 
 ## 目录
 
-| 编号                                                | 标题                                    | 状态   |
-| --------------------------------------------------- | --------------------------------------- | ------ |
-| [0001](0001-single-implementation-architecture.md)  | 共用平台适配器，按能力替换执行器        | 已接受 |
-| [0002](0002-naming-license-and-namespaces.md)       | 命名、许可与命名空间                    | 已接受 |
-| [0003](0003-capabilities-and-model-declarations.md) | 能力划分与模型声明格式                  | 已接受 |
-| [0004](0004-platform-descriptors-and-registry.md)   | 平台自描述与单一注册表；声明不导出 JSON | 已接受 |
-| [0005](0005-three-published-packages.md)            | 对外只发三个包，内部分包只做代码边界    | 已接受 |
-| [0006](0006-channel-level-default-models.md)        | 默认模型可以按渠道分别声明              | 已接受 |
+| 编号                                                | 标题                                             | 状态   |
+| --------------------------------------------------- | ------------------------------------------------ | ------ |
+| [0001](0001-single-implementation-architecture.md)  | 共用平台适配器，按能力替换执行器                 | 已接受 |
+| [0002](0002-naming-license-and-namespaces.md)       | 命名、许可与命名空间                             | 已接受 |
+| [0003](0003-capabilities-and-model-declarations.md) | 能力划分与模型声明格式                           | 已接受 |
+| [0004](0004-platform-descriptors-and-registry.md)   | 平台自描述与单一注册表；声明不导出 JSON          | 已接受 |
+| [0005](0005-three-published-packages.md)            | 对外只发三个包，内部分包只做代码边界             | 已接受 |
+| [0006](0006-channel-level-default-models.md)        | 默认模型可以按渠道分别声明                       | 已接受 |
+| [0007](0007-unified-mcp-entry.md)                   | MCP 默认用一个入口，工具按任务划分，模型按需查找 | 已接受 |

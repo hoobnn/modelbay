@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
-import { createAdapterContext, readSecrets } from 'modelbay'
+import { createAdapterContext, missingSecrets, readSecrets } from 'modelbay'
 import type { ModelExecutor, PlatformAdapter, PlatformDescriptor } from 'modelbay'
 import { PLATFORMS, findPlatform } from 'modelbay'
 import { createNodeAdapters } from 'modelbay/node'
@@ -14,8 +14,11 @@ import { generateTools, listTools } from './generate'
 import { createHandlers } from './routing'
 import { createServer } from './server'
 import { attachStdioTransport } from './stdio-transport'
+import { createUnifiedHandlers } from './unified'
 import {
+  DEFAULT_MODELS_ENV_VAR,
   GROUP_ENV_VAR,
+  PLATFORM_TOOLS_ENV_VAR,
   TOOL_DETAIL_ENV_VAR,
   TOOLS_ENV_VAR,
   SKILLS_ENV_VAR,
@@ -23,6 +26,7 @@ import {
   MCP_TOOL_GROUPS,
   TOOL_GROUPS,
   type GeneratedToolSet,
+  type ServerHandlers,
   type ToolGroup,
 } from './types'
 
@@ -123,6 +127,8 @@ export function resolveOutDir(
 }
 
 export interface StartOptions {
+  /** Replaces the global fetch for provider requests and asset downloads. */
+  fetch?: typeof fetch
   /** Optional per-server execution overrides, shared by the selected platform's tools. */
   executor?: Partial<ModelExecutor>
   env?: Record<string, string | undefined>
@@ -137,31 +143,42 @@ export interface StartedServer {
   groups: ToolGroup[]
 }
 
-export async function startServer(key: string, options: StartOptions = {}): Promise<StartedServer> {
-  const platform = resolvePlatform(key)
-  const name = `modelbay-mcp ${platform.key}`
-  const env = options.env ?? process.env
-  const input = options.input ?? process.stdin
-  const output = options.output ?? process.stdout
+export interface StartedUnifiedServer {
+  detach: () => void
+  handlers: ServerHandlers
+}
 
+/** 读取密钥、创建适配器并生成一个平台的工具与处理器；单平台入口和统一入口共用。 */
+async function openPlatform(
+  platform: PlatformDescriptor,
+  env: Record<string, string | undefined>,
+  options: StartOptions,
+  selection: { tools?: string[]; skills?: string[] },
+) {
+  const name = `modelbay-mcp ${platform.key}`
   const adapters = await loadAdapters(platform)
   const adapter = primaryAdapter(platform, adapters)
   const secrets = readSecrets(platform.secrets, env)
   const context = createAdapterContext({
     executor: options.executor,
+    ...(options.fetch ? { fetchImpl: options.fetch } : {}),
     secrets,
-    assets: createMcpAssetSource(),
+    assets: createMcpAssetSource(options.fetch ? { fetchImpl: options.fetch } : {}),
     log: (message, data) => {
       process.stderr.write(`[${name}] ${message} ${JSON.stringify(data ?? {})}\n`)
     },
   })
   const groups = resolveGroups(env)
-  const channel = effectiveChannel(platform, (name) => Boolean(secrets[name]))
+  const channel = effectiveChannel(platform, (key) => Boolean(secrets[key]))
   const channels = Object.entries(platform.channelSecrets ?? {})
-    .filter(([, keys]) => keys.some((name) => Boolean(secrets[name])))
-    .map(([name]) => name)
-  const tools = nameList(env[TOOLS_ENV_VAR])
-  const set = generateTools(platform, { ...(adapter ? { adapter } : {}), channel, channels, tools })
+    .filter(([, keys]) => keys.some((key) => Boolean(secrets[key])))
+    .map(([key]) => key)
+  const set = generateTools(platform, {
+    ...(adapter ? { adapter } : {}),
+    channel,
+    channels,
+    ...(selection.tools ? { tools: selection.tools } : {}),
+  })
   const handlers = createHandlers({
     set,
     adapter,
@@ -169,12 +186,69 @@ export async function startServer(key: string, options: StartOptions = {}): Prom
     ...(platform.channelSecrets ? { channelSecrets: platform.channelSecrets } : {}),
     context,
     groups,
-    skills: nameList(env[SKILLS_ENV_VAR]),
+    ...(selection.skills ? { skills: selection.skills } : {}),
     toolDetail: env[TOOL_DETAIL_ENV_VAR] === 'full' ? 'full' : 'compact',
     secrets: platform.secrets,
     primaryChannel: channel,
     defaultOutDir: resolveOutDir(env, platform.key),
     serverInfo: { name: `modelbay-mcp-${platform.key}`, version: VERSION },
+  })
+  const missing = missingSecrets(platform.secrets, (key) => Boolean(secrets[key]))
+  return { platform, set, groups, adapter, handlers, missing, channels: [channel, ...channels] }
+}
+
+/**
+ * 统一入口：一个连接提供所有已配置密钥的平台，工具按任务划分，模型按需查找。
+ * 没配密钥的平台不启动，只在 `find_models` 的总览里说明缺哪个变量。
+ */
+export async function startUnifiedServer(
+  options: StartOptions = {},
+): Promise<StartedUnifiedServer> {
+  const env = options.env ?? process.env
+  const opened = await Promise.all(
+    mcpPlatforms().map((platform) => openPlatform(platform, env, options, { skills: [] })),
+  )
+  const warn = (message: string) => process.stderr.write(`[modelbay-mcp] ${message}\n`)
+  const handlers = createUnifiedHandlers({
+    platforms: opened.map((item) => ({
+      key: item.platform.key,
+      title: item.platform.title,
+      channels: [...new Set(item.channels)],
+      set: item.set,
+      groups: item.groups,
+      handlers: item.handlers,
+      missing: item.adapter ? item.missing : ['（平台适配器加载失败，见启动日志）'],
+    })),
+    tools: nameList(env[TOOLS_ENV_VAR]),
+    platformTools: nameList(env[PLATFORM_TOOLS_ENV_VAR]),
+    defaultModels: nameList(env[DEFAULT_MODELS_ENV_VAR]),
+    skills: nameList(env[SKILLS_ENV_VAR]),
+    serverInfo: { name: 'modelbay-mcp', version: VERSION },
+    warn,
+  })
+  const enabled = opened.filter((item) => item.adapter && !item.missing.length)
+  warn(
+    `ready: ${(await handlers.listTools()).length} tools, platforms=${enabled.map((item) => item.platform.key).join(',') || 'none'}`,
+  )
+  const detach = attachStdioTransport(
+    createServer(handlers),
+    options.input ?? process.stdin,
+    options.output ?? process.stdout,
+    { onError: options.onError ?? ((error) => warn(String(error))) },
+  )
+  return { detach, handlers }
+}
+
+export async function startServer(key: string, options: StartOptions = {}): Promise<StartedServer> {
+  const platform = resolvePlatform(key)
+  const name = `modelbay-mcp ${platform.key}`
+  const env = options.env ?? process.env
+  const input = options.input ?? process.stdin
+  const output = options.output ?? process.stdout
+
+  const { set, groups, adapter, handlers } = await openPlatform(platform, env, options, {
+    tools: nameList(env[TOOLS_ENV_VAR]),
+    skills: nameList(env[SKILLS_ENV_VAR]),
   })
   const server = createServer(handlers)
   process.stderr.write(

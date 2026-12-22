@@ -30,7 +30,7 @@ packages/
   openai/          @modelbay/openai（内部）：OpenAI 与 OpenAI 兼容渠道
   deepseek/        @modelbay/deepseek（内部）：DeepSeek 对话与应用 API
   modelbay/        modelbay（发布）：汇总入口、平台注册表、modelbay/node、modelbay/<平台>，构建时打进内部包
-  mcp/             @modelbay/mcp（发布）：MCP 工具与技能，命令 modelbay-mcp <平台>
+  mcp/             @modelbay/mcp（发布）：MCP 工具与技能，命令 modelbay-mcp [平台]
     skills/        各任务的 SKILL.md，随 npm 包发布
   cli/             @modelbay/cli（发布）：命令 modelbay
 test/              跨包的离线协议样本，不依赖平台实现

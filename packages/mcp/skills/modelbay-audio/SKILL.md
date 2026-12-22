@@ -2,8 +2,8 @@
 name: modelbay-audio
 description: 用 Modelbay 合成配音、旁白或多角色语音，生成播客、音乐或音效，分离音轨或翻配视频时使用。
 metadata:
-  modelbay-entry-tools: text_to_speech synthesize_speech generate_audio generate_podcast music_generation
-  modelbay-related-tools: list_voices get_voice get_tool_help list_declared_models
+  modelbay-entry-tools: text_to_speech generate_speech synthesize_speech generate_audio generate_podcast music_generation
+  modelbay-related-tools: list_voices get_voice get_tool_help list_declared_models find_models describe_model
 ---
 
 # 生成音频

@@ -17,7 +17,7 @@
 1. **平台自描述。** 每个平台包用 `definePlatform()` 导出平台键、标题、主渠道、静态模型目录 `models`、密钥规格、`createAdapters(options)` 和 MCP 工具定义。内置平台的静态目录与其适配器共用同一组声明，CI 会核对一致性。
 2. **单一注册表。** `modelbay` 包的 `src/platforms.ts` 导出 `PLATFORMS`。汇总入口的默认适配器、环境变量读取、`doctor`，MCP 的命令，CLI，声明自检，上游文档对账，都只遍历它。
 3. **Node 扩展一个约定。** 平台的 Node 专属能力放 `@modelbay/<平台>/node`，统一导出 `nodeOptions`，由 `modelbay/node` 加载后传给 `createAdapters()`。
-4. **MCP 连接使用一个工具目录。** `modelbay-mcp <平台>` 读取平台工具定义，按连接启用的组生成工具清单、帮助、调用路由和 Skill 引用。
+4. **MCP 连接使用一个工具目录。** `modelbay-mcp <平台>` 读取平台工具定义，按连接启用的组生成工具清单、帮助、调用路由和 Skill 引用。统一入口复用同一份定义，见 [0007](0007-unified-mcp-entry.md)。
 5. **模型声明通过 TypeScript 目录消费。** 文档对账直接读 `PlatformDescriptor.models`。适配器工厂在运行调用时注册渠道和宿主扩展。
 
 ## 理由

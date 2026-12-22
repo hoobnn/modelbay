@@ -22,6 +22,12 @@ export const SKILLS_ENV_VAR = 'MODELBAY_MCP_SKILLS'
 /** 调用没给 `out_dir` 时的默认输出目录；结果落到 `<目录>/<平台>`。不设就不落盘。 */
 export const OUT_DIR_ENV_VAR = 'MODELBAY_MCP_OUT_DIR'
 
+/** 统一入口各任务的默认模型，如 `image=ark:<ID>,video=bailian:<ID>`；不设就要求调用方选模型。 */
+export const DEFAULT_MODELS_ENV_VAR = 'MODELBAY_MCP_DEFAULT_MODELS'
+
+/** 统一入口额外提供哪些平台专属工具：`平台.工具`、`平台` 或 `all`，逗号分隔。 */
+export const PLATFORM_TOOLS_ENV_VAR = 'MODELBAY_MCP_PLATFORM_TOOLS'
+
 /** 工具组开关。默认只暴露 core；其余三组默认不启用。 */
 export const TOOL_GROUPS = [
   'core',
@@ -104,6 +110,8 @@ export interface GeneratedTool extends MCPTool {
   route: ToolRoute
   mapArguments?: ToolSpec['mapArguments']
   capabilityBy?: ToolSpec['capabilityBy']
+  /** 承接统一入口的哪种任务。 */
+  unified?: ToolSpec['unified']
   /** 由各模型 optionsSchema 并入的参数名：只有部分模型支持，调用时按所选模型核对。 */
   modelOptions?: readonly string[]
 }
