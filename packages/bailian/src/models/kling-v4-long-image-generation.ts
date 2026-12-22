@@ -33,7 +33,7 @@ export default {
     properties: {
       skill: {
         title: '长图类型',
-        description: 'ecommerce 电商详情页，webpage 网页设计；必选',
+        description: '可灵长图必选：ecommerce 电商详情页，webpage 网页设计',
         type: 'string',
         enum: ['ecommerce', 'webpage'],
       },

@@ -351,10 +351,15 @@ export interface ModelLimits {
       tiers?: string[]
     }
   }
-  /** 时长范围（秒，整数），adaptive 是请求自适应时长的特殊值。false 表示表单隐藏，宿主不传。 */
-  duration?: { min: number; max: number; adaptive?: number } | false
+  /**
+   * 时长范围（秒，整数），adaptive 是请求自适应时长的特殊值，default 是平台要求必填时缺省提交的值。
+   * false 表示表单隐藏，宿主不传。
+   */
+  duration?: { min: number; max: number; adaptive?: number; default?: number } | false
   /** 一次最多生成几张 */
   count?: { max: number }
+  /** 一次最多向量化几条文本 */
+  embedInputs?: { max: number }
   /**
    * 种子：false 表示不支持，表单隐藏，宿主也不会传给 Provider；
    * 声明范围时只接受范围内的整数（如百炼图片的 0–2147483647）。

@@ -8,6 +8,7 @@
  */
 import { resolveModel, stripModelChannel } from '@modelbay/core'
 import type { Json } from '../http'
+import { optionKeys } from '../options'
 import { all } from '../models/index'
 
 const isObject = (value: unknown): value is Json =>
@@ -52,8 +53,13 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
   const parameters = isObject(flat.parameters) ? flat.parameters : {}
   let lifted: Json = {}
   const patch: Json = {}
+  // 工具 schema 由声明派生，会平铺列出模型专属参数，这里按同一份声明收下
+  const options = defined(flat, optionKeys(resolveModel(all, model)?.declaration.optionsSchema))
   if (capability === 'image.generate') {
-    lifted = defined(flat, ['negative_prompt', 'prompt_extend', 'watermark', 'size'])
+    lifted = {
+      ...options,
+      ...defined(flat, ['negative_prompt', 'prompt_extend', 'watermark', 'size']),
+    }
     if (flat.thinking !== undefined && flat.thinking !== null)
       lifted[model.startsWith('qwen-image-3.0') ? 'enable_thinking' : 'thinking_mode'] =
         flat.thinking
@@ -61,6 +67,7 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
     patch.mcpParameters = parameters
   } else if (capability === 'video.generate') {
     lifted = {
+      ...options,
       ...defined(parameters, [
         'reference_task_type',
         'adaptive_duration',

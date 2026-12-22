@@ -12,7 +12,7 @@ export default {
     aspectRatios: ['auto', '21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
     resolutions: ['768P', '2K'],
     defaultResolution: '768P',
-    duration: { min: 4, max: 15 },
+    duration: { min: 4, max: 15, default: 5 },
     videoModes: ['text', 'image', 'lastFrame', 'frames', 'reference'],
     references: { max: 9 },
     referenceMedia: { video: 3, audio: 3, audioOnly: true },

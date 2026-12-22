@@ -281,7 +281,7 @@ export function resaleVideoBody(
         ...input.extra,
         resolution,
         ratio: mode === 'text' ? (ratio ?? '16:9') : mode === 'reference' ? ratio : undefined,
-        duration: duration ?? 5,
+        duration,
       },
     }
 
@@ -297,7 +297,7 @@ export function resaleVideoBody(
         resolution,
         // 官方只在同时给出档位和尺寸时才按画幅输出
         size: ratio && lookup(VIDU_VIDEO_SIZES, resolution, ratio, input.title),
-        duration: duration ?? 5,
+        duration,
         audio,
         seed,
       },
@@ -326,8 +326,7 @@ export function resaleVideoBody(
             resolution,
             ...(ratio ? { aspect_ratio: ratio === 'adaptive' ? 'auto' : ratio } : {}),
           }),
-      duration:
-        duration !== undefined && duration === input.adaptiveDuration ? 'auto' : (duration ?? 5),
+      duration: duration !== undefined && duration === input.adaptiveDuration ? 'auto' : duration,
       audio,
       seed,
     },
@@ -457,28 +456,29 @@ export async function generateResaleImage(
       ...(imageTypes[index] ? { image_type: imageTypes[index] } : {}),
     })
   }
-  return submitResaleTask(ctx, IMAGE_GENERATION_PATH, oss, {
-    model: request.model,
-    input: { messages: [{ role: 'user', content }], element_list },
-    parameters: wire,
-  })
+  const data = await requestJson(
+    ctx,
+    IMAGE_GENERATION_PATH,
+    {
+      model: request.model,
+      input: { messages: [{ role: 'user', content }], element_list },
+      parameters: wire,
+    },
+    { asyncTask: true, oss },
+  )
+  return { state: 'pending', remoteId: resaleTaskId(data), pollAfterMs: pollAfter(ctx) }
 }
 
 export function isPublicUrl(value: string): boolean {
   return /^https?:\/\/\S+$/i.test(value)
 }
 
-export async function submitResaleTask(
-  ctx: AdapterContext,
-  path: string,
-  oss: boolean,
-  body: Json,
-): Promise<SubmitResult> {
-  const data = await requestJson(ctx, path, body, { asyncTask: true, oss })
+/** 提交响应里的任务 ID；缺失时不能当作没提交。 */
+export function resaleTaskId(data: Json): string {
   const taskId = asJson(data.output).task_id
   if (typeof taskId !== 'string' || !taskId)
     throw new ProviderError('unknown', '百炼未返回 task_id；请勿重新提交任务', {
       outcome: 'unknown',
     })
-  return { state: 'pending', remoteId: taskId, pollAfterMs: pollAfter(ctx) }
+  return taskId
 }

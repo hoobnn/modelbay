@@ -9,6 +9,7 @@ export default {
   title: 'text-embedding-3-large',
   description: '检索质量更高的文本向量化，默认 3072 维。',
   capabilities: ['text.embed'],
+  limits: { embedInputs: { max: 2048 } },
   optionsSchema: {
     type: 'object',
     properties: {

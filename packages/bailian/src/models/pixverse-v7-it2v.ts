@@ -10,7 +10,7 @@ export default {
   limits: {
     promptMaxLength: 20000,
     resolutions: ['480P', '720P', '1080P', '2K'],
-    duration: { min: 3, max: 60 },
+    duration: { min: 3, max: 60, default: 5 },
     videoModes: ['image'],
     references: { max: 0 },
     optionalVideoPrompt: true,
