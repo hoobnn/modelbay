@@ -12,7 +12,7 @@ const video = (model: string, input: Record<string, unknown> = {}) => ({
 
 describe('HappyWan 按量渠道', () => {
   it.each(['happywan', 'bailian:happywan', 'happywan-prime'])(
-    '%s 用按量密钥走业务空间专属域名',
+    '%s 用按量密钥，填了业务空间就走它的专属域名',
     async (model) => {
       const { ctx, calls } = fakeContext([task], {
         secrets: { BAILIAN_API_KEY: 'metered' },
@@ -34,20 +34,11 @@ describe('HappyWan 按量渠道', () => {
     },
   )
 
-  it('没有业务空间域名时，不上传素材、不提交，说明要填什么', async () => {
-    for (const region of ['cn-beijing', 'ap-southeast-1']) {
-      const { ctx, fetch } = fakeContext([], { settings: { region } })
-      await expect(
-        bailianAdapter.submit(
-          video('happywan', { firstFrame: { kind: 'image', assetId: 'a' } }),
-          ctx,
-        ),
-      ).rejects.toMatchObject({
-        code: 'invalid_input',
-        message: expect.stringContaining('业务空间 ID'),
-      })
-      expect(fetch).not.toHaveBeenCalled()
-    }
+  // 2026-12-22 实测：公共域名同样受理，并由模型校验参数
+  it('没填业务空间时走公共域名', async () => {
+    const { ctx, calls } = fakeContext([task])
+    await bailianAdapter.submit(video('happywan'), ctx)
+    expect(calls()[0]!.url).toMatch(/^https:\/\/dashscope\.aliyuncs\.com\//)
   })
 
   it('4K 只有优速版支持；HDR 要求 4K，4K 不能输出 mov', async () => {

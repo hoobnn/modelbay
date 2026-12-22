@@ -41,6 +41,28 @@ export const openaiTools: ToolSpec[] = [
     },
   },
   {
+    name: 'embed',
+    summary: '把文本列表转成向量，按输入 token 计费。',
+    description:
+      'OpenAI 文本向量化。texts 是非空文本列表，一次最多 2048 条，每条最多 8192 token。\n' +
+      'dimensions 缩短向量，上限是模型的默认维度。换模型后需重新向量化已有内容，不同模型的向量不能混用。\n' +
+      '返回 data（每条带 index，对应 texts 的顺序）和 usage。按输入 token 计费，不自动建索引。\n',
+    capability: 'text.embed',
+    // 来源：https://developers.openai.com/api/reference/resources/embeddings/methods/create（核对日期 2026-12-22）
+    mapArguments: (args) => mapToolExtras(args, ['texts']),
+    inputSchema: {
+      type: 'object',
+      title: 'embedArguments',
+      properties: {
+        texts: { type: 'array', items: { type: 'string' } },
+        model: { type: 'string' },
+        dimensions: nullable('integer'),
+        parameters: nullable('object'),
+      },
+      required: ['texts'],
+    },
+  },
+  {
     name: 'generate_image',
     summary:
       '按张数和画质计费生成图片。传 images 编辑，previous_request_id 续编。加密状态按需返回，详见 get_tool_help。',

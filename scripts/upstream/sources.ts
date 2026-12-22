@@ -360,8 +360,31 @@ export const SOURCES: PlatformSources[] = [
       'tongyi-embedding-vision-flash',
       'tongyi-embedding-vision-flash-2026-03-06',
       'gte-rerank-v2',
-      // 可灵、爱诗、Vidu 和 MiniMax/MiniMax-H3 等转售的图片、视频模型还没决定接不接，
-      // 不写在这里，留在报告的未声明清单里。
+      // 转售模型的旧版本：已声明可灵 4.0（和更便宜的 3.0 Turbo）、PixVerse V7 / C1（首尾帧用 V6）、
+      // Vidu Q4 Preview / Q3 与 Vidu Image / I2.5 / Q3.1 Fast
+      'kling/kling-v3-video-generation',
+      'kling/kling-v3-omni-video-generation',
+      'kling/kling-v3-image-generation',
+      'kling/kling-v3-omni-image-generation',
+      'pixverse/pixverse-v6-max-t2v',
+      'pixverse/pixverse-v6-max-it2v',
+      'pixverse/pixverse-v6-t2v',
+      'pixverse/pixverse-v6-it2v',
+      'pixverse/pixverse-v6-r2v',
+      'pixverse/pixverse-v6-r2v-omni',
+      'pixverse/pixverse-v5.6-t2v',
+      'pixverse/pixverse-v5.6-it2v',
+      'pixverse/pixverse-v5.6-kf2v',
+      'pixverse/pixverse-v5.6-r2v',
+      'vidu/viduq2-pro-fast_img2video',
+      'vidu/viduq2-pro_img2video',
+      'vidu/viduq2-pro_reference2video',
+      'vidu/viduq2-pro_start-end2video',
+      'vidu/viduq2-turbo_img2video',
+      'vidu/viduq2-turbo_start-end2video',
+      'vidu/viduq2-pro_reference2image',
+      'vidu/viduq2-fast_reference2image',
+      'vidu/viduq3-fast_reference2image',
     ],
   },
   {
@@ -453,8 +476,6 @@ export const SOURCES: PlatformSources[] = [
       },
       { url: 'https://developers.openai.com/api/docs/deprecations', role: 'deprecation' },
     ],
-    // 向量模型一个都没声明过，前缀推不出来，要写明才看得见
-    prefixes: ['text'],
     // OpenAI 的语音与研究模型 ID 不带版本号（gpt-transcribe、gpt-rosalind-research 等）。
     digitless: ['gpt'],
     skippedFamilies: [
@@ -491,9 +512,7 @@ export const SOURCES: PlatformSources[] = [
       'gpt-live-transcribe',
       'gpt-realtime-whisper',
       'gpt-realtime-translate',
-      // 向量：OpenAI 适配器还没有 text.embed
-      'text-embedding-3-large',
-      'text-embedding-3-small',
+      // 旧版本：已声明 text-embedding-3 系列
       'text-embedding-ada-002',
       // 需单独申请权限的生命科学推理模型
       'gpt-rosalind-research',

@@ -49,12 +49,21 @@ import {
   remoteError,
   requestJson,
   requestResponse,
-  requireWorkspaceHost,
   withRetry,
   type Json,
 } from './http'
 import { parseTranscription, transcribeAudio } from './asr'
 import { liftMcpArguments, passthroughParameters } from './mcp/arguments'
+import {
+  checkResaleVideo,
+  generateResaleImage,
+  isPublicUrl,
+  resaleImage,
+  resaleVideo,
+  resaleVideoBody,
+  submitResaleTask,
+  type ResaleVideoInput,
+} from './resale'
 import { optionsProblem, optionKeys } from './options'
 import type { ImageEditPreparer, ImageProcessPreparer } from './image-edit'
 import {
@@ -116,13 +125,21 @@ function fileOutput(
         ? 'video/quicktime'
         : format === 'jpg'
           ? 'image/jpeg'
-          : kind === 'image'
-            ? 'image/png'
-            : kind === 'video'
-              ? 'video/mp4'
-              : 'audio/wav',
+          : format === 'webp'
+            ? 'image/webp'
+            : kind === 'image'
+              ? 'image/png'
+              : kind === 'video'
+                ? 'video/mp4'
+                : 'audio/wav',
     name: `bailian.${format ?? (kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'wav')}`,
   }
+}
+
+/** 转售生图可以选 jpeg / webp 输出，任务结果里不带格式，只能看地址的扩展名。 */
+function imageFormat(url: string): string {
+  const ext = /\.(jpe?g|webp)(?:[?#]|$)/i.exec(url)?.[1]?.toLowerCase()
+  return ext === 'webp' ? 'webp' : ext ? 'jpg' : 'png'
 }
 
 /**
@@ -471,6 +488,8 @@ function videoPromptStyle(model: string): 'bailian' | 'happyhorse' {
 
 /** 套餐支持公开素材和临时 OSS 地址。视频文件不能以 Data URI 提交。 */
 function directMedia(ref: AssetRef, resolved: Resolved): string | undefined {
+  // 转售模型的官方接口直接收公网地址，不用先下载再上传
+  if (resaleVideo(resolved.channel.protocol) && isPublicUrl(ref.assetId)) return ref.assetId
   if (!resolved.directMedia) return undefined
   if (/^(?:https?|oss):\/\/\S+$/i.test(ref.assetId)) return ref.assetId
   if (ref.kind !== 'video' && ref.assetId.startsWith(`data:${ref.kind}/`)) return ref.assetId
@@ -494,11 +513,14 @@ async function generateVideo(
   const title = spec.title
   const references = input.references ?? []
   const happywan = resolved.channel.protocol === 'happywan'
+  const resale = resaleVideo(resolved.channel.protocol)
   const prompt = input.prompt ?? ''
   if (limits.promptMaxLength !== undefined && Array.from(prompt).length > limits.promptMaxLength)
     throw new ProviderError('invalid_input', `${title} 提示词最多 ${limits.promptMaxLength} 个字符`)
   if (!prompt.trim() && !input.firstFrame && !input.lastFrame && !references.length)
     throw new ProviderError('invalid_input', '视频需要提示词或参考素材')
+  if (resale && !prompt.trim() && !limits.optionalVideoPrompt)
+    throw new ProviderError('invalid_input', `${title} 需要提示词`)
   if (input.lastFrame && !input.firstFrame && !limits.videoModes?.includes('lastFrame'))
     throw new ProviderError('invalid_input', '尾帧须与首帧一起填写')
   if ((input.firstFrame || input.lastFrame) && references.length)
@@ -550,13 +572,18 @@ async function generateVideo(
     ? undefined
     : input.aspectRatio === 'auto'
       ? 'adaptive'
-      : (input.aspectRatio ?? (happywan ? undefined : '16:9'))
+      : (input.aspectRatio ??
+        (happywan || (resale && limits.aspectRatios.includes('auto')) ? undefined : '16:9'))
   if (limits.resolutions && !limits.resolutions.includes(resolution))
-    throw new ProviderError('invalid_input', '万相不支持该视频分辨率')
-  if (ratio && ratio !== 'adaptive' && !limits.aspectRatios!.includes(ratio))
-    throw new ProviderError('invalid_input', '万相不支持该视频画幅')
+    throw new ProviderError('invalid_input', `${title} 不支持分辨率 ${resolution}`)
+  if (
+    ratio &&
+    !limits.aspectRatios!.includes(ratio) &&
+    (ratio !== 'adaptive' || (resale && !limits.aspectRatios!.includes('auto')))
+  )
+    throw new ProviderError('invalid_input', `${title} 不支持画幅 ${input.aspectRatio}`)
   if (optionsProblem(spec.optionsSchema, input.extra ?? {}))
-    throw new ProviderError('invalid_input', '万相视频专属参数无效')
+    throw new ProviderError('invalid_input', `${title} 专属参数无效`)
   // 有专属参数声明的模型只收声明内的键；没有声明的模型原样收下，但不能覆盖通用参数
   const optionNames = optionKeys(spec.optionsSchema)
   const picked = Object.fromEntries(
@@ -569,13 +596,13 @@ async function generateVideo(
   if (
     input.extra?.reference_task_type !== undefined &&
     input.extra.reference_task_type !== 'auto' &&
-    !happywan
+    !happywan &&
+    !(resale && optionNames.includes('reference_task_type'))
   )
     throw new ProviderError('invalid_input', `${title} 不支持 reference_task_type`)
   if (limits.seed === false && input.seed !== undefined)
     throw new ProviderError('invalid_input', `${title} 不支持 seed`)
   if (happywan) {
-    requireWorkspaceHost(ctx, title)
     // 2026-12-22 核对 API 参考：HDR 只用于 4K，4K 只输出 mp4
     if (extra.dynamic_range === 'hdr' && resolution !== '4K')
       throw new ProviderError('invalid_input', `${title} 的 HDR 只支持 4K 分辨率`)
@@ -594,6 +621,22 @@ async function generateVideo(
         throw new ProviderError('invalid_input', '视频编辑时长由参考视频决定')
     }
   }
+  const resaleInput: ResaleVideoInput = {
+    title,
+    prompt,
+    resolution,
+    ratio,
+    duration:
+      adaptive === true && adaptiveDuration !== undefined ? adaptiveDuration : input.duration,
+    adaptiveDuration,
+    audio: limits.audio === false ? undefined : (input.audio ?? true),
+    seed: input.seed,
+    references,
+    mode,
+    extra,
+    passthrough: passthroughParameters(input),
+  }
+  if (resale) checkResaleVideo(resale, resaleInput)
   const sources = new Map<string, LoadedFile>()
   for (const ref of references) {
     if (ref.kind !== 'image' && ref.kind !== 'audio' && ref.kind !== 'video')
@@ -673,6 +716,13 @@ async function generateVideo(
       type: `reference_${ref.kind}` as VideoMedia['type'],
       url: await mediaUrl(ref),
     })
+  if (resale)
+    return submitResaleTask(
+      ctx,
+      VIDEO_SYNTHESIS_PATH,
+      media.some((item) => item.url.startsWith('oss://')),
+      { model, ...resaleVideoBody(resale, resaleInput, media) },
+    )
   const text =
     limits.optionalVideoPrompt && !prompt.trim()
       ? undefined
@@ -893,8 +943,15 @@ export function createBailianAdapter(
           }
           return { state: 'succeeded', outputs, usage: parseUsage({ usage: result.usage }) }
         }
-        case 'image.generate':
-          return generateImage(request, ctx, resolved!)
+        case 'image.generate': {
+          const protocol = resaleImage(resolved!.channel.protocol)
+          if (!protocol) return generateImage(request, ctx, resolved!)
+          const maxMB = modelLimits(models, model).media?.image?.maxMB
+          return generateResaleImage(request, ctx, resolved!, protocol, {
+            read: (ref) => readAsset(ctx, ref),
+            upload: (ref, source) => uploadAsset(ctx, ref, model, undefined, source, maxMB),
+          })
+        }
         case 'audio.speech': {
           const input = request.input as CapabilityInput<'audio.speech'>
           const tts = ttsModels(models)
@@ -1125,6 +1182,17 @@ export function createBailianAdapter(
           .map(asJson)
           .filter((result) => 'subtask_status' in result || 'transcription_url' in result)
         if (subtasks.length) return transcriptionResult(subtasks, data, ctx)
+        if (Array.isArray(output.choices)) {
+          const urls = choiceContents(data)
+            .map((part) => part.image)
+            .filter((url) => typeof url === 'string')
+          if (!urls.length) throw new ProviderError('unknown', '百炼没有返回生成图片')
+          return {
+            state: 'succeeded',
+            outputs: urls.map((url) => fileOutput('image', url, imageFormat(url))),
+            usage: parseUsage(data),
+          }
+        }
         if (Array.isArray(output.results)) {
           const urls = arr(output.results)
             .map(asJson)

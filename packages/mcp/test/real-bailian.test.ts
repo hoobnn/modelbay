@@ -434,3 +434,59 @@ describe('bailian 图片 / 视频 / 语音经 submit', () => {
     expect(audio).toMatchObject({ type: 'audio', mimeType: 'audio/mpeg' })
   })
 })
+
+describe('bailian 转售模型', () => {
+  const task = () => Response.json({ output: { task_id: 't-1', task_status: 'PENDING' } })
+
+  it('generate_image：parameters 里的画幅和组图参数进请求体，返回可查询的任务', async () => {
+    const { captured, error, result } = await call(
+      'generate_image',
+      {
+        model: 'bailian:kling/kling-v4-image-generation',
+        prompt: '猫',
+        images: ['https://x.test/a.png'],
+        parameters: { aspect_ratio: '3:4', result_type: 'series', series_amount: 3 },
+      },
+      task,
+    )
+    expect(error).toBeUndefined()
+    expect(JSON.stringify(result)).toContain('t-1')
+    expect(captured).toHaveLength(1)
+    expect(captured[0]!.body).toEqual({
+      model: 'kling/kling-v4-image-generation',
+      input: {
+        messages: [{ role: 'user', content: [{ text: '猫' }, { image: 'https://x.test/a.png' }] }],
+      },
+      parameters: {
+        watermark: false,
+        resolution: '2k',
+        aspect_ratio: '3:4',
+        result_type: 'series',
+        series_amount: 3,
+      },
+    })
+  })
+
+  it('generate_video：编辑任务和官方主体从 parameters 传入', async () => {
+    const { captured, error } = await call(
+      'generate_video',
+      {
+        model: 'bailian:kling/kling-v4-omni-reference-video-generation',
+        prompt: '换成夜景',
+        reference_videos: ['https://x.test/a.mp4'],
+        parameters: { reference_task_type: 'edit', element_list: [{ element_id: 7 }] },
+      },
+      task,
+    )
+    expect(error).toBeUndefined()
+    expect(captured[0]!.body).toMatchObject({
+      input: {
+        media: [{ type: 'base', url: 'https://x.test/a.mp4' }],
+        element_list: [{ element_id: 7 }],
+      },
+      parameters: { mode: 'pro' },
+    })
+    expect(captured[0]!.body.parameters).not.toHaveProperty('element_list')
+    expect(captured[0]!.body.parameters).not.toHaveProperty('reference_task_type')
+  })
+})

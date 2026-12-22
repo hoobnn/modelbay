@@ -11,6 +11,8 @@ import gptImage25Flare from './gpt-image-2-5-flare'
 
 import gptImage26Sunburst from './gpt-image-2-6-sunburst'
 import gptImage26Flare from './gpt-image-2-6-flare'
+import textEmbedding3Small from './text-embedding-3-small'
+import textEmbedding3Large from './text-embedding-3-large'
 
 export const all: ModelDeclaration[] = [
   gpt63Astra,
@@ -24,4 +26,6 @@ export const all: ModelDeclaration[] = [
   gptImage26Flare,
   gptImage25Sunburst,
   gptImage25Flare,
+  textEmbedding3Small,
+  textEmbedding3Large,
 ]

@@ -136,9 +136,13 @@ export function remoteError(status: number, value: unknown, ctx: AdapterContext)
   const error = asJson(data.error)
   const code = String(error.code ?? data.code ?? '').toLowerCase()
   const raw = String(error.message ?? data.message ?? `百炼 HTTP ${status}`)
-  const message = maskSecrets(raw, apiKeySecrets(ctx), { mask: '[REDACTED]', tokens: true })
+  // 转售模型要先在控制台开通。没开通时上游照样收下任务，再以 InvalidParameter 失败
+  const inactive = /product is not activated/i.test(raw)
+  const message =
+    (inactive ? '该模型还没有开通：请在百炼控制台的模型广场找到它并开通，再重试。上游提示：' : '') +
+    maskSecrets(raw, apiKeySecrets(ctx), { mask: '[REDACTED]', tokens: true })
   const normalized: ProviderErrorCode =
-    status === 401 || status === 403 || /apikey|accessdenied|unauthorized/.test(code)
+    inactive || status === 401 || status === 403 || /apikey|accessdenied|unauthorized/.test(code)
       ? 'auth'
       : /quota|arrear|balance|insufficient/.test(code)
         ? 'quota'

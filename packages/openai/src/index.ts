@@ -39,6 +39,7 @@ import {
 import { normalizedBase } from './config'
 import { buildEditBody, buildImageBody, generateOpenAIImage, parseImageResponse } from './media'
 import type { OpenAIAdapterOptions } from './mask'
+import { embed } from './embed'
 
 export type { EditMaskInput, EditMaskPreparer, ImageBytes, PreparedEdit } from './mask'
 export type { OpenAIAdapterOptions } from './mask'
@@ -229,6 +230,28 @@ async function submit(
       returnEditState: extra.return_edit_state === true,
     })
   }
+
+  // text.embed 的输入不是 CapabilityInputs 的成员，按字符串比较
+  if (kind === 'openai' && String(req.capability) === 'text.embed')
+    return embed({
+      ctx,
+      baseURL: base,
+      model,
+      input: asJson(req.input),
+      declaration,
+      post: (body) =>
+        request({
+          ctx,
+          url: `${base}/embeddings`,
+          method: 'POST',
+          headers: bearerJsonHeaders(key),
+          body,
+          label: tag,
+          messages: transport,
+          secrets: [key],
+          classify: classifyOpenAI,
+        }),
+    })
 
   throw new ProviderError('invalid_input', `${tag} 不支持此能力：${req.capability}`)
 }
