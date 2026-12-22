@@ -33,7 +33,7 @@ Use the native Responses request API for complete web-tool conversation history
 and file content blocks; normalized `ChatMessage` only carries text and images.
 The native Messages, Chat Completions and FIM APIs accept vendor request bodies.
 
-Standalone search, URL fetch, OCR, files, balance, model discovery and speech APIs
+Standalone search, URL fetch, OCR, files, model discovery and speech APIs
 are exposed as SDK functions and named MCP tools. ASR and TTS have no official
 model ID, so they are services rather than invented model declarations.
 

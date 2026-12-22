@@ -114,6 +114,7 @@ Also implemented:
 
 - `voice-clone` — multipart upload + `POST /v1/voice_clone`
 - `voice-design` — `POST /v1/voice_design`
+- `voice-list` — `POST /v1/get_voice` (system, cloned and designed voices, optional paging)
 - `upload-file` — `POST /v1/files/upload` (FormData via `ctx.assets`)
 - `list-video-tasks` — `GET /v2/query/video_generation` (paginated)
 - `delete-video-task` — cancel a queued task or remove a completed task record
@@ -121,8 +122,7 @@ Also implemented:
 - `raw-request` — a relative path, GET / POST / DELETE, body and query
 
 MCP exposes `create_h3_context_ir_task` and `h3_image_context_ir` for prompt enhancement.
-Enable the `management` group for `list_video_tasks`, `delete_video_task` and `regenerate_video`,
-or the `node` group for `upload_file`.
+Enable the `management` group for `delete_video_task`.
 
 ## Errors and redaction
 

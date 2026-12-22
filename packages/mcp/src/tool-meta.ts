@@ -24,21 +24,18 @@ const TOOL_LOCAL: Record<string, LocalHandler> = {
   list_capabilities: 'capabilities',
   list_speech_capabilities: 'capabilities',
   get_speech_usage_examples: 'usage-examples',
-  list_models: 'models',
   list_jobs: 'jobs',
   get_job: 'jobs',
   recover_job: 'jobs',
-  get_voice: 'voices',
-  list_voices: 'voices',
 }
 
 /** 本地工具里联网查询的那几个（其余本地工具都是不联网的 `local`）。 */
-const QUERY_TOOLS = new Set(['get_job', 'recover_job', 'get_voice', 'list_voices'])
+const QUERY_TOOLS = new Set(['get_job', 'recover_job'])
 
 /**
  * 超出基线的新工具：从声明派生可用模型与生命周期，避免客户端硬编码模型清单。
  * 名字要符合 MCP 客户端的工具名约束 `^[a-zA-Z0-9_-]{1,64}$`（Claude 会拒绝带冒号的名字），
- * 所以不用 `models:list`；也不叫 `list_models`，那是百炼基线里的官方模型目录查询，语义不同。
+ * 所以不用 `models:list`。
  */
 export const EXTRA_TOOL_NAMES = ['list_declared_models'] as const
 

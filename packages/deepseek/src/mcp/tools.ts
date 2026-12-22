@@ -8,6 +8,8 @@ const file = {
   description: 'SDK AssetRef，或 { base64: "文件的 base64 内容" }；不在工具内读取任意本地路径。',
   additionalProperties: true,
 }
+/** 统一入口的 chat 和 find_models 已覆盖，只在单独启动本平台时提供。 */
+const COVERED = new Set(['responses', 'messages', 'chat-completions', 'list-remote-models'])
 function nativeTool(
   name: string,
   op: string,
@@ -21,7 +23,9 @@ function nativeTool(
     native: op,
     nature,
     description,
-    ...(nature === 'mutate' || op === 'upload-file' ? { group: 'management' as const } : {}),
+    // 上传是识别和引用文件的前置步骤，只有删除归入管理组
+    ...(op === 'delete-file' ? { group: 'management' as const } : {}),
+    ...(COVERED.has(op) ? { platformOnly: true } : {}),
     inputSchema: { type: 'object', properties, required, additionalProperties: false },
   }
 }
@@ -148,7 +152,6 @@ export const deepseekTools: ToolSpec[] = [
     ['file_id'],
     'mutate',
   ),
-  nativeTool('get_balance', 'user-balance', '查询 DeepSeek 账户余额。', {}, [], 'query'),
   nativeTool(
     'list_remote_models',
     'list-remote-models',

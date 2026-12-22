@@ -191,6 +191,7 @@ function buildTool(
     ...(entry.mapArguments ? { mapArguments: entry.mapArguments } : {}),
     ...(entry.capabilityBy ? { capabilityBy: entry.capabilityBy } : {}),
     ...(entry.unified ? { unified: entry.unified } : {}),
+    ...(entry.platformOnly ? { platformOnly: true } : {}),
     ...(hasModels ? { modelOptions: modelOptionNames(entry, models) } : {}),
   }
 

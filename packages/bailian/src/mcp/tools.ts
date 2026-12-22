@@ -315,6 +315,9 @@ export const bailianTools: ToolSpec[] = [
   toolHelp(),
   {
     name: 'get_voice',
+    native: 'voice-query',
+    nature: 'query',
+    mapArguments: ({ voice, kind }) => ({ voice_id: voice, kind }),
     summary: '查询自定义音色详情，合成时使用返回的 target_model。',
     channels: ['bailian'],
     description:
@@ -344,22 +347,9 @@ export const bailianTools: ToolSpec[] = [
     inputSchema: listJobsSchema(),
   },
   {
-    name: 'list_models',
-    description:
-      '查询百炼官方模型目录（包括视频等全模态），按名称过滤，最多max_pages页。\n' +
-      '返回模型ID及能力、快照、上下文、价格等官方字段；complete标记是否取完分页。\n' +
-      '目录存在不等于当前API Key拥有调用权限，account_verified固定false；权限需单独核实。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'list_modelsArguments',
-      properties: {
-        keyword: nullable('string'),
-        max_pages: { type: 'integer', default: 20, minimum: 1, maximum: 100 },
-      },
-    },
-  },
-  {
     name: 'list_voices',
+    native: 'voice-list',
+    nature: 'query',
     summary: '分页查询自定义音色，可按前缀过滤。',
     channels: ['bailian'],
     description:

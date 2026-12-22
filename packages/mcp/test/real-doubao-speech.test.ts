@@ -441,26 +441,6 @@ describe('管理类工具', () => {
     expect(captured[0]!.url).toContain('Action=CreateBoostingTable')
     expect(captured[0]!.body).toEqual({ BoostingTableName: 't', content: '火山\n豆包' })
   })
-
-  it('speech_console：action 进签名请求', async () => {
-    const { handlers, captured } = await setup(() => Response.json({}))
-    await handlers.callTool('speech_console', { action: 'ListSpeakers', parameters: {} })
-    expect(captured[0]!.url).toContain('Action=ListSpeakers')
-    expect(captured[0]!.url).toContain('Version=2025-05-20')
-  })
-
-  it('speech_raw_request product=http：request 为请求体，resource_id 为资源头', async () => {
-    const { handlers, captured } = await setup(() => Response.json({}))
-    await handlers.callTool('speech_raw_request', {
-      product: 'http',
-      path: '/api/v3/tts/get_voice',
-      request: { speaker_id: 'S_x' },
-      resource_id: 'seed-icl-2.0',
-    })
-    expect(captured[0]!.url).toContain('/api/v3/tts/get_voice')
-    expect(captured[0]!.body).toEqual({ speaker_id: 'S_x' })
-    expect(captured[0]!.headers['x-api-resource-id']).toBe('seed-icl-2.0')
-  })
 })
 
 describe('采样率 schema 从声明派生', () => {

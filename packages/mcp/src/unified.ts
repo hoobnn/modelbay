@@ -8,7 +8,7 @@ import { modelLimitsText, modelParamsProblem, ProviderError } from 'modelbay'
 import type { ModelInfo, UnifiedTask } from 'modelbay'
 import { z } from 'zod'
 import { deriveAnnotations } from './derive'
-import { compactTool, modelOptions, toolsInGroups } from './generate'
+import { compactTool, modelOptions } from './generate'
 import { createSkillCatalog } from './skills'
 import type { CallToolResult, GeneratedTool, MCPTool, ServerHandlers, ServerInfo } from './types'
 import {
@@ -37,9 +37,9 @@ type Args = Record<string, unknown>
 export interface UnifiedOptions {
   platforms: readonly UnifiedPlatform[]
   serverInfo: ServerInfo
-  /** 只提供这些任务工具；find_models、describe_model、get_job 始终保留。 */
+  /** 只提供这些工具，平台专属工具写带前缀的名字；find_models、describe_model、get_job 始终保留。 */
   tools?: readonly string[]
-  /** 额外提供的平台专属工具：`平台.工具`、`平台` 或 `all`。 */
+  /** 提供哪些平台专属工具：`平台.工具`、`平台` 或 `none`；不设就全部提供。 */
   platformTools?: readonly string[]
   /** `任务=渠道:ID`。 */
   defaultModels?: readonly string[]
@@ -120,21 +120,25 @@ function parseDefaults(options: UnifiedOptions, catalog: readonly CatalogEntry[]
 
 /** 统一入口没有对应任务的平台工具，按平台加前缀，避免重名。 */
 function platformTools(options: UnifiedOptions) {
-  const selected = new Set(options.platformTools ?? [])
+  const selected = options.platformTools && new Set(options.platformTools)
   const enabled = new Map<string, { platform: UnifiedPlatform; tool: GeneratedTool }>()
   const disabled: string[] = []
+  const gated: string[] = []
   for (const platform of options.platforms) {
     if (platform.missing.length) continue
-    for (const tool of toolsInGroups(platform.set, platform.groups)) {
-      const remote = tool.route.kind !== 'local' || ['list_voices', 'get_voice'].includes(tool.name)
-      if (tool.unified || !remote) continue
+    for (const tool of platform.set.all) {
+      if (tool.unified || tool.platformOnly || tool.route.kind === 'local') continue
       const id = `${platform.key}.${tool.name}`
-      if (selected.has('all') || selected.has(platform.key) || selected.has(id))
-        enabled.set(`${platform.key.replaceAll('-', '_')}_${tool.name}`, { platform, tool })
+      const name = `${platform.key.replaceAll('-', '_')}_${tool.name}`
+      const offered = selected
+        ? selected.has(platform.key) || selected.has(id)
+        : !options.tools || options.tools.includes(name)
+      if (!platform.groups.includes(tool.group)) gated.push(`${id}（${tool.group} 组）`)
+      else if (offered) enabled.set(name, { platform, tool })
       else disabled.push(id)
     }
   }
-  return { enabled, disabled }
+  return { enabled, disabled, gated }
 }
 
 export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
@@ -180,7 +184,11 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       )
     if (extras.disabled.length)
       lines.push(
-        `未启用的平台专属工具：${extras.disabled.join('、')}。需要时让用户在 MODELBAY_MCP_PLATFORM_TOOLS 里填工具名或平台名，然后重连。`,
+        `未启用的平台专属工具：${extras.disabled.join('、')}。需要时让用户调整 MODELBAY_MCP_PLATFORM_TOOLS，然后重连。`,
+      )
+    if (extras.gated.length)
+      lines.push(
+        `默认关闭的管理工具：${extras.gated.join('、')}。需要时让用户在 MODELBAY_MCP_GROUPS 里加上对应的组，然后重连。`,
       )
     return lines.join('\n')
   }
@@ -444,7 +452,17 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
     const extraTool = extras.enabled.get(name)
     if (extraTool) {
       const { platform, tool } = extraTool
-      return withJobRef(await platform.handlers.callTool(tool.name, raw), platform.channels[0]!)
+      // 统一入口给出的任务 ID 带渠道，平台工具只认原 ID
+      const args = Object.fromEntries(
+        Object.entries(raw).map(([key, value]) => {
+          const prefix =
+            key.endsWith('task_id') &&
+            typeof value === 'string' &&
+            platform.channels.find((channel) => value.startsWith(`${channel}:`))
+          return [key, prefix ? value.slice(prefix.length + 1) : value]
+        }),
+      )
+      return withJobRef(await platform.handlers.callTool(tool.name, args), platform.channels[0]!)
     }
     const tool = tools.find((item) => item.name === name)
     if (!tool) return invalid(`未知工具 ${name}`)

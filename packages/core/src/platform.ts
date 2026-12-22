@@ -86,6 +86,8 @@ export interface ToolSpec {
   channels?: readonly string[]
   /** 操作性质；缺省按通用工具名约定，再缺省为 `generate`。 */
   nature?: ToolNature
+  /** 统一入口的通用任务已覆盖，只在单独启动本平台时提供。 */
+  platformOnly?: boolean
   /** 工具组；缺省按通用工具名约定，再缺省为 `core`。 */
   group?: ToolGroup
   /**

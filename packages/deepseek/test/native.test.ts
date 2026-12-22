@@ -74,12 +74,8 @@ describe('DeepSeek standalone APIs', () => {
     await expect(
       runNative('delete-file', { file_id: '../user/balance' }, ctx),
     ).rejects.toMatchObject({ code: 'invalid_input' })
-    await runNative('user-balance', {}, ctx)
     await runNative('list-remote-models', {}, ctx)
-    expect(requests.slice(-2).map((r) => r.url)).toEqual([
-      'https://api.deepseek.com/user/balance',
-      'https://api.deepseek.com/models',
-    ])
+    expect(requests.at(-1)?.url).toBe('https://api.deepseek.com/models')
   })
   it('preserves native protocol payloads and never authenticates arbitrary URLs', async () => {
     const { ctx, requests } = context({ content: [], usage: { input_tokens: 1 } })

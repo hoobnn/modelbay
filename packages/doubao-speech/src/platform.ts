@@ -16,8 +16,6 @@ export const doubaoSpeechPlatform = definePlatform<DoubaoAdapterOptions>({
   models: all,
   secrets: {
     required: [[apiKey], [appId, accessToken]],
-    // 控制台 OpenAPI 用的 IAM AK/SK，和语音 API Key 是两套凭证
-    optional: ['VOLC_ACCESS_KEY_ID', 'VOLC_SECRET_ACCESS_KEY'],
     aliases: {
       [apiKey]: apiKeyAliases,
       [appId]: appIdAliases,

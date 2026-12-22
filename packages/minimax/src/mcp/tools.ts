@@ -143,7 +143,7 @@ export const minimaxTools: ToolSpec[] = [
     group: 'management',
     description:
       '取消queued任务，或删除succeeded/failed任务的云端记录；running任务不支持取消。\n' +
-      '会影响云端任务，仅用户要求取消/删除时调用；保留本地已下载文件。admin工具组默认关闭。\n',
+      '会影响云端任务，仅用户要求取消/删除时调用；保留本地已下载文件。\n',
     inputSchema: {
       type: 'object',
       title: 'delete_video_taskArguments',
@@ -204,7 +204,6 @@ export const minimaxTools: ToolSpec[] = [
     name: 'list_video_tasks',
     native: 'list-video-tasks',
     nature: 'query',
-    group: 'management',
     description:
       '分页查询云端最近7天H3任务，不下载。task_type为generation/h3_context_ir/regeneration；model按官方filter.model过滤（如MiniMax-H3）。\n' +
       'status为queued/running/succeeded/failed/cancelled；本地历史记录用list_jobs。\n',
@@ -222,12 +221,23 @@ export const minimaxTools: ToolSpec[] = [
   },
   {
     name: 'list_voices',
+    native: 'voice-list',
+    nature: 'query',
     description:
-      '查询本账号可用音色；voice_type为all/system/voice_cloning/voice_generation，不生成语音。',
+      '查询本账号可用音色，不生成语音。voice_type：all（默认）/ system / voice_cloning / voice_generation；只看自己的音色时传后两种。\n' +
+      '复刻和设计的音色要正式合成过一次才会出现在这里。音色多时传 page_size（1–500）或 cursor 分页，此时须指定单一类型，下一页传返回的 next_cursor。\n',
     inputSchema: {
       type: 'object',
       title: 'list_voicesArguments',
-      properties: { voice_type: { type: 'string', default: 'all' } },
+      properties: {
+        voice_type: {
+          type: 'string',
+          enum: ['all', 'system', 'voice_cloning', 'voice_generation'],
+          default: 'all',
+        },
+        page_size: { ...nullable('integer'), minimum: 1, maximum: 500 },
+        cursor: nullable('string'),
+      },
     },
   },
   {
@@ -267,7 +277,6 @@ export const minimaxTools: ToolSpec[] = [
   {
     name: 'regenerate_video',
     native: 'video-2k-rerender',
-    group: 'management',
     description:
       '创建视频再生成任务（官方 POST /v2/video_regeneration）：将符合MiniMax-H3 768P输出规格的视频再生成为2K，单独计费；不是任意视频放大。\n' +
       'source_task_id与content二选一。按ID需要白名单、属于本账号且7天内成功生成的源任务。\n' +
@@ -396,7 +405,6 @@ export const minimaxTools: ToolSpec[] = [
       asset_id: file,
       ...(typeof purpose === 'string' && purpose ? { purpose } : {}),
     }),
-    group: 'node',
     description:
       '上传指定本地绝对路径，返回file_id和mm_file://引用，不生成媒体。\n' +
       'purpose支持video_generation_input（图片<=30MB/视频<=50MB/音频<=15MB，保存7天）、voice_clone和prompt_audio（<=20MB）。\n' +

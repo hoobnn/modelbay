@@ -14,7 +14,7 @@
 - **两家及以上平台都有的能力**，做成归一化能力，有统一的输入输出类型：
   - 基础 9 种：`text.chat`、`image.generate`、`image.edit`、`image.process`、`video.generate`、`audio.speech`、`audio.music`、`audio.sfx`、`audio.transcribe`
   - 另外 4 种：`voice.clone`、`voice.design`、`voice.list`（三家都有），`text.embed`（两家）
-- **只有一家有的能力**，走 `native(op, params)`，参数 schema 由适配器自己声明。MCP 照样能为它生成工具，上层应用不必为它做通用界面。目前属于这一类的有：重排序、数字人对口型、H3 Context IR、2K 再生成、播客、同传、翻译、妙记、控制台管理、热词表、原始请求兜底。第二家平台也支持后，再升级成归一化能力。
+- **只有一家有的能力**，走 `native(op, params)`，参数 schema 由适配器自己声明。MCP 照样能为它生成工具，上层应用不必为它做通用界面。目前属于这一类的有：重排序、数字人对口型、H3 Context IR、2K 再生成、播客、同传、翻译、妙记、热词表、原始请求兜底。第二家平台也支持后，再升级成归一化能力。
 - **视频编辑**暂时放进 `native`。百炼的指令编辑和 MiniMax 的 2K 再生成语义不同，不合并。
 - **实时对话**单独定义 `session` 接口（open / send / receive / close），按需实现，不套进 submit / poll 模型。
 

@@ -262,6 +262,11 @@ describe('listVideoTasks / assetDataUrl / dispatch', () => {
         { voice_id: 'DesignVoice_1', prompt: 'p', preview_text: 't' },
         [fixture('voice-design').response.body],
       ],
+      [
+        'voice-list',
+        { voice_type: 'voice_cloning', page_size: 10 },
+        [{ voice_cloning: [], has_more: false, base_resp: { status_code: 0 } }],
+      ],
       ['upload-file', { asset_id: 'a1' }, [fixture('upload').response.body]],
       ['list-video-tasks', {}, [fixture('list-tasks').response.body]],
       ['raw-request', { path: '/v1/models', method: 'GET' }, [{ base_resp: { status_code: 0 } }]],

@@ -25,7 +25,7 @@ export const OUT_DIR_ENV_VAR = 'MODELBAY_MCP_OUT_DIR'
 /** 统一入口各任务的默认模型，如 `image=ark:<ID>,video=bailian:<ID>`；不设就要求调用方选模型。 */
 export const DEFAULT_MODELS_ENV_VAR = 'MODELBAY_MCP_DEFAULT_MODELS'
 
-/** 统一入口额外提供哪些平台专属工具：`平台.工具`、`平台` 或 `all`，逗号分隔。 */
+/** 统一入口提供哪些平台专属工具：`平台.工具`、`平台` 或 `none`，逗号分隔；不设就全部提供。 */
 export const PLATFORM_TOOLS_ENV_VAR = 'MODELBAY_MCP_PLATFORM_TOOLS'
 
 /** 工具组开关。默认只暴露 core；其余三组默认不启用。 */
@@ -94,13 +94,7 @@ export type ToolRoute =
   | { kind: 'native'; op: string; nature: ToolNature }
   | { kind: 'local'; handler: LocalHandler; nature: ToolNature }
 
-export type LocalHandler =
-  | 'tool-help'
-  | 'capabilities'
-  | 'models'
-  | 'jobs'
-  | 'voices'
-  | 'usage-examples'
+export type LocalHandler = 'tool-help' | 'capabilities' | 'models' | 'jobs' | 'usage-examples'
 
 /** 生成后的工具（含内部字段，供 server 路由与分组过滤用）。 */
 export interface GeneratedTool extends MCPTool {
@@ -112,6 +106,7 @@ export interface GeneratedTool extends MCPTool {
   capabilityBy?: ToolSpec['capabilityBy']
   /** 承接统一入口的哪种任务。 */
   unified?: ToolSpec['unified']
+  platformOnly?: boolean
   /** 由各模型 optionsSchema 并入的参数名：只有部分模型支持，调用时按所选模型核对。 */
   modelOptions?: readonly string[]
 }

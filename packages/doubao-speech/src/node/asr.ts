@@ -286,7 +286,7 @@ export async function transcribeStream(
 }
 
 /**
- * `speech_raw_request(product='asr_stream' / 'asr_websocket')` 的实现入口。
+ * `native('raw-request', { product: 'asr_stream' | 'asr_websocket' })` 的实现入口。
  *
  * 参数：`audio` 是本地 WAV / PCM 路径，`mode` 是 realtime 或 sentence，
  * `request` 是官方的完整请求体（`audio` / `request` 两段原样合并）。
