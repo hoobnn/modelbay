@@ -14,7 +14,7 @@
  * 仓库里不存任何官方文档内容，也不存上一次的结果：每次都拿现抓的原文和声明核对。
  * 抓到的全文和报告只写到不进仓库的 .upstream-docs/<平台>/，供本地查看和 CI artifact。
  */
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { audit, planCatalog, type Gap, type LifecycleGap, type Snapshot } from './audit'
 import {
@@ -29,7 +29,7 @@ import {
 } from './declarations'
 import { closeRenderer, fetchPage, linksIn } from './fetch'
 import { dates, normalizeSnapshot, parseRows } from './markdown'
-import { needsAttention, type PageStatus, renderReport } from './report'
+import { type PageStatus, renderNotifications, renderReport } from './report'
 import {
   captureCoverage,
   readCapture,
@@ -174,7 +174,6 @@ interface AuditResult {
   errors: number
   complete: boolean
   lifecycleComplete: boolean
-  attention: boolean
 }
 
 async function auditPlatform(
@@ -200,19 +199,14 @@ async function auditPlatform(
   }))
   const { failedUrls, complete, lifecycleComplete } = captureCoverage(captured)
 
-  const config = sourcesOf(platform)
+  const { pages: _pages, key: _key, ...rules } = sourcesOf(platform)
   const gaps = audit({
     platform,
     today: options.today,
     snapshots: usableSnapshots(captured),
     declared,
-    ...(config.prefixes ? { prefixes: config.prefixes } : {}),
-    ...(config.excludePrefixes ? { excludePrefixes: config.excludePrefixes } : {}),
-    ...(config.digitless ? { digitless: config.digitless } : {}),
     failedUrls,
-    catalogAliases: config.catalogAliases,
-    ...(config.unlisted ? { unlisted: config.unlisted } : {}),
-    ...(config.skipped ? { skipped: config.skipped } : {}),
+    ...rules,
   })
 
   const lifecycle = gaps.filter((gap): gap is LifecycleGap => gap.kind === 'lifecycle')
@@ -229,17 +223,17 @@ async function auditPlatform(
     }
   }
 
-  const report = renderReport({
-    platform,
-    gaps,
-    pages,
-    complete,
-    lifecycleComplete,
-    applied,
-    skeletons,
-  })
+  const input = { platform, gaps, pages, complete, lifecycleComplete, applied, skeletons }
   mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, 'report.md'), report)
+  writeFileSync(join(directory, 'report.md'), renderReport(input))
+  // 空文件表示已核实无差距，缺文件表示证据不足。重放时也不能留下旧通知。
+  const notifications = renderNotifications(input)
+  for (const kind of ['lifecycle', 'daily', 'weekly'] as const) {
+    const path = join(directory, `${kind}.md`)
+    if (kind === 'lifecycle' ? lifecycleComplete : complete)
+      writeFileSync(path, notifications[kind])
+    else rmSync(path, { force: true })
+  }
 
   return {
     platform,
@@ -247,7 +241,6 @@ async function auditPlatform(
     complete,
     lifecycleComplete,
     errors: failedUrls.length,
-    attention: needsAttention(gaps),
   }
 }
 
@@ -330,7 +323,6 @@ async function main(argv: string[]): Promise<number> {
     githubOutput({
       complete: String(results.every((result) => result.complete)),
       lifecycle_complete: String(results.every((result) => result.lifecycleComplete)),
-      attention: String(results.some((result) => result.attention)),
       errors: String(results.reduce((sum, result) => sum + result.errors, 0)),
     })
     return results.every((result) => result.complete) ? 0 : 1

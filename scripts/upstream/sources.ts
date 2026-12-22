@@ -42,11 +42,10 @@ export interface PlatformSources {
    * 返回不一致、已按接口核实过的 ID（写注释说明）。
    */
   unlisted?: string[]
-  /**
-   * 官方列表页上有、决定不接的渠道内 ID（写注释说明原因）。其余未声明的 ID 都会让跟踪 issue 开着，
-   * 新模型上线第二天就有提醒；处理方式是接入，或者加进这里。
-   */
+  /** 官方列表页上有、决定不接的渠道内 ID（写注释说明原因）。 */
   skipped?: string[]
+  /** 仅跳过非套餐渠道中明确不接的新型号。用无状态正则完整匹配小写 ID。 */
+  skippedFamilies?: RegExp[]
 }
 
 export const SOURCES: PlatformSources[] = [
@@ -387,6 +386,14 @@ export const SOURCES: PlatformSources[] = [
     ],
     // OpenAI 的语音与研究模型 ID 不带版本号（gpt-transcribe、gpt-rosalind-research 等）。
     digitless: ['gpt'],
+    skippedFamilies: [
+      // 2026-12-22 核对 https://developers.openai.com/api/docs/models/gpt-6.2-cyber
+      // Cyber 安全研究模型需要专项审批。
+      /^gpt-\d+(?:\.\d+)*-cyber$/,
+      // 2026-12-19 核对 https://developers.openai.com/api/docs/models/gpt-live-1.2
+      // Live / Realtime 实时双工对话不在支持范围。带额外后缀的型号仍逐项核对。
+      /^gpt-(?:live|realtime)-\d+(?:\.\d+)*$/,
+    ],
     skipped: [
       // 2026-11-11 逐个核对官方列表页后分组；要接的从这里删掉再写声明，新增条目写明不接的原因。
       // 旧版本：已声明 gpt-6 / gpt-6.1 系列
@@ -401,19 +408,8 @@ export const SOURCES: PlatformSources[] = [
       'gpt-5.6-sol',
       'gpt-5.6-terra',
       'gpt-6-sol',
-      // 需单独申请权限的安全研究模型
-      'gpt-5.6-cyber',
-      'gpt-6-cyber',
       // 实时 / 音频对话，不在支持的能力内
       'gpt-audio-1.5',
-      'gpt-live-1',
-      'gpt-live-1.1',
-      // 2026-12-19 核对 https://developers.openai.com/api/docs/models/gpt-live-1.2
-      // Live 实时双工对话，可接收视频输入，输出为语音和文本。
-      'gpt-live-1.2',
-      'gpt-realtime-1.5',
-      'gpt-realtime-2',
-      'gpt-realtime-2.1',
       'gpt-realtime-2.1-mini',
       // 开放权重模型，平台不提供托管调用
       'gpt-oss-120b',

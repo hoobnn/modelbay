@@ -11,7 +11,7 @@
  *
  * 官方 → 声明：
  * - `undeclared`：官方列表页当前小节里有、我们没声明的模型 ID。历史模型不再支持，不报；
- *   `skipped` 里登记过、决定不接的也不报。
+ *   决定不接的型号可按 ID（`skipped`）或系列（`skippedFamilies`，仅非套餐渠道）跳过。
  */
 import { dates, parseRows, plainText, type Row, tokens } from './markdown'
 
@@ -104,6 +104,8 @@ export interface AuditInput {
   unlisted?: string[]
   /** 官方列表页上有、决定不接的渠道内 ID。 */
   skipped?: string[]
+  /** 非套餐渠道中明确不接的系列，完整匹配小写 ID。 */
+  skippedFamilies?: RegExp[]
   /** 渠道 → 官方目录的展示写法 → 已声明的 API ID。 */
   catalogAliases?: Readonly<Record<string, Readonly<Record<string, string>>>>
 }
@@ -129,6 +131,11 @@ const LEGACY_SECTION =
   /历史模型|历史版本|旧版|legacy|deprecated|previous (models|generation)|older models/i
 
 const lower = (value: string) => value.toLowerCase()
+
+/** 方舟 Agent Plan 等套餐目录没有个人版与团队版之分，仍按套餐渠道处理。 */
+export function isPlanChannel(channel: string): boolean {
+  return channel.endsWith('-plan')
+}
 
 function evidenceCells(row: Row): string[] {
   return row.cells.filter((_, index) => !REPLACEMENT_HEADER.test(row.header[index] ?? ''))
@@ -406,6 +413,18 @@ export function audit(input: AuditInput): Gap[] {
   )
   const unlisted = new Set((input.unlisted ?? []).map(lower))
   const skipped = new Set((input.skipped ?? []).map(lower))
+  const skippedFamilies = input.skippedFamilies ?? []
+  for (const pattern of skippedFamilies) {
+    if (
+      !pattern.source.startsWith('^') ||
+      !pattern.source.endsWith('$') ||
+      pattern.multiline ||
+      pattern.global ||
+      pattern.sticky
+    ) {
+      throw new Error(`skippedFamilies 需要 ^ 和 $ 锚定且不能使用 m、g、y 标志：${pattern}`)
+    }
+  }
   const digitless = new Set((input.digitless ?? []).map(lower))
   const failedUrls = new Set(input.failedUrls ?? [])
   const catalogAliases = new Map(
@@ -417,9 +436,13 @@ export function audit(input: AuditInput): Gap[] {
 
   // 已声明的名字 → 模型（渠道内 ID 和别名都算）
   const byName = new Map<string, DeclaredModel>()
-  const channelIds = new Set<string>()
+  const byChannel = new Map<string, DeclaredModel>()
   for (const model of input.declared) {
-    for (const ref of model.channels) channelIds.add(`${ref.channel}\n${lower(ref.id)}`)
+    for (const ref of model.channels) {
+      for (const name of [ref.id, ...model.aliases]) {
+        byChannel.set(`${ref.channel}\n${lower(name)}`, model)
+      }
+    }
     for (const name of [...model.channels.map((ref) => ref.id), ...model.aliases]) {
       byName.set(lower(name), model)
     }
@@ -586,6 +609,8 @@ export function audit(input: AuditInput): Gap[] {
       continue
     }
     const aliases = catalogAliases.get(channel)
+    const plan = isPlanChannel(channel)
+    const families = plan ? [] : skippedFamilies
     const listed = listedByChannel.get(channel) ?? {
       names: new Set<string>(),
       products: new Set<string>(),
@@ -603,8 +628,9 @@ export function audit(input: AuditInput): Gap[] {
       for (const { id, product, label } of catalogMentions(row, text, isModelId)) {
         const name = lower(id)
         const target = aliases?.get(name)
-        const listedName = target && channelIds.has(`${channel}\n${target}`) ? target : name
-        const model = byName.get(listedName)
+        const listedName = target && byChannel.has(`${channel}\n${target}`) ? target : name
+        // 方舟套餐也可能新增已在按量目录声明的同名型号。
+        const model = plan ? byChannel.get(`${channel}\n${listedName}`) : byName.get(listedName)
         if (legacy) {
           if (model && !legacyHits.has(`${channel}\n${model.canonicalId}`)) {
             legacyHits.set(`${channel}\n${model.canonicalId}`, {
@@ -630,7 +656,9 @@ export function audit(input: AuditInput): Gap[] {
           (product && declaredStems.has(name)) ||
           skipped.has(name) ||
           candidates.has(key) ||
-          !isCandidateId(id, id === explicitId ? undefined : prefixes, lowercaseOnly, digitless)
+          !isCandidateId(id, id === explicitId ? undefined : prefixes, lowercaseOnly, digitless) ||
+          // 顶层有 | 时，首尾锚点可能只约束其中一个分支，仍须核对完整匹配。
+          families.some((pattern) => pattern.exec(name)?.[0] === name)
         ) {
           continue
         }
@@ -681,7 +709,7 @@ export function audit(input: AuditInput): Gap[] {
       const found =
         names.some((name) => listed.names.has(name)) ||
         stems.some((item) => listed.products.has(item)) ||
-        model.sources.some((url) => sourceContains(url, names))
+        (!isPlanChannel(ref.channel) && model.sources.some((url) => sourceContains(url, names)))
       if (found) continue
       gaps.push({
         kind: 'unlisted',

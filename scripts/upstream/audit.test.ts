@@ -13,7 +13,7 @@ import {
 } from './audit'
 import { patchLifecycle, skeleton, toDeclared, loadDeclarations } from './declarations'
 import { dates, normalizeSnapshot, parseRows, plainText, tokens } from './markdown'
-import { needsAttention, renderReport } from './report'
+import { renderReport } from './report'
 import { SOURCES } from './sources'
 
 const TODAY = '2026-11-05'
@@ -547,6 +547,25 @@ describe('生命周期', () => {
 })
 
 describe('列表对账', () => {
+  it('方舟套餐新增和移除同名按量型号时，按量声明和接口示例都不能替套餐作证', () => {
+    const plan: Snapshot = { url: 'plan', role: 'list', channel: 'ark-plan', markdown: 'model-1' }
+    const reference: Snapshot = { url: 'api', role: 'reference', markdown: 'model-2' }
+    const gaps = run(
+      [plan, reference],
+      [
+        model('model-1', { channels: [{ channel: 'ark', id: 'model-1' }] }),
+        model('model-2', {
+          channels: [{ channel: 'ark-plan', id: 'model-2' }],
+          sources: ['api'],
+        }),
+      ],
+    )
+    expect(gaps).toMatchObject([
+      { kind: 'unlisted', channel: 'ark-plan', id: 'model-2' },
+      { kind: 'undeclared', channel: 'ark-plan', id: 'model-1' },
+    ])
+  })
+
   const list: Snapshot = {
     url: 'https://x/list',
     role: 'list',
@@ -587,7 +606,7 @@ describe('列表对账', () => {
     expect(gaps.some((gap) => gap.kind === 'undeclared' && gap.id === 'doubao-img-3')).toBe(false)
   })
 
-  it('列表页漏列、但声明自己的来源页写着它的 ID，不算缺失；未声明的 ID 也算待处理', () => {
+  it('列表页漏列、但声明自己的来源页写着它的 ID，不算缺失', () => {
     const ref: Snapshot = {
       url: 'https://x/api',
       role: 'reference',
@@ -595,11 +614,8 @@ describe('列表对账', () => {
     }
     const gaps = run([list, ref], [model('doubao-gone-1', { sources: ['https://x/api'] })])
     expect(gaps.some((gap) => gap.kind === 'unlisted')).toBe(false)
-    expect(needsAttention(gaps)).toBe(true)
-    expect(needsAttention(gaps.filter((gap) => gap.kind !== 'undeclared'))).toBe(false)
     const elsewhere = run([list, ref], [model('doubao-gone-1')])
     expect(elsewhere).toContainEqual(expect.objectContaining({ kind: 'unlisted' }))
-    expect(needsAttention(elsewhere)).toBe(true)
   })
 
   it('别名出现在列表里也算列出', () => {

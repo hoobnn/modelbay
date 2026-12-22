@@ -1,5 +1,11 @@
-/** 把对账结果渲染成 Markdown 报告（用作跟踪 issue 和草稿 PR 的正文，不进仓库）。 */
-import type { Gap, LifecycleGap, UndeclaredGap, UnlistedGap } from './audit'
+/** 完整对账报告和分别用于草稿 PR、每日提醒、每周汇总的 Markdown。 */
+import {
+  isPlanChannel,
+  type Gap,
+  type LifecycleGap,
+  type UndeclaredGap,
+  type UnlistedGap,
+} from './audit'
 
 export interface PageStatus {
   url: string
@@ -69,9 +75,9 @@ function lifecycleSection(
 
 function unlistedSection(gaps: UnlistedGap[]): string[] {
   if (gaps.length === 0) return []
-  const out = ['### 官方列表和来源页里都找不到', '']
+  const out = ['### 官方清单中缺少已声明的型号', '']
   out.push(
-    '请核实渠道 ID 和别名是否已改名或下线。Token Plan 只查对应版本的清单，还需核实 `teamOnly` 标记。其他渠道会同时查声明引用的来源页，确认官方文档省略的 ID 可加进 `scripts/upstream/sources.ts` 的 `unlisted`。',
+    '请核实渠道 ID 和别名是否已改名或下线。套餐只查对应清单，Token Plan 还需核实 `teamOnly` 标记。非套餐渠道会同时查声明引用的来源页。',
     '',
   )
   out.push('| 声明 | 渠道 | 渠道内 ID | 查过的列表页 |', '| --- | --- | --- | --- |')
@@ -99,13 +105,16 @@ function undeclaredSection(gaps: UndeclaredGap[], skeletons: Map<string, string>
     out.push('```ts', code.trimEnd(), '```', '')
   }
   out.push('<details>', `<summary>未声明的 ID（${gaps.length} 个）</summary>`, '')
-  out.push('| 渠道 | ID | 猜测能力 | 小节 |', '| --- | --- | --- | --- |')
+  out.push(...candidateTable(gaps), '', '</details>', '')
+  return out
+}
+
+function candidateTable(gaps: UndeclaredGap[]): string[] {
+  const out = ['| 渠道 | ID | 猜测能力 | 官方来源 |', '| --- | --- | --- | --- |']
   for (const gap of gaps) {
-    out.push(
-      `| ${gap.channel} | \`${gap.id}\` | ${gap.capability ?? ''} | ${escapeCell(gap.evidence.section)} |`,
-    )
+    const source = `[${escapeCell(gap.evidence.section || '模型清单')}](${gap.evidence.url})`
+    out.push(`| ${gap.channel} | \`${gap.id}\` | ${gap.capability ?? ''} | ${source} |`)
   }
-  out.push('', '</details>', '')
   return out
 }
 
@@ -119,12 +128,53 @@ function pagesSection(pages: PageStatus[]): string[] {
   return out
 }
 
-/**
- * 有没有需要人处理的差距（决定跟踪 issue 开着还是关掉）。未声明的模型也算：决定不接的登记进
- * `sources.ts` 的 `skipped`，不会出现在这里。
- */
-export function needsAttention(gaps: Gap[]): boolean {
-  return gaps.length > 0
+/** 每个差距只通知一次。抓取方式、页面顺序和其他类别的变化不应触发 issue 更新。 */
+export function renderNotifications(input: ReportInput) {
+  const plans: UndeclaredGap[] = []
+  const ordinary: UndeclaredGap[] = []
+  const missing: UnlistedGap[] = []
+  const lifecycle: LifecycleGap[] = []
+  for (const gap of input.gaps) {
+    if (gap.kind === 'lifecycle') lifecycle.push(gap)
+    else if (gap.kind === 'unlisted') missing.push(gap)
+    else if (isPlanChannel(gap.channel)) plans.push(gap)
+    else ordinary.push(gap)
+  }
+
+  const byId = (a: UndeclaredGap | UnlistedGap, b: UndeclaredGap | UnlistedGap) =>
+    a.channel.localeCompare(b.channel) || a.id.localeCompare(b.id)
+  // 同一按量 ID 已有退役补丁时，目录缺失不再重复提醒。套餐权益仍须单独核对。
+  const unresolved = missing.filter(
+    (gap) =>
+      isPlanChannel(gap.channel) ||
+      !lifecycle.some(
+        (change) =>
+          change.proposed.status === 'retired' &&
+          change.canonicalId === gap.canonicalId &&
+          change.ids.some((id) => id.toLowerCase() === gap.id.toLowerCase()),
+      ),
+  )
+  const daily = unlistedSection(unresolved.sort(byId))
+  if (plans.length) {
+    daily.push(
+      '### 套餐清单有新增',
+      '',
+      '请核对渠道声明和团队版标记。',
+      '',
+      ...candidateTable(plans.sort(byId)),
+    )
+  }
+  return {
+    lifecycle: lifecycleSection(
+      lifecycle,
+      input.applied,
+      input.lifecycleComplete ?? input.complete,
+    ).join('\n'),
+    daily: daily.join('\n').trimEnd(),
+    weekly: ordinary.length
+      ? [`### ${input.platform}`, '', ...candidateTable(ordinary.sort(byId))].join('\n')
+      : '',
+  }
 }
 
 export function renderReport(input: ReportInput): string {
