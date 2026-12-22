@@ -71,7 +71,8 @@ const audio = await synthesizeSpeech(ctx, { text: 'Hello', voice_id: 'stella' })
 ```
 
 `file` accepts a `Blob`, `Uint8Array`, host-resolved `AssetRef`, or `{ base64 }`.
-File names are explicit. Upload fields keep `purpose` before `file` as required
+File names are explicit in the SDK. The MCP tools also accept a local path or URL as `file` and take the
+name from it. Upload fields keep `purpose` before `file` as required
 for document parsing. `recognizeDocument()` returns every raw OCR page,
 including `finish_reason`, and `transcribeSpeech()` returns text and duration.
 Files, OCR and speech limits are validated by the upstream service; consult

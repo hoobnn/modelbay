@@ -24,6 +24,8 @@ The tool list stays the same size however many models are declared:
 - `chat`, `generate_image`, `generate_video`, `edit_video`, `animate_portrait`,
   `generate_speech`, `generate_audio`, `transcribe_audio`, `clone_voice`, `design_voice`,
   `embed` and `rerank` take a `model`, common parameters and `options`.
+- `list_voices` lists the cloned and designed voices in your accounts across platforms, or checks one
+  voice by ID.
 - `get_job` checks a task or fetches its files again. Job IDs carry their channel, such as
   `ark:cgt-…`, and stay valid after reconnecting.
 
@@ -34,7 +36,7 @@ never picks or switches a billed model for you. To make `model` optional, set a 
 MODELBAY_MCP_DEFAULT_MODELS=image=ark:doubao-seedream-5-5-261028,chat=openai:gpt-6.3-astra modelbay-mcp
 ```
 
-Tools that only one platform offers, such as podcasts, meeting notes and voice lists, are included
+Tools that only one platform offers, such as podcasts, meeting notes and translation, are included
 with a platform prefix, for example `doubao_speech_generate_podcast`. To shorten the list for a client
 that loads every tool up front, set `MODELBAY_MCP_PLATFORM_TOOLS` to the `platform.tool` or platform
 names to keep, or to `none`. Tools that delete or rewrite data need the `management` group.

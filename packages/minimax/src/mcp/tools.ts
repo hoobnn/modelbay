@@ -222,6 +222,10 @@ export const minimaxTools: ToolSpec[] = [
   {
     name: 'list_voices',
     native: 'voice-list',
+    voices: {
+      lists: ['voice_cloning', 'voice_generation'],
+      note: '复刻和设计的音色要正式合成过一次才会列出',
+    },
     nature: 'query',
     description:
       '查询本账号可用音色，不生成语音。voice_type：all（默认）/ system / voice_cloning / voice_generation；只看自己的音色时传后两种。\n' +

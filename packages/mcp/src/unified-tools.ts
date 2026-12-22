@@ -99,7 +99,7 @@ export const TASKS: Record<UnifiedTask, TaskDefinition> = {
     description: '把文字合成语音、配音。按字数计费。',
     properties: {
       text: text(),
-      voice: text('音色 ID，见 describe_model；多数模型可省略'),
+      voice: text('音色 ID，见 describe_model 或 list_voices；多数模型可省略'),
       instruction: text('用自然语言描述语气，部分模型支持'),
       speed: { type: 'number', description: '语速倍数' },
     },
@@ -204,6 +204,22 @@ export const DESCRIBE_MODEL = {
     additionalProperties: false,
   } satisfies JsonSchema,
 }
+
+/** 账号里的音色属于平台，不属于某个模型，所以按平台查。 */
+export const listVoicesTool = (platforms: readonly string[]) => ({
+  name: 'list_voices',
+  description:
+    '查询账号里复刻和设计的音色，或按 ID 查看一个音色的状态。不计费。预置音色见 describe_model。',
+  inputSchema: {
+    type: 'object',
+    properties: {
+      platform: { type: 'string', enum: [...platforms], description: '不传时查询全部平台' },
+      voice: text('音色 ID'),
+      limit: { ...integer('每个平台最多列出的个数，默认 50'), minimum: 1 },
+    },
+    additionalProperties: false,
+  } satisfies JsonSchema,
+})
 
 export const GET_JOB = {
   name: 'get_job',

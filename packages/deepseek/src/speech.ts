@@ -4,10 +4,13 @@
 import { ProviderError, type AdapterContext, type ProviderOutput } from '@modelbay/core'
 import { apiKey, baseUrl, sendRequest } from './http'
 
+export const TTS_VOICES = ['stella', 'tide'] as const
+export const TTS_FORMATS = ['wav', 'pcm'] as const
+
 export interface TtsOptions {
   text: string
-  voice_id?: 'stella' | 'tide'
-  format?: 'wav' | 'pcm'
+  voice_id?: (typeof TTS_VOICES)[number]
+  format?: (typeof TTS_FORMATS)[number]
   filter_markdown?: boolean
 }
 
