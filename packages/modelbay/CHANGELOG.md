@@ -1,5 +1,11 @@
 # modelbay
 
+## 0.9.2
+
+### Patch Changes
+
+- 547f383: Support `qwen4-35b-a3b` on both personal and team subscriptions through `bailian-plan` and `qwen-plan`.
+
 ## 0.9.1
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "@modelbay/mcp",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "description": "MCP tools and on-demand Skills for Volcengine Ark, Alibaba Bailian, MiniMax, Doubao Speech, OpenAI and DeepSeek",
   "keywords": [
     "mcp",

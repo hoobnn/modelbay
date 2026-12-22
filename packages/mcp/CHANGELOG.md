@@ -1,5 +1,12 @@
 # @modelbay/mcp
 
+## 0.9.2
+
+### Patch Changes
+
+- Updated dependencies [547f383]
+  - modelbay@0.9.2
+
 ## 0.9.1
 
 ### Patch Changes
