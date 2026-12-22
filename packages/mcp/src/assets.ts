@@ -32,6 +32,7 @@ const MIME_BY_EXT: Record<string, string> = {
   '.flac': 'audio/flac',
   '.pcm': 'audio/pcm',
   '.amr': 'audio/amr',
+  '.pdf': 'application/pdf',
 }
 
 const EXT_BY_MIME: Record<string, string> = Object.fromEntries(

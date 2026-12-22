@@ -16,6 +16,7 @@
 | `find_models`                                 | 按 `task`、厂商、关键词、能力、时长和分辨率查模型。不带参数时返回总览 |
 | `describe_model`                              | 一个模型的限制、专属参数和音色                                        |
 | `chat`、`generate_image`、`generate_video` 等 | 每种任务一个工具。没有可用模型的任务不列出                            |
+| `list_voices`                                 | 查账号里复刻和设计的音色，或按 ID 查一个音色的状态，可跨平台          |
 | `get_job`                                     | 查任务、补取文件。不传 `job_id` 时列出本次连接提交的任务              |
 
 任务和通用参数写在 `src/unified-tools.ts`，模型归类在 `src/unified-catalog.ts`，核对与转发在 `src/unified.ts`。调用按这个顺序处理：
@@ -32,7 +33,9 @@
 - `modelParam`：模型 ID 放进哪个参数。`null` 表示这个操作不选模型，目录里用平台服务名占一个条目。
 - `notes`、`required`：通用参数在该平台的特殊含义，以及必须由调用方给出的专属参数。
 
-没写 `unified` 的平台业务工具默认也提供，名字带平台前缀，如 `doubao_speech_generate_podcast`。通用任务已覆盖的标 `platformOnly`，只在单平台启动时出现，如 DeepSeek 的原始协议请求。需要打开工具组的，`find_models` 的总览会列出。
+音色查询用 `voices` 接入 `list_voices`：`idParam` 是按 ID 查询时的参数名，`lists` 是列表结果里放账号音色的字段，`page` 是翻页参数。一个平台查询失败不影响其他平台。
+
+没写 `unified` 或 `voices` 的平台业务工具默认也提供，名字带平台前缀，如 `doubao_speech_generate_podcast`。通用任务已覆盖的，以及离开原始协议就用不上的标 `platformOnly`，只在单平台启动时出现，如 DeepSeek 的原始协议请求和它引用的云端文件。需要打开工具组的，`find_models` 的总览会列出。
 
 | 环境变量                      | 作用                                                                                    |
 | ----------------------------- | --------------------------------------------------------------------------------------- |
@@ -139,7 +142,7 @@ API Key、服务开停、订单、配额和余额属于账号后台，不提供�
 
 ## 音色查询
 
-`voice.list` 是归一化能力。MiniMax 和百炼的 `list_voices` 向平台查询账号里的音色，百炼还提供 `get_voice`。模型声明里的预置音色用 `describe_model` 或 `list_declared_models` 查看。豆包语音通过 `get_voice` 按 `speaker_id` 查单个音色。各平台按已有接口发布工具，调用前可用 `tools/list` 确认。
+`voice.list` 是归一化能力。MiniMax 和百炼的 `list_voices` 向平台查询账号里的音色，百炼还提供 `get_voice`。模型声明里的预置音色用 `describe_model` 或 `list_declared_models` 查看。豆包语音通过 `get_voice` 按 `speaker_id` 查单个音色。统一入口把它们合成一个 `list_voices`。各平台按已有接口发布工具，调用前可用 `tools/list` 确认。
 
 ## Skills over MCP
 

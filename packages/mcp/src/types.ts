@@ -106,6 +106,7 @@ export interface GeneratedTool extends MCPTool {
   capabilityBy?: ToolSpec['capabilityBy']
   /** 承接统一入口的哪种任务。 */
   unified?: ToolSpec['unified']
+  voices?: ToolSpec['voices']
   platformOnly?: boolean
   /** 由各模型 optionsSchema 并入的参数名：只有部分模型支持，调用时按所选模型核对。 */
   modelOptions?: readonly string[]

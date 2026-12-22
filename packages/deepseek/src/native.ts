@@ -3,7 +3,7 @@ import { ProviderError, type AdapterContext, type AssetRef } from '@modelbay/cor
 import { readAsset } from '@modelbay/shared'
 import { z } from 'zod'
 import { requestJson, sendRequest, readJsonResponse } from './http'
-import { synthesizeSpeech, type TtsOptions } from './speech'
+import { synthesizeSpeech, TTS_FORMATS, TTS_VOICES, type TtsOptions } from './speech'
 
 const record = z.record(z.string(), z.unknown())
 const purpose = z.enum(['user_data', 'text_recognition', 'rich_layout_recognition'])
@@ -16,8 +16,8 @@ const binaryInput = z.object({
 const ttsSchema = z
   .object({
     text: z.string().min(1),
-    voice_id: z.enum(['stella', 'tide']).optional(),
-    format: z.enum(['wav', 'pcm']).optional(),
+    voice_id: z.enum(TTS_VOICES).optional(),
+    format: z.enum(TTS_FORMATS).optional(),
     filter_markdown: z.boolean().optional(),
   })
   .strict()
@@ -57,7 +57,7 @@ export async function fileBlob(ctx: AdapterContext, file: unknown, mime?: string
     }
     if ('assetId' in file && typeof file.assetId === 'string' && (ctx.files || ctx.assets)) {
       const loaded = await readAsset(ctx, file as AssetRef)
-      return new Blob([new Uint8Array(loaded.data)], { type: loaded.mime })
+      return new Blob([new Uint8Array(loaded.data)], { type: mime ?? loaded.mime })
     }
   }
   throw new ProviderError('invalid_input', 'file 需要 Blob、Uint8Array、AssetRef 或 { base64 }')

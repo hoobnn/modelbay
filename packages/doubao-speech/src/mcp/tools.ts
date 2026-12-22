@@ -80,6 +80,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   {
     name: 'get_voice',
     native: 'voice-query',
+    voices: { idParam: 'speaker_id' },
     nature: 'query',
     description:
       '查询复刻 / 设计音色的训练状态和试听信息（speaker_id 为 S_ 音色 ID）。不计费。clone_voice / design_voice 之后用它确认音色是否可用。',

@@ -26,6 +26,7 @@ import {
   DESCRIBE_MODEL,
   FIND_MODELS,
   GET_JOB,
+  listVoicesTool,
   TASKS,
   TASK_NAMES,
   taskSchema,
@@ -50,6 +51,9 @@ export interface UnifiedOptions {
 const DEFAULT_LIMIT = 10
 const MAX_LIMIT = 50
 const VOICE_PREVIEW = 12
+const VOICE_LIMIT = 50
+/** 翻页上限，防止上游一直返回满页。 */
+const VOICE_PAGES = 20
 /** 由本层处理、不算模型参数的字段。 */
 const PLUMBING = ['model', 'target_model', 'wait', 'out_dir', 'output_directory', 'parameters']
 
@@ -118,6 +122,27 @@ function parseDefaults(options: UnifiedOptions, catalog: readonly CatalogEntry[]
   return defaults
 }
 
+/** 平台专属工具的定义。去掉只表示可省略的 null；帮助和模型清单工具不在统一入口里，不提它们。 */
+function extraDefinition(name: string, platform: UnifiedPlatform, tool: GeneratedTool): MCPTool {
+  const compact = compactTool(tool)
+  const properties = Object.fromEntries(
+    Object.entries(compact.inputSchema.properties ?? {}).map(([key, schema]) => [
+      key,
+      {
+        ...(schema.title && !schema.description ? { title: schema.title } : {}),
+        ...plainSchema(schema, false),
+        ...(key === 'model' ? { description: '渠道:模型 ID' } : {}),
+      },
+    ]),
+  )
+  return {
+    ...compact,
+    name,
+    description: `[${platform.title}] ${compact.description}`,
+    inputSchema: { ...compact.inputSchema, properties },
+  }
+}
+
 /** 统一入口没有对应任务的平台工具，按平台加前缀，避免重名。 */
 function platformTools(options: UnifiedOptions) {
   const selected = options.platformTools && new Set(options.platformTools)
@@ -127,7 +152,7 @@ function platformTools(options: UnifiedOptions) {
   for (const platform of options.platforms) {
     if (platform.missing.length) continue
     for (const tool of platform.set.all) {
-      if (tool.unified || tool.platformOnly || tool.route.kind === 'local') continue
+      if (tool.unified || tool.voices || tool.platformOnly || tool.route.kind === 'local') continue
       const id = `${platform.key}.${tool.name}`
       const name = `${platform.key.replaceAll('-', '_')}_${tool.name}`
       const offered = selected
@@ -153,6 +178,10 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       catalog.some((entry) => entry.tools.has(task)) &&
       (!options.tools || options.tools.includes(TASKS[task].tool)),
   )
+  const voicePlatforms = active.filter((platform) => platform.set.all.some((tool) => tool.voices))
+  const voiceTool = listVoicesTool(voicePlatforms.map((platform) => platform.key))
+  const offersVoices =
+    voicePlatforms.length > 0 && (!options.tools || options.tools.includes(voiceTool.name))
   const taskByTool = new Map(offered.map((task) => [TASKS[task].tool, task]))
 
   const tools: MCPTool[] = [
@@ -164,11 +193,11 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       inputSchema: taskSchema(task, defaults.get(task)),
       annotations: deriveAnnotations(task === 'rerank' || task === 'embed' ? 'query' : 'generate'),
     })),
+    ...(offersVoices ? [{ ...voiceTool, annotations: deriveAnnotations('query') }] : []),
     { ...GET_JOB, annotations: deriveAnnotations('query') },
-    ...[...extras.enabled].map(([name, { platform, tool }]) => {
-      const compact = compactTool(tool)
-      return { ...compact, name, description: `[${platform.title}] ${compact.description}` }
-    }),
+    ...[...extras.enabled].map(([name, { platform, tool }]) =>
+      extraDefinition(name, platform, tool),
+    ),
   ]
 
   function overview(): string {
@@ -418,10 +447,77 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
     const result = await entry.platform.handlers.callTool(tool.name, {
       ...native,
       ...extra,
-      ...(wait === undefined ? {} : { wait }),
+      // 原生操作直接返回结果或任务 ID，没有等待这一步
+      ...(wait === undefined || (tool.route.kind === 'native' && !targetOf(tool, 'wait'))
+        ? {}
+        : { wait }),
       ...(out_dir === undefined ? {} : { out_dir }),
     })
     return withJobRef(result, entry.channel)
+  }
+
+  async function platformVoices(platform: UnifiedPlatform, args: Args): Promise<Args> {
+    const tools = platform.set.all.filter((tool) => tool.voices)
+    const call = async (tool: GeneratedTool, params: Args): Promise<Args> => {
+      const result = await platform.handlers.callTool(tool.name, params)
+      if (result.isError) invalid(result.content[0].text)
+      return (result.structuredContent ?? {}) as Args
+    }
+    const id = args.voice
+    const lookup = tools.find((tool) => tool.voices!.idParam)
+    if (id !== undefined && lookup)
+      return { voice: await call(lookup, { [lookup.voices!.idParam!]: id }) }
+
+    const list =
+      tools.find((tool) => tool.voices!.lists) ?? invalid('不能列出全部音色，请传 voice 按 ID 查询')
+    const { lists, page, note } = list.voices!
+    const found: Args[] = []
+    const pages = page ? VOICE_PAGES : 1
+    let more = false
+    for (let index = 0; index < pages; index++) {
+      const result = await call(list, page ? { [page.index]: index, [page.size]: page.max } : {})
+      const items = lists!.flatMap((key) =>
+        ((result[key] ?? []) as Args[]).map((item) =>
+          lists!.length > 1 ? { ...item, source: key } : item,
+        ),
+      )
+      found.push(...items)
+      more = page !== undefined && items.length >= page.max
+      if (!more) break
+    }
+    if (id !== undefined) {
+      const voice = found.find((item) => item.voice_id === id)
+      return voice ? { voice } : invalid(`没有找到音色 ${String(id)}${note ? `；${note}` : ''}`)
+    }
+    const limit = Number(args.limit ?? VOICE_LIMIT)
+    return {
+      total: more ? `至少 ${found.length}` : found.length,
+      voices: found.slice(0, limit),
+      ...(note ? { note } : {}),
+    }
+  }
+
+  /** 某个平台查询失败时照常返回其他平台的结果；一个都没查到才报错。 */
+  async function listVoices(args: Args): Promise<CallToolResult> {
+    const targets = voicePlatforms.filter(
+      (platform) => !args.platform || platform.key === args.platform,
+    )
+    const settled = await Promise.allSettled(
+      targets.map((platform) => platformVoices(platform, args)),
+    )
+    const failures = settled.flatMap((item) => (item.status === 'rejected' ? [item.reason] : []))
+    if (failures.length === 1 && targets.length === 1) throw failures[0]
+    const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
+    if (failures.length === targets.length)
+      invalid(
+        failures.map((error, index) => `${targets[index]!.key}：${messageOf(error)}`).join('；'),
+      )
+    return reply({
+      platforms: settled.map((item, index) => ({
+        platform: targets[index]!.key,
+        ...(item.status === 'fulfilled' ? item.value : { error: messageOf(item.reason) }),
+      })),
+    })
   }
 
   async function getJob(args: Args): Promise<CallToolResult> {
@@ -480,6 +576,7 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
     if (name === FIND_MODELS.name) return findModels(args)
     if (name === DESCRIBE_MODEL.name) return describeModel(args)
     if (name === GET_JOB.name) return getJob(args)
+    if (name === voiceTool.name) return listVoices(args)
     return runTask(taskByTool.get(name)!, args)
   }
 

@@ -1,15 +1,41 @@
 /** DeepSeek 具名服务工具。无 model 参数的服务不派生虚构的模型目录。 */
 import type { ToolSpec, ToolNature } from '@modelbay/core'
 import { CHAT_FIELDS, mapToolExtras } from '@modelbay/shared'
+import { TTS_FORMATS, TTS_VOICES } from '../speech'
 
 const object = { type: 'object', additionalProperties: true }
 const file = {
-  type: 'object',
-  description: 'SDK AssetRef，或 { base64: "文件的 base64 内容" }；不在工具内读取任意本地路径。',
+  type: ['string', 'object'],
+  description: '本地路径或 URL，或 { base64: "文件的 base64 内容" }（须同时给 filename）。',
   additionalProperties: true,
 }
-/** 统一入口的 chat 和 find_models 已覆盖，只在单独启动本平台时提供。 */
-const COVERED = new Set(['responses', 'messages', 'chat-completions', 'list-remote-models'])
+/**
+ * 只在单独启动本平台时提供：原始协议请求，以及只有原始协议才能引用的云端文件。
+ * 统一入口的 chat 和 find_models 已覆盖其余用途。
+ */
+const PLATFORM_ONLY = new Set([
+  'responses',
+  'messages',
+  'chat-completions',
+  'fim',
+  'list-remote-models',
+  'upload-file',
+  'list-files',
+  'retrieve-file',
+  'delete-file',
+])
+
+/** 路径或 URL 交给宿主的素材来源读取，文件名缺省取自路径。 */
+function mapFile(args: Record<string, unknown>): Record<string, unknown> {
+  if (typeof args.file !== 'string') return args
+  const path = args.file.startsWith('data:') ? '' : args.file.split(/[?#]/)[0]!
+  const filename = args.filename ?? path.split(/[\\/]/).pop()
+  return {
+    ...args,
+    file: { assetId: args.file },
+    ...(filename ? { filename } : {}),
+  }
+}
 function nativeTool(
   name: string,
   op: string,
@@ -17,15 +43,18 @@ function nativeTool(
   properties: Record<string, Record<string, unknown>>,
   required: string[] = [],
   nature: ToolNature = 'generate',
+  unified?: ToolSpec['unified'],
 ): ToolSpec {
   return {
     name,
     native: op,
     nature,
     description,
+    ...(unified ? { unified } : {}),
     // 上传是识别和引用文件的前置步骤，只有删除归入管理组
     ...(op === 'delete-file' ? { group: 'management' as const } : {}),
-    ...(COVERED.has(op) ? { platformOnly: true } : {}),
+    ...(PLATFORM_ONLY.has(op) ? { platformOnly: true } : {}),
+    ...('file' in properties ? { mapArguments: mapFile } : {}),
     inputSchema: { type: 'object', properties, required, additionalProperties: false },
   }
 }
@@ -89,7 +118,7 @@ export const deepseekTools: ToolSpec[] = [
       ...binary,
       purpose: { type: 'string', enum: ['text_recognition', 'rich_layout_recognition'] },
     },
-    ['file', 'filename', 'purpose'],
+    ['file', 'purpose'],
   ),
   nativeTool(
     'synthesize_speech',
@@ -97,19 +126,33 @@ export const deepseekTools: ToolSpec[] = [
     '独立 TTS，无模型 ID。返回 WAV/PCM 音频；out_dir 可保存文件。',
     {
       text: { type: 'string' },
-      voice_id: { type: 'string' },
-      format: { type: 'string' },
+      voice_id: { type: 'string', enum: [...TTS_VOICES] },
+      format: { type: 'string', enum: [...TTS_FORMATS] },
       filter_markdown: { type: 'boolean' },
       out_dir: { type: 'string' },
     },
     ['text'],
+    'generate',
+    {
+      task: 'speech',
+      modelParam: null,
+      params: { voice: 'voice_id' },
+      notes: { voice: `可选 ${TTS_VOICES.join('、')}` },
+    },
   ),
   nativeTool(
     'transcribe_speech',
     'asr',
     '独立 ASR，无模型 ID。上传完整 PCM WAV/Ogg Opus，返回文本与时长；语言自动检测。',
     binary,
-    ['file', 'filename'],
+    ['file'],
+    'generate',
+    {
+      task: 'transcribe',
+      modelParam: null,
+      params: { audio: 'file' },
+      notes: { audio: '完整的 PCM WAV 或 Ogg Opus 文件，语言自动检测' },
+    },
   ),
   nativeTool(
     'upload_file',
@@ -120,7 +163,7 @@ export const deepseekTools: ToolSpec[] = [
       purpose: filePurpose,
       expires_after: object,
     },
-    ['file', 'filename', 'purpose'],
+    ['file', 'purpose'],
     'mutate',
   ),
   nativeTool(

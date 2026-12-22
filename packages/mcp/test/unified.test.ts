@@ -1,4 +1,7 @@
 /** 统一入口：用真实适配器启动，只在 fetch 边界截获请求。 */
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { PLATFORMS, isSelectable } from 'modelbay'
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test'
@@ -29,12 +32,14 @@ async function start(
   reply: (url: string) => Response = () => Response.json({ id: 'task-1' }),
 ) {
   const captured: { url: string; body: Body }[] = []
+  const forms: FormData[] = []
   vi.spyOn(process.stderr, 'write').mockReturnValue(true)
   const server = await startUnifiedServer({
     env,
     input: new PassThrough(),
     output: new PassThrough(),
     fetch: async (url, init) => {
+      if (init?.body instanceof FormData) forms.push(init.body)
       captured.push({
         url: String(url),
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : {},
@@ -45,6 +50,7 @@ async function start(
   started.push(server)
   return {
     captured,
+    forms,
     tools: await server.handlers.listTools(),
     call: (name: string, args: Record<string, unknown> = {}) =>
       server.handlers.callTool(name, args),
@@ -71,6 +77,7 @@ describe('统一入口的工具清单', () => {
       'find_models',
       'describe_model',
       ...TASK_NAMES.map((task) => TASKS[task].tool),
+      'list_voices',
       'get_job',
     ])
     const text = JSON.stringify(tools)
@@ -351,14 +358,14 @@ describe('平台专属工具', () => {
         'doubao_speech_generate_podcast',
         'doubao_speech_translate_text',
         'minimax_regenerate_video',
-        'minimax_list_voices',
-        'bailian_list_voices',
-        'deepseek_upload_file',
+        'deepseek_recognize_document',
       ]),
     )
-    expect(names(tools).filter((name) => /delete|word_table|create_response/.test(name))).toEqual(
-      [],
-    )
+    expect(
+      names(tools).filter((name) =>
+        /delete|word_table|create_response|deepseek_upload|\w_(list|get)_voice|fim/.test(name),
+      ),
+    ).toEqual([])
     expect(textOf(await call('find_models'))).toContain(
       'minimax.delete_video_task（management 组）',
     )
@@ -373,8 +380,8 @@ describe('平台专属工具', () => {
     const none = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'none' })
     expect(names(none.tools).at(-1)).toBe('get_job')
     expect(textOf(await none.call('find_models'))).toContain('doubao-speech.generate_podcast')
-    const one = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'minimax.list_voices' })
-    expect(names(one.tools).at(-1)).toBe('minimax_list_voices')
+    const one = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'minimax.regenerate_video' })
+    expect(names(one.tools).at(-1)).toBe('minimax_regenerate_video')
   })
 
   it('管理工具打开后接受带渠道前缀的任务 ID', async () => {
@@ -382,27 +389,100 @@ describe('平台专属工具', () => {
     const { url } = await request('minimax_delete_video_task', { task_id: 'minimax:task-1' })
     expect(url).toMatch(/\/v2\/video_generation\/task-1$/)
   })
+})
 
-  it('音色查询请求平台，返回账号里的音色', async () => {
-    const minimax = await start(KEYS, () =>
-      Response.json({ voice_cloning: [{ voice_id: 'mine' }], base_resp: { status_code: 0 } }),
-    )
-    const result = await minimax.call('minimax_list_voices', { voice_type: 'voice_cloning' })
-    expect(textOf(result)).toContain('mine')
-    expect(minimax.captured[0]).toMatchObject({
-      url: 'https://api.minimax.cn/v1/get_voice',
-      body: { voice_type: 'voice_cloning' },
-    })
-    await expect(minimax.call('minimax_list_voices', { page_size: 10 })).rejects.toThrow('单一')
+describe('音色查询', () => {
+  const voices = (url: string, minimax = [{ voice_id: 'mine' }]) =>
+    url.includes('minimax')
+      ? Response.json({
+          system_voice: [{ voice_id: 'preset' }],
+          voice_cloning: minimax,
+          base_resp: { status_code: 0 },
+        })
+      : url.includes('dashscope')
+        ? Response.json({ output: { voice_list: [{ voice_id: 'cosy-1' }] } })
+        : Response.json({ code: 0, data: { status: 2 } })
 
-    const bailian = await start(KEYS, () =>
-      Response.json({ output: { voice_list: [{ voice_id: 'cosy-1' }] } }),
+  it('一次查询全部平台，只列账号自己的音色；不能列出的平台说明原因', async () => {
+    const { call } = await start(KEYS, voices)
+    const { platforms } = structured(await call('list_voices'))
+    expect(platforms).toHaveLength(3)
+    expect(platforms).toEqual(
+      expect.arrayContaining(
+        [
+          { platform: 'bailian', total: 1, voices: [{ voice_id: 'cosy-1' }] },
+          {
+            platform: 'minimax',
+            total: 1,
+            voices: [{ voice_id: 'mine', source: 'voice_cloning' }],
+          },
+          { platform: 'doubao-speech', error: expect.stringContaining('请传 voice') },
+        ].map((item) => expect.objectContaining(item)),
+      ),
     )
-    expect(textOf(await bailian.call('bailian_list_voices', { prefix: 'cosy' }))).toContain(
-      'cosy-1',
+    await expect(call('list_voices', { platform: 'doubao-speech' })).rejects.toThrow('请传 voice')
+  })
+
+  it('按 ID 查询：有详情接口的直接查，没有的从列表里找', async () => {
+    const { request, call } = await start(KEYS, voices)
+    const bailian = await request('list_voices', { platform: 'bailian', voice: 'cosy-1' })
+    expect(bailian.body.input).toEqual({ action: 'query_voice', voice_id: 'cosy-1' })
+    const doubao = await request('list_voices', { platform: 'doubao-speech', voice: 'S_1' })
+    expect(doubao.body).toEqual({ speaker_id: 'S_1' })
+    expect(
+      structured(await call('list_voices', { platform: 'minimax', voice: 'mine' })).platforms,
+    ).toMatchObject([{ voice: { voice_id: 'mine' } }])
+    await expect(call('list_voices', { platform: 'minimax', voice: 'nope' })).rejects.toThrow(
+      '没有找到音色 nope',
     )
-    expect(bailian.captured[0]!.body.input).toMatchObject({ action: 'list_voice', prefix: 'cosy' })
-    const { body } = await bailian.request('bailian_get_voice', { voice: 'cosy-1' })
-    expect(body.input).toEqual({ action: 'query_voice', voice_id: 'cosy-1' })
+  })
+
+  it('满页时继续翻页，limit 只影响列出的个数', async () => {
+    let page = 0
+    const { call, captured } = await start(KEYS, () =>
+      Response.json({
+        output: {
+          voice_list: Array.from({ length: page++ ? 3 : 100 }, (_, i) => ({ voice_id: `v${i}` })),
+        },
+      }),
+    )
+    const { platforms } = structured(await call('list_voices', { platform: 'bailian', limit: 5 }))
+    expect(platforms[0].total).toBe(103)
+    expect(platforms[0].voices).toHaveLength(5)
+    expect(captured.map(({ body }) => body.input.page_index)).toEqual([0, 1])
+  })
+})
+
+describe('DeepSeek 独立语音服务', () => {
+  it('并入通用的配音和转写，接受本地文件', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'modelbay-'))
+    try {
+      const { call, request, forms } = await start(KEYS, (url) =>
+        url.endsWith('/tts')
+          ? new Response(new Uint8Array([1, 2, 3]))
+          : Response.json({ text: '你好', duration: 1 }),
+      )
+      const spoken = await request('generate_speech', {
+        model: 'deepseek:speech',
+        text: '你好',
+        voice: 'tide',
+        wait: 30,
+      })
+      expect(spoken.body).toEqual({ text: '你好', voice_id: 'tide' })
+      const saved = structured(
+        await call('generate_speech', { model: 'deepseek:speech', text: '你好', out_dir: dir }),
+      )
+      expect(saved.outputs[0].path).toContain(dir)
+
+      const audio = join(dir, 'sample.wav')
+      await writeFile(audio, 'RIFF')
+      expect(
+        textOf(await call('transcribe_audio', { model: 'deepseek:transcribe', audio })),
+      ).toContain('你好')
+      const uploaded = forms.at(-1)!.get('file') as File
+      expect([uploaded.name, await uploaded.text()]).toEqual(['sample.wav', 'RIFF'])
+    } finally {
+      await rm(dir, { recursive: true })
+    }
   })
 })

@@ -69,6 +69,18 @@ export interface UnifiedBinding {
  * 一条 MCP 工具定义：只写与模型无关的平台特有部分（字段形状、平台开关、参数说明）。
  * 可选模型、默认值、上下限、生命周期提示由 `@modelbay/mcp` 在运行时从声明派生。
  */
+/** 平台工具怎样承接统一入口的音色查询。按 ID 查和列出全部可以是两个工具。 */
+export interface VoiceLookup {
+  /** 按 ID 查一个音色时用的参数名；不写表示这个工具列出全部。 */
+  idParam?: string
+  /** 列表结果里哪些字段放着账号自己的音色。 */
+  lists?: readonly string[]
+  /** 按页码翻页的参数；不写表示一次返回全部。 */
+  page?: { index: string; size: string; max: number }
+  /** 随结果返回的说明。 */
+  note?: string
+}
+
 export interface ToolSpec {
   name: string
   /** 精简工具清单中的用途与关键限制。完整用法放在 description 中，按需读取。 */
@@ -103,6 +115,8 @@ export interface ToolSpec {
   capabilityBy?: { param: string; values: Readonly<Record<string, string>> }
   /** 承接统一入口的哪种任务；不写表示平台专属工具，统一入口默认不提供。 */
   unified?: UnifiedBinding
+  /** 承接统一入口的 `list_voices`。 */
+  voices?: VoiceLookup
 }
 
 /** 一个平台的完整自描述。 */
