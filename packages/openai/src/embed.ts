@@ -2,7 +2,7 @@
  * 文本向量化（capability `text.embed`，`POST /embeddings`）。
  *
  * 来源：https://developers.openai.com/api/reference/resources/embeddings/methods/create（2026-12-22 核对）
- * 一次 1–2048 条非空文本。返回值保留每条的 index，用来对回输入顺序。
+ * 一次可传的条数写在声明里。返回值保留每条的 index，用来对回输入顺序。
  */
 import {
   ProviderError,
@@ -12,8 +12,6 @@ import {
 } from '@modelbay/core'
 import { asJson, executeEmbedding, type Json } from '@modelbay/shared'
 import { validateOptions } from './options'
-
-const MAX_INPUTS = 2048
 
 export interface EmbedCall {
   ctx: AdapterContext
@@ -38,7 +36,8 @@ export async function embed(call: EmbedCall): Promise<SubmitResult> {
     texts.some((text) => typeof text !== 'string' || !text)
   )
     invalid('向量化需要非空文本列表 texts')
-  if (texts.length > MAX_INPUTS) invalid(`一次最多向量化 ${MAX_INPUTS} 条文本`)
+  const max = declaration?.limits?.embedInputs?.max
+  if (max !== undefined && texts.length > max) invalid(`一次最多向量化 ${max} 条文本`)
   const extra = asJson(call.input.extra)
   for (const key of Object.keys(extra))
     if (key !== 'dimensions' && key !== 'user') invalid(`OpenAI 向量化不支持 ${key}`)

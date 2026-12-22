@@ -169,6 +169,29 @@ describe('转售视频模型', () => {
     expect(ref.parameters.ratio).toBe('adaptive')
   })
 
+  it('宿主替换执行器时，转售视频也经过它，平台请求体只在选原生提交时发出', async () => {
+    const { ctx, fetch } = fakeContext([task])
+    const seen: string[] = []
+    const executor = {
+      startVideo: async (request: { model: string }, submitNative?: () => Promise<string>) => {
+        seen.push(request.model)
+        return submitNative!()
+      },
+    }
+    await expect(
+      bailianAdapter.submit(
+        {
+          capability: 'video.generate',
+          model: 'vidu/viduq3-pro_text2video',
+          input: { prompt: '猫' },
+        },
+        { ...ctx, executor },
+      ),
+    ).resolves.toMatchObject({ remoteId: 't-1' })
+    expect(seen).toEqual(['vidu/viduq3-pro_text2video'])
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('本地素材先上传，再用 oss:// 地址提交', async () => {
     const policy = {
       data: {

@@ -10,7 +10,7 @@ export default {
   limits: {
     promptMaxLength: 5000,
     resolutions: ['360P', '540P', '720P', '1080P'],
-    duration: { min: 1, max: 15 },
+    duration: { min: 1, max: 15, default: 5 },
     videoModes: ['frames'],
     references: { max: 0 },
     defaultResolution: '720P',

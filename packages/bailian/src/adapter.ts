@@ -61,7 +61,7 @@ import {
   resaleImage,
   resaleVideo,
   resaleVideoBody,
-  submitResaleTask,
+  resaleTaskId,
   type ResaleVideoInput,
 } from './resale'
 import { optionsProblem, optionKeys } from './options'
@@ -627,7 +627,9 @@ async function generateVideo(
     resolution,
     ratio,
     duration:
-      adaptive === true && adaptiveDuration !== undefined ? adaptiveDuration : input.duration,
+      adaptive === true && adaptiveDuration !== undefined
+        ? adaptiveDuration
+        : (input.duration ?? duration?.default),
     adaptiveDuration,
     audio: limits.audio === false ? undefined : (input.audio ?? true),
     seed: input.seed,
@@ -716,13 +718,6 @@ async function generateVideo(
       type: `reference_${ref.kind}` as VideoMedia['type'],
       url: await mediaUrl(ref),
     })
-  if (resale)
-    return submitResaleTask(
-      ctx,
-      VIDEO_SYNTHESIS_PATH,
-      media.some((item) => item.url.startsWith('oss://')),
-      { model, ...resaleVideoBody(resale, resaleInput, media) },
-    )
   const text =
     limits.optionalVideoPrompt && !prompt.trim()
       ? undefined
@@ -748,7 +743,7 @@ async function generateVideo(
       prompt: text,
       resolution,
       aspectRatio: ratio,
-      duration: seconds,
+      duration: resale ? resaleInput.duration : seconds,
       audio,
       seed: input.seed,
       media,
@@ -756,7 +751,13 @@ async function generateVideo(
       post: (body) => requestJson(ctx, VIDEO_SYNTHESIS_PATH, body, transport),
     },
     pollAfter(ctx),
-    startNativeVideo,
+    // 转售模型的请求体由各家协议决定，SDK 不认识这些型号
+    resale
+      ? async ({ post }) =>
+          resaleTaskId(
+            await post(JSON.stringify({ model, ...resaleVideoBody(resale, resaleInput, media) })),
+          )
+      : startNativeVideo,
   )
 }
 

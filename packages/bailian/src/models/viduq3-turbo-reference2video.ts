@@ -11,7 +11,7 @@ export default {
     promptMaxLength: 5000,
     resolutions: ['540P', '720P', '1080P'],
     defaultResolution: '720P',
-    duration: { min: 1, max: 16 },
+    duration: { min: 1, max: 16, default: 5 },
     negativePrompt: false,
     seed: { min: 0, max: 2147483647 },
     aspectRatios: ['16:9', '9:16', '1:1', '4:3', '3:4'],

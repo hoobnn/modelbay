@@ -12,7 +12,7 @@ export default {
     promptMaxLength: 20000,
     aspectRatios: ['auto', '16:9', '4:3', '1:1', '3:4', '9:16', '3:2', '2:3', '21:9'],
     resolutions: ['480P', '720P', '1080P', '2K'],
-    duration: { min: 3, max: 60, adaptive: -1 },
+    duration: { min: 3, max: 60, adaptive: -1, default: 5 },
     videoModes: ['reference'],
     references: { max: 30 },
     referenceMedia: { video: 5, audio: 5, audioOnly: true },

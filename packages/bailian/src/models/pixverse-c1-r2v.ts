@@ -11,7 +11,7 @@ export default {
     promptMaxLength: 5000,
     aspectRatios: ['16:9', '4:3', '1:1', '3:4', '9:16', '3:2', '2:3', '21:9'],
     resolutions: ['360P', '540P', '720P', '1080P'],
-    duration: { min: 1, max: 15 },
+    duration: { min: 1, max: 15, default: 5 },
     videoModes: ['reference'],
     references: { max: 7 },
     defaultResolution: '720P',

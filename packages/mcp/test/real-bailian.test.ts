@@ -467,6 +467,37 @@ describe('bailian 转售模型', () => {
     })
   })
 
+  it('工具 schema 平铺列出的模型专属参数都会生效', async () => {
+    const long = await call(
+      'generate_image',
+      {
+        model: 'bailian:kling/kling-v4-long-image-generation',
+        prompt: '官网首页',
+        skill: 'webpage',
+      },
+      task,
+    )
+    expect(long.error).toBeUndefined()
+    expect(long.captured[0]!.body.parameters).toMatchObject({ skill: 'webpage' })
+    const wan = await call('generate_image', {
+      model: 'bailian:wan2.7-image-pro',
+      prompt: '猫',
+      enable_sequential: true,
+    })
+    expect(wan.captured[0]!.body.parameters).toMatchObject({ enable_sequential: true })
+    const video = await call(
+      'generate_video',
+      {
+        model: 'bailian:kling/kling-v4-omni-reference-video-generation',
+        prompt: '猫',
+        reference_images: ['https://x.test/a.png'],
+        element_list: [{ element_id: 7 }],
+      },
+      task,
+    )
+    expect(video.captured[0]!.body.input).toMatchObject({ element_list: [{ element_id: 7 }] })
+  })
+
   it('generate_video：编辑任务和官方主体从 parameters 传入', async () => {
     const { captured, error } = await call(
       'generate_video',

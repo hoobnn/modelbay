@@ -9,6 +9,7 @@ export default {
   title: 'text-embedding-3-small',
   description: '通用文本向量化，默认 1536 维。',
   capabilities: ['text.embed'],
+  limits: { embedInputs: { max: 2048 } },
   optionsSchema: {
     type: 'object',
     properties: {
