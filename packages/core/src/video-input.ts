@@ -81,7 +81,7 @@ const VIDEO_MODE_LABELS: Record<string, string> = {
 function videoLabelStyle(modelId: string): ReferenceLabelStyle {
   if (modelId.startsWith('MiniMax-H3')) return 'minimax-video'
   if (modelId.startsWith('doubao-seedance-')) return 'ark-video'
-  if (modelId.startsWith('wan3.0-video') || modelId === 'happywan') return 'bailian-video'
+  if (/^(?:wan3\.0-video|happywan)(?:-|$)/.test(modelId)) return 'bailian-video'
   if (modelId.startsWith('happyhorse-')) return 'happyhorse-video'
   return 'video'
 }
@@ -171,7 +171,7 @@ export function videoTaskOverrides(params: Record<string, unknown>): {
     return { aspectRatio: 'auto' }
 
   const seedance = /^doubao-seedance-2[-.]/.test(id)
-  if (!seedance && !/^(?:wan3\.0-video(?:-prime)?|happywan)$/.test(id)) return {}
+  if (!seedance && !/^(?:wan3\.0-video|happywan)(?:-prime)?$/.test(id)) return {}
   const extra = videoExtra(params)
   const task = seedance ? extra.omni_reference_task_type : extra.reference_task_type
   const followsFrame =

@@ -54,6 +54,7 @@ describe('百炼 MCP 按渠道路由', () => {
 })
 
 const QWEN = 'https://token-plan.maas.qianwenaiapi.com/'
+const WORKSPACE = 'https://ws-1.cn-beijing.maas.aliyuncs.com'
 const QWEN_KEY = { QWEN_TOKEN_PLAN_API_KEY: 'qwen-key' }
 const decision = { state: '测试', questions: { a: { type: 'noul', instructions: '是中文吗' } } }
 
@@ -103,13 +104,16 @@ it('只配置千问时按套餐派生默认模型，隐藏按量专有工具，�
 })
 
 it('三种凭证并存时，原生转写、决策和异步视频按显式渠道路由并在轮询时复用', async () => {
-  const { handlers, captured } = handlersWith({ ...BOTH, ...QWEN_KEY }, [
-    { output: { text: 'ok' } },
-    { answers: { a: { noul: 1 } } },
-    { answers: { a: { noul: 0.9 } } },
-    { output: { task_id: 'id-1' } },
-    { output: { task_status: 'SUCCEEDED', video_url: 'https://example.com/done.mp4' } },
-  ])
+  const { handlers, captured } = handlersWith(
+    { ...BOTH, ...QWEN_KEY, BAILIAN_BASE_URL: WORKSPACE },
+    [
+      { output: { text: 'ok' } },
+      { answers: { a: { noul: 1 } } },
+      { answers: { a: { noul: 0.9 } } },
+      { output: { task_id: 'id-1' } },
+      { output: { task_status: 'SUCCEEDED', video_url: 'https://example.com/done.mp4' } },
+    ],
+  )
   const asr = await handlers.callTool('speech_to_text', {
     model: 'qwen-plan:qwen-audio-3.0-asr-flash',
     audio: 'https://example.com/no-ext',
@@ -130,7 +134,7 @@ it('三种凭证并存时，原生转写、决策和异步视频按显式渠道�
   expect(captured.map(({ auth, url }) => [auth, url])).toEqual([
     ['Bearer qwen-key', QWEN + 'api/v1/services/aigc/multimodal-generation/generation'],
     ['Bearer qwen-key', QWEN + 'compatible-mode/v1/systemone'],
-    ['Bearer plan-key', PLAN + 'compatible-mode/v1/systemone'],
+    ['Bearer api-key', WORKSPACE + '/compatible-mode/v1/systemone'],
     ['Bearer qwen-key', QWEN + 'api/v1/services/aigc/video-generation/video-synthesis'],
     ['Bearer qwen-key', QWEN + 'api/v1/tasks/id-1'],
   ])
@@ -154,8 +158,4 @@ it('缺少指定的套餐凭证时不改走其他套餐或者按量渠道', asyn
     }),
   ).rejects.toMatchObject({ code: 'invalid_input' })
   expect(captured).toEqual([])
-  const metered = handlersWith({ BAILIAN_API_KEY: 'key' })
-  expect((await metered.handlers.listTools()).map(({ name }) => name)).not.toContain(
-    'make_decision',
-  )
 })

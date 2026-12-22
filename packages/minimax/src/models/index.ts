@@ -15,6 +15,7 @@ import minimaxH3Lite from './minimax-h3-lite'
 import minimaxH3Max from './minimax-h3-max'
 import speech28Hd from './speech-2-8-hd'
 import speech28Turbo from './speech-2-8-turbo'
+import asr10 from './asr-1-0'
 import music30 from './music-3-0'
 import music26 from './music-2-6'
 
@@ -35,6 +36,7 @@ export const all: ModelDeclaration[] = [
   minimaxH3Max,
   speech28Hd,
   speech28Turbo,
+  asr10,
   music30,
   music26,
 ]

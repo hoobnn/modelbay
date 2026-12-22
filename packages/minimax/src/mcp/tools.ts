@@ -314,6 +314,27 @@ export const minimaxTools: ToolSpec[] = [
     },
   },
   {
+    name: 'speech_to_text',
+    summary: '同步转写短录音，返回带说话人和时间戳的分段。按音频时长计费。',
+    description:
+      '用 MiniMax ASR 把音频转成文字，返回全文和带说话人、起止时间（秒）的分段（json.segments）。\n' +
+      '- audio：本地绝对路径或 http(s) URL，支持 wav、aiff、flac、m4a、mp3、aac、opus、ogg，大小与时长以模型声明为准。\n' +
+      '- language：已知主要语种时指定（zh、yue、en、ja 等 BCP-47 标签），不传按混合语言识别。\n' +
+      '- timestamp_level：sentence（默认，按句段）或 word（中文按字、英文按词）。\n',
+    capability: 'audio.transcribe',
+    inputSchema: {
+      type: 'object',
+      title: 'speech_to_textArguments',
+      properties: {
+        audio: { type: 'string' },
+        model: { type: 'string' },
+        language: nullable('string'),
+        timestamp_level: nullable('string'),
+      },
+      required: ['audio'],
+    },
+  },
+  {
     name: 'generate_image',
     summary: 'MiniMax 文生图或参考图生图，按张计费。参考图参数随模型不同，见 get_tool_help。',
     // 历史工具名保留兼容，同时注册跨平台统一命名

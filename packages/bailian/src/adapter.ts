@@ -49,6 +49,7 @@ import {
   remoteError,
   requestJson,
   requestResponse,
+  requireWorkspaceHost,
   withRetry,
   type Json,
 } from './http'
@@ -79,6 +80,9 @@ const FILE_EXT: Record<string, string> = {
   'image/webp': 'webp',
   'image/bmp': 'bmp',
   'image/tiff': 'tiff',
+  'image/gif': 'gif',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
   'audio/wav': 'wav',
   'audio/x-wav': 'wav',
   'audio/mpeg': 'mp3',
@@ -571,6 +575,12 @@ async function generateVideo(
   if (limits.seed === false && input.seed !== undefined)
     throw new ProviderError('invalid_input', `${title} 不支持 seed`)
   if (happywan) {
+    requireWorkspaceHost(ctx, title)
+    // 2026-12-22 核对 API 参考：HDR 只用于 4K，4K 只输出 mp4
+    if (extra.dynamic_range === 'hdr' && resolution !== '4K')
+      throw new ProviderError('invalid_input', `${title} 的 HDR 只支持 4K 分辨率`)
+    if (resolution === '4K' && extra.output_format === 'mov')
+      throw new ProviderError('invalid_input', `${title} 的 4K 视频只支持 mp4 格式`)
     if (task && task !== 'auto' && !references.length)
       throw new ProviderError('invalid_input', '文生视频或首尾帧模式只能用 auto')
     if (task === 'edit' || task === 'extend') {
@@ -652,7 +662,7 @@ async function generateVideo(
       model,
       undefined,
       source,
-      ref.kind === 'video' ? limits.media?.video?.maxMB : undefined,
+      ref.kind === 'file' ? undefined : limits.media?.[ref.kind]?.maxMB,
     )
   }
   const media: VideoMedia[] = []

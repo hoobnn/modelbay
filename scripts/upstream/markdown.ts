@@ -70,6 +70,44 @@ function isTableSeparator(line: string): boolean {
   return splitCells(line).every((cell) => /^:?-+:?$/.test(cell))
 }
 
+/**
+ * 把 HTML 表格改写成 Markdown 表格，让百炼这类用 HTML 写目录的页面也有表头可认。
+ * 合并单元格按行列展开，否则「模型 ID」列会和表头错位。
+ */
+export function htmlTables(markdown: string): string {
+  return markdown.replace(/<table\b[^>]*>[\s\S]*?<\/table>/gi, (table) => {
+    const lines: string[] = []
+    // 列号 → 上方单元格还要向下占用的行数与内容
+    const spans = new Map<number, { rows: number; text: string }>()
+    for (const [row] of table.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
+      const cells: string[] = []
+      const carry = () => {
+        for (let span = spans.get(cells.length); span; span = spans.get(cells.length)) {
+          if (span.rows === 1) spans.delete(cells.length)
+          else span.rows -= 1
+          cells.push(span.text)
+        }
+      }
+      for (const [, attributes, body] of row.matchAll(/<t[hd]\b([^>]*)>([\s\S]*?)<\/t[hd]>/gi)) {
+        carry()
+        const text = body!.replace(/\s+/g, ' ').replaceAll('|', ' ').trim()
+        const size = (name: string) =>
+          Number(new RegExp(`\\b${name}=["'{\\s]*(\\d+)`, 'i').exec(attributes!)?.[1] ?? 1)
+        const rows = size('rowspan')
+        for (let left = size('colspan'); left > 0; left -= 1) {
+          if (rows > 1) spans.set(cells.length, { rows: rows - 1, text })
+          cells.push(text)
+        }
+      }
+      carry()
+      if (!cells.length) continue
+      lines.push(`|${cells.join('|')}|`)
+      if (lines.length === 1) lines.push(`|${cells.map(() => '-').join('|')}|`)
+    }
+    return `\n${lines.join('\n')}\n`
+  })
+}
+
 /** 把 Markdown 切成行；表格识别「表头行 + 分隔行」，之后连续的 `|` 行都算表格行。 */
 export function parseRows(markdown: string): Row[] {
   const lines = markdown.split('\n')

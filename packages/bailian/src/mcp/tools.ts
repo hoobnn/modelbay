@@ -361,7 +361,7 @@ export const bailianTools: ToolSpec[] = [
     name: 'make_decision',
     native: 'decision',
     description:
-      '通过 Token Plan 对 state 中的文本、对象或数组做结构化决策。questions 按问题 ID 给出 type、instructions 和可选 criteria。返回各问题的 answers、概率及用量。',
+      '用百炼决策模型对 state 中的文本、对象或数组做结构化决策。questions 按问题 ID 给出 type、instructions 和可选 criteria。返回各问题的 answers、概率及用量。',
     inputSchema: {
       type: 'object',
       title: 'make_decisionArguments',

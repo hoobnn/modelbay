@@ -87,6 +87,15 @@ use `auto` for text or frames. Send reference media separately from frames.
 `extend` accepts only videos and uses adaptive ratio. Omitting the ratio and
 duration uses the service defaults. Public media URLs pass through directly.
 
+### HappyWan and decisions without a subscription
+
+`happywan`, `happywan-prime` and `decision-model` are also available with a
+pay-as-you-go key through the `bailian` channel. They only accept
+[workspace hosts](https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference). Set `ctx.settings.workspaceId` (with `region`), or
+`BAILIAN_BASE_URL=https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com`. The adapter
+rejects `dashscope.aliyuncs.com` before uploading media. `happywan-prime` adds
+`4K` (mp4 only) and `extra.dynamic_range: 'hdr'` at 4K.
+
 ### Real-time voice
 
 Install the optional `ws` peer and open a dedicated session from an interactive

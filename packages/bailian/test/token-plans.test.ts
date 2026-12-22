@@ -327,12 +327,7 @@ describe('套餐边界', () => {
     await expect(plan.submit(chat, ctx)).rejects.toMatchObject({ code: 'auth' })
     await expect(plan.poll!('task', ctx)).rejects.toMatchObject({ code: 'auth' })
     await expect(plan.native!('decision', decision, ctx)).rejects.toMatchObject({ code: 'auth' })
-    for (const model of [
-      'qwen-plan:qwen4-max',
-      'bailian-plan:qwen4-max',
-      'happywan',
-      'qwen3.7-max',
-    ]) {
+    for (const model of ['qwen-plan:qwen4-max', 'bailian-plan:qwen4-max', 'qwen3.7-max']) {
       await expect(
         bailianAdapter.submit({ ...chat, model, remoteOnly: true }, ctx),
       ).rejects.toMatchObject({ code: 'invalid_input' })
