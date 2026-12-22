@@ -32,13 +32,13 @@
 - `modelParam`：模型 ID 放进哪个参数。`null` 表示这个操作不选模型，目录里用平台服务名占一个条目。
 - `notes`、`required`：通用参数在该平台的特殊含义，以及必须由调用方给出的专属参数。
 
-没写 `unified` 的平台工具不进统一入口的默认清单，`find_models` 的总览会列出名字。打开后工具名带平台前缀，如 `doubao_speech_generate_podcast`。
+没写 `unified` 的平台业务工具默认也提供，名字带平台前缀，如 `doubao_speech_generate_podcast`。通用任务已覆盖的标 `platformOnly`，只在单平台启动时出现，如 DeepSeek 的原始协议请求。需要打开工具组的，`find_models` 的总览会列出。
 
-| 环境变量                      | 作用                                                                                  |
-| ----------------------------- | ------------------------------------------------------------------------------------- |
-| `MODELBAY_MCP_DEFAULT_MODELS` | 各任务的默认模型，如 `image=ark:<ID>,video=bailian:<ID>`。无效的条目忽略并写日志      |
-| `MODELBAY_MCP_PLATFORM_TOOLS` | 额外提供的平台专属工具，填 `平台.工具`、`平台` 或 `all`。其他工具组仍要先打开对应的组 |
-| `MODELBAY_MCP_TOOLS`          | 只提供列出的任务工具，查找和任务查询始终保留                                          |
+| 环境变量                      | 作用                                                                                    |
+| ----------------------------- | --------------------------------------------------------------------------------------- |
+| `MODELBAY_MCP_DEFAULT_MODELS` | 各任务的默认模型，如 `image=ark:<ID>,video=bailian:<ID>`。无效的条目忽略并写日志        |
+| `MODELBAY_MCP_PLATFORM_TOOLS` | 只提供列出的平台专属工具，填 `平台.工具` 或 `平台`；`none` 表示都不提供，不设就全部提供 |
+| `MODELBAY_MCP_TOOLS`          | 只提供列出的工具，平台专属工具写带前缀的名字；查找和任务查询始终保留                    |
 
 `MODELBAY_MCP_GROUPS`、`MODELBAY_MCP_SKILLS`、`MODELBAY_MCP_OUT_DIR` 与单平台启动含义相同。以下各节除特别说明外都指平台工具，两种启动方式都适用。
 
@@ -79,7 +79,7 @@ MODELBAY_MCP_TOOLS=generate_video,get_job,recover_job,list_jobs modelbay-mcp ark
 - `submit`：按归一化能力调 `adapter.submit()`，能力取工具定义的 `capability`，没写就按通用工具名约定推断。
 - `native`：工具定义写了 `native: '<op>'`，调 `adapter.native(op, params)`。只有一家平台有的能力走这条。
   native 工具的模型清单：有声明在 `native` 字段里写了这个操作的专用模型时只列它们；没有时排除标了其他 native 操作的模型（如百炼 `speech_to_text` 不列文件转写模型）。通用能力工具不按 `native` 筛，因为有的模型既能按能力调用，又带附加操作（如 MiniMax-H3-Image）。
-- `local`：MCP 自己回答，不联网（`get_tool_help`、`list_capabilities`、`list_jobs`、`list_voices` 等）。`get_job` / `recover_job` 例外，它们调 `adapter.poll()`。处理器实现在 `@modelbay/mcp`，工具名约定在 `src/tool-meta.ts`。
+- `local`：MCP 自己回答，不联网（`get_tool_help`、`list_capabilities`、`list_jobs` 等）。`get_job` / `recover_job` 例外，它们调 `adapter.poll()`。处理器实现在 `@modelbay/mcp`，工具名约定在 `src/tool-meta.ts`。
 
 `submit` 之前参数按这个顺序处理：
 
@@ -115,29 +115,31 @@ MODELBAY_MCP_TOOLS=generate_video,get_job,recover_job,list_jobs modelbay-mcp ark
 | local    | true     | false       | true       | false     |
 | realtime | false    | false       | false      | true      |
 
-删除、关闭、控制台、热词表、音色升级这类操作标 `mutate`。
+删除、上传、热词表这类会改动账号数据的操作标 `mutate`。
 
 ## 工具组
 
 `MODELBAY_MCP_GROUPS`（逗号分隔）决定当前连接启用的组，默认只有 `core`。工具清单、帮助、能力查询、Skill 引用和实际调用均使用同一个连接目录。调用其他组的工具时会返回所属组及当前启用状态。
 
-| 组           | 默认   | 放什么                                                                 |
-| ------------ | ------ | ---------------------------------------------------------------------- |
-| `core`       | 启用   | 生成、查询、本地只读工具                                               |
-| `realtime`   | 不启用 | 为实时会话预留，当前没有对应的 MCP 工具                                |
-| `management` | 不启用 | 删除任务、控制台、热词表、原始请求、2K 再生成、DeepSeek 文件上传和删除 |
-| `node`       | 不启用 | 需要本地文件 I/O 的工具；适配器 `nodeOnly` 里的操作强制归入            |
+| 组           | 默认   | 放什么                                                              |
+| ------------ | ------ | ------------------------------------------------------------------- |
+| `core`       | 启用   | 生成、上传素材、业务查询（音色、任务、文件）、本地只读工具          |
+| `realtime`   | 不启用 | 为实时会话预留，当前没有对应的 MCP 工具                             |
+| `management` | 不启用 | 会删除或改写业务数据的工具：删除视频任务、热词表、DeepSeek 文件删除 |
+| `node`       | 不启用 | 需要本地文件 I/O 的工具；适配器 `nodeOnly` 里的操作强制归入         |
+
+API Key、服务开停、订单、配额和余额属于账号后台，不提供工具，见[目标与边界](goals.md#不做的事)。
 
 ## 统一工具名与额外工具
 
 - 同类工具优先沿用 `chat`、`generate_image`、`generate_video`、`get_job` 等通用名。平台原生接口可能使用不同名称，例如 DeepSeek 的 `synthesize_speech`。当前连接能调用哪些工具以 `tools/list` 为准。
 - MiniMax 的 `chat` 支持系统提示、历史消息和本轮图片。工具层将 `max_tokens` 映射到 `maxTokens`，适配器发送 `max_completion_tokens`。思考和采样参数由选中的型号校验，显式顶层参数优先于 `parameters` 中的同名项。
-- 每个平台额外有一个 `list_declared_models`：列出声明里的模型、能力、生命周期提示和各渠道的上下文窗口 / 最大输出 / 最大输入（官方公布了才有），客户端不用硬编码模型清单。它不叫 `list_models`，因为百炼的 `list_models` 是官方模型目录查询，语义不同。工具名要符合 `^[a-zA-Z0-9_-]{1,64}$`，所以不用带冒号的名字。
+- 每个平台额外有一个 `list_declared_models`：列出声明里的模型、能力、生命周期提示和各渠道的上下文窗口 / 最大输出 / 最大输入（官方公布了才有），客户端不用硬编码模型清单。工具名要符合 `^[a-zA-Z0-9_-]{1,64}$`，所以不用带冒号的名字。
 - `resources/list` 列出当前连接的 Skill 文件。`resources/templates/list` 和 `prompts/list` 返回空集合。
 
 ## 音色查询
 
-`voice.list` 是归一化能力。MiniMax 和百炼提供 `list_voices`，百炼还提供 `get_voice`。豆包语音通过 `get_voice` 按 `speaker_id` 查单个音色。各平台按已有接口发布工具，调用前可用 `tools/list` 确认。
+`voice.list` 是归一化能力。MiniMax 和百炼的 `list_voices` 向平台查询账号里的音色，百炼还提供 `get_voice`。模型声明里的预置音色用 `describe_model` 或 `list_declared_models` 查看。豆包语音通过 `get_voice` 按 `speaker_id` 查单个音色。各平台按已有接口发布工具，调用前可用 `tools/list` 确认。
 
 ## Skills over MCP
 

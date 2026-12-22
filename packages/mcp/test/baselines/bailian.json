@@ -1007,51 +1007,6 @@
     }
   },
   {
-    "name": "list_models",
-    "description": "查询百炼官方模型目录（包括视频等全模态），按名称过滤，最多max_pages页。\n返回模型ID及能力、快照、上下文、价格等官方字段；complete标记是否取完分页。\n目录存在不等于当前API Key拥有调用权限，account_verified固定false；权限需单独核实。\n",
-    "inputSchema": {
-      "properties": {
-        "keyword": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "default": null,
-          "title": "Keyword"
-        },
-        "max_pages": {
-          "default": 20,
-          "maximum": 100,
-          "minimum": 1,
-          "title": "Max Pages",
-          "type": "integer"
-        }
-      },
-      "title": "list_modelsArguments",
-      "type": "object"
-    },
-    "outputSchema": {
-      "type": "object",
-      "required": ["ok"],
-      "properties": {
-        "ok": {
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": true
-    },
-    "annotations": {
-      "readOnlyHint": true,
-      "destructiveHint": false,
-      "idempotentHint": true,
-      "openWorldHint": true
-    }
-  },
-  {
     "name": "list_voices",
     "description": "分页查询 voice-enrollment（Qwen-Audio-TTS/CosyVoice）下的全部自定义音色，复刻和设计音色在同一列表。\nkind 旧值 clone/design/cosyvoice 仍可传，均等价于 enrollment（已下线的 Qwen 复刻/设计音色无法再用于合成）。\npage_index 从 0 起，page_size=1–100，prefix 按音色名前缀过滤。返回 voice_id、status、创建时间等官方字段。不会创建或删除音色。\n",
     "inputSchema": {

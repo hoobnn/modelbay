@@ -323,8 +323,6 @@ describe('createHandlers tools/call 路由', () => {
     expect((help as CallToolResult).content[0]?.text).toBeTruthy()
     const models = await handlers.callTool('list_declared_models', {})
     expect((models as CallToolResult).structuredContent).toBeDefined()
-    const voices = await handlers.callTool('list_voices', {})
-    expect((voices as CallToolResult).content[0]?.text).toContain('Voice One')
     const jobs = await handlers.callTool('list_jobs', {})
     expect((jobs as CallToolResult).content[0]?.text).toContain('任务记录不落盘')
     const caps = await handlers.callTool('list_capabilities', {})
@@ -358,7 +356,7 @@ describe('createHandlers tools/call 路由', () => {
     ])
   })
 
-  it('豆包语音本地处理器：usage-examples / capabilities / voices', async () => {
+  it('豆包语音本地处理器：usage-examples / capabilities', async () => {
     const { adapter } = fakeAdapter()
     const set = generateTools('doubao-speech', { adapter })
     const handlers = createHandlers({
@@ -414,14 +412,16 @@ describe('createHandlers tools/call 路由', () => {
       secrets: platformOf('minimax').secrets,
       serverInfo: { name: 'test', version: '1.0.0' },
     })
-    expect((await handlers.listTools()).some((tool) => tool.name === 'upload_file')).toBe(false)
-    expect(
-      (await handlers.callTool('get_tool_help', { tool: 'upload_file' })).content[0].text,
-    ).not.toContain('upload_file')
-    expect((await handlers.callTool('list_capabilities', {})).content[0].text).not.toContain(
-      'upload-file',
+    expect((await handlers.listTools()).some((tool) => tool.name === 'delete_video_task')).toBe(
+      false,
     )
-    expect(await handlers.callTool('upload_file', { file: 'fixture.mp4' })).toMatchObject({
+    expect(
+      (await handlers.callTool('get_tool_help', { tool: 'delete_video_task' })).content[0].text,
+    ).not.toContain('delete_video_task')
+    expect((await handlers.callTool('list_capabilities', {})).content[0].text).not.toContain(
+      'delete-video-task',
+    )
+    expect(await handlers.callTool('delete_video_task', { task_id: 'task-1' })).toMatchObject({
       isError: true,
     })
     expect(calls.native).toEqual([])

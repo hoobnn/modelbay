@@ -6,8 +6,8 @@ import { fakeAdapter, readInventory, MCP_KEYS, type McpKey } from './fixtures'
 const EXPECTED_COUNTS: Record<McpKey, number> = {
   ark: 8,
   minimax: 17,
-  bailian: 18,
-  'doubao-speech': 16,
+  bailian: 17,
+  'doubao-speech': 14,
 }
 
 function propertyType(prop: Record<string, unknown>): string {
@@ -120,9 +120,7 @@ describe('annotations 修正与跨平台统一', () => {
         tool,
       ]),
     )
-    for (const name of ['manage_word_table', 'speech_console']) {
-      expect(byName.get(name)?.annotations.destructiveHint).toBe(true)
-    }
+    expect(byName.get('manage_word_table')?.annotations.destructiveHint).toBe(true)
   })
 
   it('跨平台同名工具（chat / generate_image / generate_video / get_job）的 annotations 一致', () => {
@@ -173,10 +171,12 @@ describe('工具组开关 MCP_TOOL_GROUPS', () => {
   it('实时会话 / 管理 / node 组确实落在可选组里', () => {
     const { adapter } = fakeAdapter()
     const doubao = generateTools('doubao-speech', { adapter })
-    expect(doubao.byName.get('speech_console')?.group).toBe('management')
     expect(doubao.byName.get('manage_word_table')?.group).toBe('management')
     const minimax = generateTools('minimax', { adapter })
-    expect(minimax.byName.get('upload_file')?.group).toBe('node')
+    expect(minimax.byName.get('delete_video_task')?.group).toBe('management')
+    // 生成与业务查询不算管理操作
+    for (const name of ['regenerate_video', 'list_video_tasks', 'upload_file'])
+      expect(minimax.byName.get(name)?.group).toBe('core')
   })
 })
 

@@ -160,15 +160,3 @@ export function mapWordTable(args: Args): Args {
     ...(args.content === undefined ? {} : { content: args.content }),
   }
 }
-
-/** 兜底请求：流式识别原样透传；`http` 走 POST（request 为请求体，resource_id 为资源 ID）。 */
-export function mapRawRequest(args: Args): Args {
-  if (args.product === 'http') {
-    return {
-      path: args.path,
-      body: args.request ?? {},
-      ...(args.resource_id ? { resource: args.resource_id } : {}),
-    }
-  }
-  return { ...args }
-}

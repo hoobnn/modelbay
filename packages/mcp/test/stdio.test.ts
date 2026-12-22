@@ -188,7 +188,7 @@ describe('stdio 冒烟（子进程 + 真实管道）', () => {
 
 describe('Skills 使用同一个工具目录', () => {
   it('视频参考随工具组启用上传工具，单开上传组不会发布视频工作流', () => {
-    const { adapter } = fakeAdapter()
+    const { adapter } = fakeAdapter({ nodeOnly: ['upload-file'] })
     const set = generateTools('minimax', { adapter })
     const catalog = (groups: Parameters<typeof listTools>[1]) =>
       createSkillCatalog(set.platform, listTools(set, groups))

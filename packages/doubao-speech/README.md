@@ -58,10 +58,8 @@ adapter in `nativeOperationSchemas` (for the MCP generator). Supported operation
 
 Also implemented: `translation` (`matx_translate`), `meeting-notes` (lark submit/query),
 `hotword-table` (`/api/proxy/invoke`), `voice-clone` / `voice-design` / `voice-query`,
-`raw-request`, and `console-management` (HMAC-SHA256 signed with the IAM
-`VOLC_ACCESS_KEY_ID` / `VOLC_SECRET_ACCESS_KEY` pair — `signedHeaders()`,
-`CONSOLE_VERSIONS` and `consoleRoute()` are exported for hosts that need to sign
-their own requests; there is no API-Key fallback).
+and `raw-request`. Account administration, such as API keys, service state, orders and
+quotas, is out of scope; use the Volcengine console.
 
 ## Realtime session
 
@@ -84,8 +82,8 @@ tests and for hosts without a socket.
 `modelbay/doubao-speech/node` exports the streaming ASR client: the `node:zlib`-based
 frame codec (`encodeAsrFrame` / `decodeAsrFrame`) and `transcribeStream()`, which opens
 the WSS session, sends the full client request, streams the PCM in 200 ms chunks and
-collects the recognition results. `runAsrStream()` is the entry point the MCP injects
-for `speech_raw_request(product='asr_stream')` and `product='asr_websocket'`. It is
+collects the recognition results. `runAsrStream()` is the entry point behind
+`native('raw-request', { product: 'asr_stream' })` and `product: 'asr_websocket'`. It is
 excluded from the root entry.
 
 The endpoints follow the official streaming-ASR doc: `realtime` uses

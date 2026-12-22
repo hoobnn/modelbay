@@ -34,7 +34,6 @@ export const NATIVE_OPERATIONS = [
   'simultaneous-interpretation',
   'translation',
   'meeting-notes',
-  'console-management',
   'hotword-table',
   'asr-filetrans',
   'audio-generation',

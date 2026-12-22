@@ -225,19 +225,6 @@ function localResult(
         }))
       return result({ models: list })
     }
-    case 'voices': {
-      const voices = models.flatMap((model) =>
-        (model.voices ?? []).map((voice) => ({
-          model: model.canonicalId,
-          ...voice,
-        })),
-      )
-      return result(
-        voices.length > 0
-          ? { voices }
-          : { voices: [], note: '当前声明未登记预置音色；音色列表来自平台侧，需联网查询' },
-      )
-    }
     case 'usage-examples': {
       return result({
         note: '按工具名调用 get_tool_help 读取完整用法；工具清单见 tools/list。',

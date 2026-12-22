@@ -34,9 +34,10 @@ never picks or switches a billed model for you. To make `model` optional, set a 
 MODELBAY_MCP_DEFAULT_MODELS=image=ark:doubao-seedream-5-5-261028,chat=openai:gpt-6.3-astra modelbay-mcp
 ```
 
-Tools that only one platform offers, such as podcasts or meeting notes, are off by default. Enable
-them with `MODELBAY_MCP_PLATFORM_TOOLS`: `platform.tool` names, a platform name, or `all`. Their
-names get a platform prefix, for example `doubao_speech_generate_podcast`.
+Tools that only one platform offers, such as podcasts, meeting notes and voice lists, are included
+with a platform prefix, for example `doubao_speech_generate_podcast`. To shorten the list for a client
+that loads every tool up front, set `MODELBAY_MCP_PLATFORM_TOOLS` to the `platform.tool` or platform
+names to keep, or to `none`. Tools that delete or rewrite data need the `management` group.
 
 ### One platform per connection
 
@@ -144,16 +145,15 @@ return file paths instead of inline media.
 `MODELBAY_MCP_GROUPS` accepts a comma-separated list of groups. The selection applies to
 tool calls, help, discovery and Skill references.
 
-| Group        | Default | Contents                                                     |
-| ------------ | ------- | ------------------------------------------------------------ |
-| `core`       | yes     | generation, query and local/introspection tools              |
-| `realtime`   | no      | reserved for realtime sessions, currently empty              |
-| `management` | no      | console, hotword tables, task deletion, DeepSeek file upload |
-| `node`       | no      | local-file tools such as MiniMax `upload_file`               |
+| Group        | Default | Contents                                                              |
+| ------------ | ------- | --------------------------------------------------------------------- |
+| `core`       | yes     | generation, uploads, queries for voices, tasks and files, local tools |
+| `realtime`   | no      | reserved for realtime sessions, currently empty                       |
+| `management` | no      | delete video tasks or DeepSeek files, edit hotword tables             |
+| `node`       | no      | tools whose adapter requires Node helpers, currently empty            |
 
-For example, `MODELBAY_MCP_GROUPS=core,node modelbay-mcp minimax` adds
-`upload_file` to the default tools. Use `core,management` for MiniMax video
-task management. Loading Node helpers and enabling a tool group are separate steps.
+For example, `MODELBAY_MCP_GROUPS=core,management modelbay-mcp minimax` adds `delete_video_task`.
+Account administration, such as API keys, orders, quotas and balances, is out of scope.
 
 ## Skills over MCP
 

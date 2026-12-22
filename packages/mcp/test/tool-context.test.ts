@@ -69,7 +69,7 @@ describe('MCP 工具上下文', () => {
     for (const [key, name] of [
       ['openai', 'get_tool_help'],
       ['ark', 'get_job'],
-      ['deepseek', 'get_balance'],
+      ['deepseek', 'list_remote_files'],
     ] as const) {
       const { full } = connection(key)
       const tool = (await full.listTools()).find((t) => t.name === name)!

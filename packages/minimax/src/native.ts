@@ -32,6 +32,8 @@ export const VOICE_CLONE_PATH = '/v1/voice_clone'
 export const VOICE_DESIGN_PATH = '/v1/voice_design'
 export const QUERY_PATH = '/v2/query/video_generation'
 const VIDEO_PATH = '/v2/video_generation'
+const VOICE_LIST_PATH = '/v1/get_voice'
+const VOICE_TYPES = ['all', 'system', 'voice_cloning', 'voice_generation'] as const
 
 export const MINIMAX_NATIVE_OPERATIONS = [
   'context-ir',
@@ -39,6 +41,7 @@ export const MINIMAX_NATIVE_OPERATIONS = [
   'video-2k-rerender',
   'voice-clone',
   'voice-design',
+  'voice-list',
   'upload-file',
   'list-video-tasks',
   'delete-video-task',
@@ -104,6 +107,14 @@ export const nativeOperationSchemas: Record<string, Record<string, unknown>> = {
       voice_id: { type: 'string', description: '可选；不传时平台自动生成并返回' },
       prompt: { type: 'string' },
       preview_text: { type: 'string' },
+    },
+  },
+  'voice-list': {
+    type: 'object',
+    properties: {
+      voice_type: { type: 'string', enum: [...VOICE_TYPES], default: 'all' },
+      page_size: { type: 'integer', minimum: 1, maximum: 500 },
+      cursor: { type: 'string' },
     },
   },
   'upload-file': {
@@ -336,6 +347,31 @@ export async function voiceDesign(ctx: AdapterContext, params: Json): Promise<Js
   return { status: 'ready', voiceId: generated, data }
 }
 
+/**
+ * 账号下的音色：系统、复刻和设计。分页时须指定单一类型。
+ * POST /v1/get_voice，2026-12-22 核对：
+ * https://platform.minimax.cn/docs/api-reference/voice-management-get
+ */
+async function listVoices(ctx: AdapterContext, params: Json): Promise<Json> {
+  const type = asString(params.voice_type) || 'all'
+  const { page_size: size, cursor } = params
+  if (!VOICE_TYPES.some((item) => item === type))
+    throw new ProviderError('invalid_input', `voice_type 须为 ${VOICE_TYPES.join('、')}`)
+  if (
+    size !== undefined &&
+    (!Number.isInteger(size) || (size as number) < 1 || (size as number) > 500)
+  )
+    throw new ProviderError('invalid_input', 'page_size 须为 1–500 的整数')
+  if (type === 'all' && (size !== undefined || cursor !== undefined))
+    throw new ProviderError('invalid_input', '分页查询音色时须指定单一 voice_type')
+  const { base_resp: _status, ...voices } = await requestJson(ctx, VOICE_LIST_PATH, {
+    voice_type: type,
+    ...(size === undefined ? {} : { page_size: size }),
+    ...(cursor === undefined ? {} : { cursor }),
+  })
+  return voices
+}
+
 /** Paginated cloud task list (last 7 days). */
 export async function listVideoTasks(ctx: AdapterContext, params: Json): Promise<Json> {
   const pageNum = typeof params.page_num === 'number' ? params.page_num : 1
@@ -427,6 +463,8 @@ export async function runMinimaxNative(
       return voiceClone(ctx, p, models)
     case 'voice-design':
       return voiceDesign(ctx, p)
+    case 'voice-list':
+      return listVoices(ctx, p)
     case 'upload-file':
       return uploadFile(ctx, p)
     case 'list-video-tasks':

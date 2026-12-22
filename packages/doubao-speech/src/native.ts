@@ -5,7 +5,6 @@ import { fromBase64, ProviderError, toBase64 } from '@modelbay/core'
 import type { AdapterContext } from '@modelbay/core'
 import { asJson, arr, postJson, postText, type Json } from './http'
 import { PODCAST_SAMPLE_RATES } from './speech'
-import { consoleAction } from './console'
 import {
   interpretationStartRequest,
   INTERPRETATION_CHUNK_BYTES,
@@ -31,7 +30,6 @@ export const DOUBAO_NATIVE_OPERATIONS = [
   'translation',
   'meeting-notes',
   'hotword-table',
-  'console-management',
   'voice-clone',
   'voice-design',
   'voice-query',
@@ -90,11 +88,6 @@ export const nativeOperationSchemas: Record<string, Record<string, unknown>> = {
       parameters: { type: 'object' },
       content: { type: 'string' },
     },
-  },
-  'console-management': {
-    type: 'object',
-    required: ['action'],
-    properties: { action: { type: 'string' }, parameters: { type: 'object' } },
   },
   'voice-clone': {
     type: 'object',
@@ -336,7 +329,7 @@ export function simultaneousInterpretation(params: Json): Json {
   }
 }
 
-// ── translation / meeting notes / hotword table / console ──────────────────
+// ── translation / meeting notes / hotword table ──────────────────
 
 export async function translation(ctx: AdapterContext, params: Json): Promise<Json> {
   const textList = arr(params.text_list).filter((item): item is string => typeof item === 'string')
@@ -418,19 +411,6 @@ export async function hotwordTable(ctx: AdapterContext, params: Json): Promise<J
   if (asString(params.content)) body.content = params.content
   const path = `${WORD_TABLE_PATH}?${new URLSearchParams({ Action: action }).toString()}`
   return postJson(ctx, path, body, { resource: 'volc.speech.hotword' })
-}
-
-/**
- * 语音控制面（OpenAPI）：用 IAM 的 AK/SK 做 HMAC-SHA256 签名。
- *
- * 没有 API Key 的退路，凭证缺失直接报 auth 错误。
- */
-export async function consoleManagement(ctx: AdapterContext, params: Json): Promise<Json> {
-  const action = asString(params.action)
-  if (!action) throw new ProviderError('invalid_input', 'console-management requires an action')
-  const parameters = asRecord(params.parameters)
-  const version = asString(params.version)
-  return consoleAction(ctx, action, parameters, version ? { version } : {})
 }
 
 // ── voice clone / design / query ───────────────────────────────────────────
@@ -518,8 +498,6 @@ export async function runDoubaoNative(
       return meetingNotes(ctx, p)
     case 'hotword-table':
       return hotwordTable(ctx, p)
-    case 'console-management':
-      return consoleManagement(ctx, p)
     case 'voice-clone':
       return voiceCloneOp(ctx, p)
     case 'voice-design':

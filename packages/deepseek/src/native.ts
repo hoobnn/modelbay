@@ -81,9 +81,6 @@ export function fetchUrl(ctx: AdapterContext, params: Record<string, unknown>) {
 export function listRemoteModels(ctx: AdapterContext) {
   return requestJson(ctx, '/models', 'GET')
 }
-export function userBalance(ctx: AdapterContext) {
-  return requestJson(ctx, '/user/balance', 'GET')
-}
 
 export async function uploadFile(ctx: AdapterContext, params: Record<string, unknown>) {
   const input = parse(
@@ -203,7 +200,6 @@ export const nativeOperations = [
   'list-files',
   'retrieve-file',
   'delete-file',
-  'user-balance',
   'list-remote-models',
   'responses',
   'messages',
@@ -236,8 +232,6 @@ export async function runNative(
       return retrieveFile(ctx, parse(z.object({ file_id: fileIdSchema }).strict(), params).file_id)
     case 'delete-file':
       return deleteFile(ctx, parse(z.object({ file_id: fileIdSchema }).strict(), params).file_id)
-    case 'user-balance':
-      return userBalance(ctx)
     case 'list-remote-models':
       return listRemoteModels(ctx)
     case 'responses':

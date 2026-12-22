@@ -66,7 +66,7 @@ const structured = (result: CallToolResult) => result.structuredContent as Body
 
 describe('统一入口的工具清单', () => {
   it('每种任务只有一个工具，定义里不含模型 ID', async () => {
-    const { tools } = await start()
+    const { tools } = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'none' })
     expect(tools.map((tool) => tool.name)).toEqual([
       'find_models',
       'describe_model',
@@ -342,15 +342,67 @@ describe('异步任务', () => {
 })
 
 describe('平台专属工具', () => {
-  it('默认不提供但在总览里列出，按名称打开后可调用', async () => {
-    const off = await start()
-    expect(textOf(await off.call('find_models'))).toContain('doubao-speech.generate_podcast')
-    const on = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'doubao-speech.translate_text' })
-    expect(on.tools.map((tool) => tool.name)).toContain('doubao_speech_translate_text')
-    const { url } = await on.request('doubao_speech_translate_text', {
+  const names = (tools: { name: string }[]) => tools.map((tool) => tool.name)
+
+  it('默认提供业务工具；会删改数据的只在总览里说明', async () => {
+    const { tools, call, request } = await start()
+    expect(names(tools)).toEqual(
+      expect.arrayContaining([
+        'doubao_speech_generate_podcast',
+        'doubao_speech_translate_text',
+        'minimax_regenerate_video',
+        'minimax_list_voices',
+        'bailian_list_voices',
+        'deepseek_upload_file',
+      ]),
+    )
+    expect(names(tools).filter((name) => /delete|word_table|create_response/.test(name))).toEqual(
+      [],
+    )
+    expect(textOf(await call('find_models'))).toContain(
+      'minimax.delete_video_task（management 组）',
+    )
+    const { url } = await request('doubao_speech_translate_text', {
       texts: ['你好'],
       target_language: 'en',
     })
     expect(url).toContain('bytedance.com')
+  })
+
+  it('MODELBAY_MCP_PLATFORM_TOOLS 缩小范围，none 全部不提供', async () => {
+    const none = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'none' })
+    expect(names(none.tools).at(-1)).toBe('get_job')
+    expect(textOf(await none.call('find_models'))).toContain('doubao-speech.generate_podcast')
+    const one = await start({ ...KEYS, MODELBAY_MCP_PLATFORM_TOOLS: 'minimax.list_voices' })
+    expect(names(one.tools).at(-1)).toBe('minimax_list_voices')
+  })
+
+  it('管理工具打开后接受带渠道前缀的任务 ID', async () => {
+    const { request } = await start({ ...KEYS, MODELBAY_MCP_GROUPS: 'core,management' })
+    const { url } = await request('minimax_delete_video_task', { task_id: 'minimax:task-1' })
+    expect(url).toMatch(/\/v2\/video_generation\/task-1$/)
+  })
+
+  it('音色查询请求平台，返回账号里的音色', async () => {
+    const minimax = await start(KEYS, () =>
+      Response.json({ voice_cloning: [{ voice_id: 'mine' }], base_resp: { status_code: 0 } }),
+    )
+    const result = await minimax.call('minimax_list_voices', { voice_type: 'voice_cloning' })
+    expect(textOf(result)).toContain('mine')
+    expect(minimax.captured[0]).toMatchObject({
+      url: 'https://api.minimax.cn/v1/get_voice',
+      body: { voice_type: 'voice_cloning' },
+    })
+    await expect(minimax.call('minimax_list_voices', { page_size: 10 })).rejects.toThrow('单一')
+
+    const bailian = await start(KEYS, () =>
+      Response.json({ output: { voice_list: [{ voice_id: 'cosy-1' }] } }),
+    )
+    expect(textOf(await bailian.call('bailian_list_voices', { prefix: 'cosy' }))).toContain(
+      'cosy-1',
+    )
+    expect(bailian.captured[0]!.body.input).toMatchObject({ action: 'list_voice', prefix: 'cosy' })
+    const { body } = await bailian.request('bailian_get_voice', { voice: 'cosy-1' })
+    expect(body.input).toEqual({ action: 'query_voice', voice_id: 'cosy-1' })
   })
 })

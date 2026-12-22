@@ -15,7 +15,6 @@ import {
   mapDesignVoice,
   mapMeetingNotes,
   mapPodcast,
-  mapRawRequest,
   mapTranslate,
   mapWordTable,
 } from './map'
@@ -199,7 +198,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
   {
     name: 'list_speech_capabilities',
     description:
-      '列出豆包语音产品、工具、未启用的工具组及启用方法、管理 Action、官方链接和接入边界；不联网、不计费。',
+      '列出豆包语音产品、工具、未启用的工具组及启用方法、官方链接和接入边界；不联网、不计费。',
     inputSchema: { type: 'object', title: 'list_speech_capabilitiesArguments', properties: {} },
   },
   {
@@ -222,50 +221,6 @@ export const doubaoSpeechTools: ToolSpec[] = [
         content: nullable(string),
       },
       required: ['action', 'parameters'],
-    },
-  },
-  {
-    name: 'speech_console',
-    native: 'console-management',
-    nature: 'mutate',
-    group: 'management',
-    description:
-      '控制台OpenAPI：音色、API Key、服务开停、资源包/声音复刻订单、用量、配额、项目标签管理。action和parameters按官方契约；list_speech_capabilities给出支持动作。\n' +
-      '需要VOLC_ACCESS_KEY_ID/VOLC_SECRET_ACCESS_KEY（IAM AK/SK，区别于语音API Key）。version不传时按动作选择，未收录的动作必须给 version。会执行指定动作，包括创建、删除、下单；查询优先使用List/Get/QuotaMonitoring/UsageMonitoring。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'speech_consoleArguments',
-      properties: {
-        action: string,
-        parameters: { type: 'object', additionalProperties: true },
-        version: nullable(string),
-      },
-      required: ['action', 'parameters'],
-    },
-  },
-  {
-    name: 'speech_raw_request',
-    native: 'raw-request',
-    mapArguments: mapRawRequest,
-    group: 'management',
-    description:
-      '兜底入口：其他工具覆盖不到时才用。端点固定，不接收任意 URL。\n' +
-      '- product=asr_stream：一句话 / 实时流式识别本地 16bit 单声道 WAV/PCM，audio 为文件路径，mode=realtime（默认）或 sentence；\n' +
-      '  request 为官方请求体（audio / request 两段合并）；resource_id 覆盖默认资源 ID。\n' +
-      '- product=asr_websocket：标准双向流式识别，参数同上。\n' +
-      '- product=http：向 path（以 / 开头的官方接口路径）POST request 原文，响应须是单个 JSON 对象；resource_id 为 X-Api-Resource-Id。\n',
-    inputSchema: {
-      type: 'object',
-      title: 'speech_raw_requestArguments',
-      properties: {
-        product: { type: 'string', enum: ['asr_stream', 'asr_websocket', 'http'] },
-        request: nullable('object'),
-        path: nullable(string),
-        audio: nullable(string),
-        mode: nullable({ type: 'string', enum: ['realtime', 'sentence'] }),
-        resource_id: nullable(string),
-      },
-      required: ['product'],
     },
   },
   {
