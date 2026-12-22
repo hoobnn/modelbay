@@ -90,11 +90,11 @@ duration uses the service defaults. Public media URLs pass through directly.
 ### HappyWan and decisions without a subscription
 
 `happywan`, `happywan-prime` and `decision-model` are also available with a
-pay-as-you-go key through the `bailian` channel. They only accept
-[workspace hosts](https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference). Set `ctx.settings.workspaceId` (with `region`), or
+pay-as-you-go key through the `bailian` channel. `decision-model` needs a
+workspace host: set `ctx.settings.workspaceId` (with `region`), or
 `BAILIAN_BASE_URL=https://{WorkspaceId}.cn-beijing.maas.aliyuncs.com`. The adapter
-rejects `dashscope.aliyuncs.com` before uploading media. `happywan-prime` adds
-`4K` (mp4 only) and `extra.dynamic_range: 'hdr'` at 4K.
+rejects `dashscope.aliyuncs.com` for it before sending a request. `happywan-prime`
+adds `4K` (mp4 only) and `extra.dynamic_range: 'hdr'` at 4K.
 
 ### Real-time voice
 
@@ -120,6 +120,25 @@ try {
   session.close()
 }
 ```
+
+## Third-party image and video models
+
+The `bailian` channel also resells Kling, PixVerse, Vidu and MiniMax models. Their IDs
+include the vendor, such as `bailian:kling/kling-v4-video-generation`. Run
+`modelbay models bailian` for the full list. Each vendor has to be activated once in
+the Bailian console. Until then Bailian accepts the task and fails it afterwards. The
+adapter reports this as an `auth` error that names the fix.
+
+- Every request is an asynchronous task, images included. Use `poll` for the result.
+- HTTP(S) media URLs are sent as they are. Other assets go through Bailian's temporary
+  storage. The vendor pages only document HTTP(S) URLs, so prefer those in production.
+- Refer to media as `@image1`, `@video1` or `@audio1` in video prompts. The adapter
+  rewrites them to each vendor's notation.
+- `kling/kling-v4-omni-reference-video-generation` edits the first reference video when
+  `extra.reference_task_type` is `'edit'`. Kling 4.0 always generates sound.
+- `kling/kling-v4-long-image-generation` needs `extra.skill`: `'ecommerce'` with 1–3
+  product images, or `'webpage'` with an optional style image followed by a subject image.
+- Kling middle frames and Vidu mask edits are not supported.
 
 ## Pinning a DeepSeek snapshot
 

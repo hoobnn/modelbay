@@ -188,4 +188,23 @@ describe('MCP OpenAI 工具经真实适配器', () => {
     for (const name of ['chat', 'generate_image', 'get_tool_help', 'list_capabilities'])
       expect(tools.find((tool) => tool.name === name)?.outputSchema).toBeUndefined()
   })
+
+  it('embed：默认用 text-embedding-3-small，dimensions 进请求体', async () => {
+    const { handlers, captured } = handlersWith(() =>
+      Response.json({
+        object: 'list',
+        data: [{ object: 'embedding', index: 0, embedding: [0.1] }],
+        model: 'text-embedding-3-small',
+        usage: { prompt_tokens: 1, total_tokens: 1 },
+      }),
+    )
+    const out = await handlers.callTool('embed', { texts: ['猫'], dimensions: 256 })
+    expect(JSON.stringify(out)).toContain('0.1')
+    expect(captured[0]!.url).toBe('https://api.openai.com/v1/embeddings')
+    expect(captured[0]!.body).toMatchObject({
+      model: 'text-embedding-3-small',
+      input: ['猫'],
+      dimensions: 256,
+    })
+  })
 })

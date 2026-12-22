@@ -80,6 +80,40 @@ import happywan from './happywan'
 import happywanPrime from './happywan-prime'
 import qwenImage20 from './qwen-image-2-0'
 import qwenImage20Pro from './qwen-image-2-0-pro'
+import klingV4VideoGeneration from './kling-v4-video-generation'
+import klingV4OmniReferenceVideoGeneration from './kling-v4-omni-reference-video-generation'
+import klingV3TurboVideoGeneration from './kling-v3-turbo-video-generation'
+import klingV4ImageGeneration from './kling-v4-image-generation'
+import klingV4LongImageGeneration from './kling-v4-long-image-generation'
+import pixverseV7T2v from './pixverse-v7-t2v'
+import pixverseV7It2v from './pixverse-v7-it2v'
+import pixverseV7R2v from './pixverse-v7-r2v'
+import pixverseC1T2v from './pixverse-c1-t2v'
+import pixverseC1It2v from './pixverse-c1-it2v'
+import pixverseC1Kf2v from './pixverse-c1-kf2v'
+import pixverseC1R2v from './pixverse-c1-r2v'
+import pixverseV6Kf2v from './pixverse-v6-kf2v'
+import viduq3ProText2video from './viduq3-pro-text2video'
+import viduq3ProImg2video from './viduq3-pro-img2video'
+import viduq3ProStartEnd2video from './viduq3-pro-start-end2video'
+import viduq3TurboText2video from './viduq3-turbo-text2video'
+import viduq3TurboImg2video from './viduq3-turbo-img2video'
+import viduq3TurboStartEnd2video from './viduq3-turbo-start-end2video'
+import viduq3ProFastImg2video from './viduq3-pro-fast-img2video'
+import viduq4PreviewImg2video from './viduq4-preview-img2video'
+import viduq4PreviewReference2video from './viduq4-preview-reference2video'
+import viduq3AdReference2video from './viduq3-ad-reference2video'
+import viduq3DramaReference2video from './viduq3-drama-reference2video'
+import viduq3MixReference2video from './viduq3-mix-reference2video'
+import viduq3Reference2video from './viduq3-reference2video'
+import viduq3TurboReference2video from './viduq3-turbo-reference2video'
+import viduImageReference2image from './vidu-image-reference2image'
+import viduImageProReference2image from './vidu-image-pro-reference2image'
+import viduImageLiteReference2image from './vidu-image-lite-reference2image'
+import viduq31FastReference2image from './viduq3-1-fast-reference2image'
+import viduI25FosReference2image from './vidu-i2-5-fos-reference2image'
+import viduI25SolisReference2image from './vidu-i2-5-solis-reference2image'
+import minimaxH3 from './minimax-h3'
 
 export const all: ModelDeclaration[] = [
   qwen38Max,
@@ -162,4 +196,39 @@ export const all: ModelDeclaration[] = [
   minimaxSpeech28Turbo,
   minimaxSpeech02Hd,
   minimaxSpeech02Turbo,
+  // 转售的第三方图片、视频模型
+  klingV4VideoGeneration,
+  klingV4OmniReferenceVideoGeneration,
+  klingV3TurboVideoGeneration,
+  klingV4ImageGeneration,
+  klingV4LongImageGeneration,
+  pixverseV7T2v,
+  pixverseV7It2v,
+  pixverseV7R2v,
+  pixverseC1T2v,
+  pixverseC1It2v,
+  pixverseC1Kf2v,
+  pixverseC1R2v,
+  pixverseV6Kf2v,
+  viduq3ProText2video,
+  viduq3ProImg2video,
+  viduq3ProStartEnd2video,
+  viduq3TurboText2video,
+  viduq3TurboImg2video,
+  viduq3TurboStartEnd2video,
+  viduq3ProFastImg2video,
+  viduq4PreviewImg2video,
+  viduq4PreviewReference2video,
+  viduq3AdReference2video,
+  viduq3DramaReference2video,
+  viduq3MixReference2video,
+  viduq3Reference2video,
+  viduq3TurboReference2video,
+  viduImageReference2image,
+  viduImageProReference2image,
+  viduImageLiteReference2image,
+  viduq31FastReference2image,
+  viduI25FosReference2image,
+  viduI25SolisReference2image,
+  minimaxH3,
 ]

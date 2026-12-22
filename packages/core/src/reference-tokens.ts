@@ -8,6 +8,7 @@ import type { AssetRef } from './assets'
  * 方舟 Seedance 写「@图片N / @视频N / @音频N」，
  * 百炼万相 3.0 写「图N / 视频N / 音频N」（官方示例不带 @），
  * 百炼 HappyHorse 参考生视频写「[Image N]」（只收参考图），
+ * 百炼转售的可灵写「<<<image_N>>> / <<<video_N>>>」，
  * 其余视频写「@imageN」。
  * 编号从 1 开始，图片、视频、音频各自按实际送入模型的顺序排列。
  * 写法里不带「参考」二字：编辑、延长任务的官方要求是写「视频1」而不是「参考视频1」。
@@ -18,8 +19,19 @@ export type ReferenceLabelStyle =
   | 'ark-video'
   | 'bailian-video'
   | 'happyhorse-video'
+  | 'kling-video'
   | 'video'
 export type ReferenceMediaKind = 'image' | 'video' | 'audio'
+
+/** 百炼上由模型 ID 决定写法的系列；其余按平台的默认写法。 */
+export function resaleLabelStyle(model: string | undefined): ReferenceLabelStyle | undefined {
+  if (model?.startsWith('happyhorse-')) return 'happyhorse-video'
+  if (model?.startsWith('kling/')) return 'kling-video'
+  if (model?.startsWith('pixverse/')) return 'video'
+  if (model?.startsWith('MiniMax/')) return 'minimax-video'
+  if (model?.startsWith('vidu/')) return 'bailian-video'
+  return undefined
+}
 
 /** 按模型能力与厂商决定编号写法；非参考模式不编号。同一平台写法因模型而异时传 model。 */
 export function referenceLabelStyle(
@@ -33,7 +45,7 @@ export function referenceLabelStyle(
     provider === 'aliyun/bailian-plan' ||
     provider === 'aliyun/qwen-plan'
   )
-    return model?.startsWith('happyhorse-') ? 'happyhorse-video' : 'bailian-video'
+    return resaleLabelStyle(model) ?? 'bailian-video'
   if (provider === 'minimax/api') return 'minimax-video'
   if (provider === 'volc/ark' || provider === 'volc/ark-plan') return 'ark-video'
   return 'video'
@@ -46,6 +58,7 @@ export function referenceLabel(style: ReferenceLabelStyle, index: number): strin
   if (style === 'ark-video') return `@图片${index}`
   if (style === 'bailian-video') return `图${index}`
   if (style === 'happyhorse-video') return `[Image ${index}]`
+  if (style === 'kling-video') return `<<<image_${index}>>>`
   return `@image${index}`
 }
 
@@ -59,6 +72,7 @@ export function referenceMediaLabel(
   const name = kind === 'video' ? '视频' : '音频'
   if (style === 'minimax-video' || style === 'bailian-video') return `${name}${index}`
   if (style === 'ark-video') return `@${name}${index}`
+  if (style === 'kling-video') return `<<<${kind}_${index}>>>`
   return `@${kind}${index}`
 }
 

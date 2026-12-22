@@ -2,6 +2,7 @@ import type { ModelInfo } from './provider'
 import { parseModelRef } from './ids'
 import {
   referenceMediaLabel,
+  resaleLabelStyle,
   type ReferenceLabelStyle,
   type ReferenceMediaKind,
 } from './reference-tokens'
@@ -56,6 +57,8 @@ const PROMPT_STYLES = {
   minimax: 'minimax-video',
   bailian: 'bailian-video',
   happyhorse: 'happyhorse-video',
+  kling: 'kling-video',
+  pixverse: 'video',
 } as const
 
 /** 将提示词中的媒体编号转换成目标平台要求的格式，保留原始输入。 */
@@ -82,8 +85,7 @@ function videoLabelStyle(modelId: string): ReferenceLabelStyle {
   if (modelId.startsWith('MiniMax-H3')) return 'minimax-video'
   if (modelId.startsWith('doubao-seedance-')) return 'ark-video'
   if (/^(?:wan3\.0-video|happywan)(?:-|$)/.test(modelId)) return 'bailian-video'
-  if (modelId.startsWith('happyhorse-')) return 'happyhorse-video'
-  return 'video'
+  return resaleLabelStyle(modelId) ?? 'video'
 }
 
 function videoExtra(params: Record<string, unknown>): Record<string, unknown> {
@@ -131,7 +133,7 @@ export function videoModelProblem(
   )
   if (problem && !options.deferReferenceCounts) return problem
   if (
-    model.id.startsWith('MiniMax-H3') &&
+    /^(?:MiniMax\/)?MiniMax-H3/.test(model.id) &&
     params.aspectRatio === 'auto' &&
     (mode === 'text' || (refs && model.id === 'MiniMax-H3-Lite'))
   )
@@ -167,7 +169,7 @@ export function videoTaskOverrides(params: Record<string, unknown>): {
   const ref = String(params.model ?? '')
   const id = parseModelRef(ref)?.model ?? ref
   const mode = String(params.mode)
-  if (id.startsWith('MiniMax-H3') && ['image', 'lastFrame', 'frames'].includes(mode))
+  if (/^(?:MiniMax\/)?MiniMax-H3/.test(id) && ['image', 'lastFrame', 'frames'].includes(mode))
     return { aspectRatio: 'auto' }
 
   const seedance = /^doubao-seedance-2[-.]/.test(id)

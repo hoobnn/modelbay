@@ -20,6 +20,7 @@ Modelbay defaults to `openai:gpt-6.2-astra` for chat and
 - Chat models include GPT-6.3 Astra, GPT-6.2 Astra and Sol, GPT-6.1 Sol and
   Terra, GPT-6 Astra and Luna.
 - Images use Sunburst or Flare from the GPT Image 2.6 and 2.5 families.
+- Embeddings use `text-embedding-3-small` (default) or `text-embedding-3-large`.
 - Use `modelbay models openai` for the catalog in your installed version.
 
 Model options, limits, sources, aliases and defaults are declared in `src/models/`.
@@ -34,6 +35,7 @@ Unknown official IDs require `remoteOnly: true`; known models validate their dec
 | Compatible `text.chat`           | `POST /chat/completions` (SSE) | Text, function calls or JSON                                 |
 | `image.generate`                 | `POST /images/generations`     | References or a previous request ID route to `/images/edits` |
 | `image.edit`                     | `POST /images/edits`           | Mask-guided raster edit; injected mask converter required    |
+| `text.embed`                     | `POST /embeddings`             | Vectors with their input index, plus token usage             |
 | `native('listModels')`           | `GET /models`                  | Remote model list                                            |
 | Official `native('raw-request')` | Responses JSON endpoints       | Full response object, including IDs, items and status        |
 
@@ -74,6 +76,13 @@ precedence is `ctx.settings.baseURL`, `input.extra.baseURL`, then
 `ctx.settings.structured: 'json_schema'` enables strict schemas; the default is
 `json_object`. Other non-reserved fields pass through under the compatible protocol;
 OpenAI-specific Responses guarantees do not apply to that channel.
+
+## Embeddings
+
+`text.embed` takes `input.input`, a list of 1–2048 non-empty strings.
+`extra.dimensions` shortens the vectors, up to the model's default size. The JSON
+output holds `data`, where each item keeps the `index` of its input. Vectors from
+different models are not comparable. The compatible channel does not offer this capability.
 
 ## Images
 

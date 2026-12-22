@@ -74,7 +74,7 @@ export default {
     },
   },
   channels: [
-    // 按量渠道只能走业务空间专属域名，适配器在提交前检查
+    // 官方示例只写业务空间专属域名；2026-12-22 实测公共域名同样受理按量请求
     {
       channel: 'bailian',
       id: 'happywan',
