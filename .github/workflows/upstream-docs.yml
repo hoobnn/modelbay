@@ -1,17 +1,8 @@
 name: Upstream docs audit
 
-# 上游文档对账（每天 10:23 Asia/Shanghai），每个平台一个 job：
-# 1. 现抓官方文档（优先官方 Markdown，登记过的域名才用无头浏览器渲染）；
-# 2. 抽取模型清单和下线信息，与 TS 声明双向核对。仓库里不存文档内容，也不存上一次的结果；
-#    抓到的全文和报告只在 .upstream-docs/，作为本次运行的 artifact 保留；
-# 3. 下线公告点名的模型，生命周期补丁直接写进声明文件（--apply），有改动就更新
-#    upstream-docs/<平台> 分支上的草稿 PR；
-# 4. 声明这一侧有差距时，开或更新标题为「上游文档对账：<平台>」的 issue，报告就是正文；
-#    issue 指派给仓库所有者并 @ 提醒处理；报告有变化时再评论 @ 一次，没变化不重复打扰；
-#    差距消失后自动关掉。草稿 PR 同样指派给仓库所有者。
-#
-# 跟踪 issue 需要完整对账，生命周期 PR 需要完整的模型清单和下线公告。抓取失败时仍保留报告和证据。
-# 定时任务不合并、不打 tag、不发布；补丁必须人工对照原文核对。
+# 每天 10:23（北京时间）核对全部平台。生命周期只开草稿 PR，套餐变更和声明缺失按平台提醒。
+# 周一从同一轮完整对账汇总普通新型号，其他日期和手动运行不改周报。
+# 抓取失败仍保留证据。工作流不合并、不发布。
 
 on:
   workflow_dispatch:
@@ -22,7 +13,8 @@ on:
         default: all
         options: [all, ark, bailian, minimax, doubao-speech, openai, deepseek]
   schedule:
-    - cron: "23 2 * * *"
+    - cron: "23 2 * * 1"
+    - cron: "23 2 * * 0,2-6"
 
 permissions:
   contents: write
@@ -88,34 +80,32 @@ jobs:
 
             由上游文档对账定时任务生成，补丁附官方原文引用，合并前逐条核对。
           title: "🐛 fix(${{ matrix.platform }}): 按官方下线公告更新生命周期"
-          body-path: ${{ env.REPORT }}
+          body-path: .upstream-docs/${{ matrix.platform }}/lifecycle.md
           assignees: ${{ github.repository_owner }}
           delete-branch: true
-      - name: 更新跟踪 issue
+      - name: 同步套餐与声明缺失提醒
         if: steps.audit.outputs.complete == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TITLE: 上游文档对账：${{ matrix.platform }}
-          ATTENTION: ${{ steps.audit.outputs.attention }}
-          OWNER: ${{ github.repository_owner }}
-        run: |
-          gh label create upstream-docs --color BFD4F2 --force >/dev/null
-          number=$(gh issue list --state open --label upstream-docs --search "in:title \"$TITLE\"" \
-            --json number,title --jq "map(select(.title == env.TITLE)) | .[0].number // empty")
-          ask="@$OWNER 请对照报告里的官方原文核对，更新声明或关闭本 issue。"
-          if [ "$ATTENTION" = "true" ]; then
-            body="$RUNNER_TEMP/issue-body.md"
-            { cat "$REPORT"; printf '\n---\n\n%s\n' "$ask"; } > "$body"
-            if [ -n "$number" ]; then
-              # 报告没变就不重复提醒；变了才更新正文并评论 @ 一次
-              old=$(gh issue view "$number" --json body --jq .body)
-              if [ "$old" != "$(cat "$body")" ]; then
-                gh issue edit "$number" --body-file "$body"
-                gh issue comment "$number" --body "对账结果有更新。$ask"
-              fi
-            else
-              gh issue create --title "$TITLE" --label upstream-docs --assignee "$OWNER" --body-file "$body"
-            fi
-          elif [ -n "$number" ]; then
-            gh issue close "$number" --comment "最新一次对账没有差距，自动关闭。"
-          fi
+        run: node scripts/upstream/sync-issue.ts "${{ matrix.platform }}"
+
+  weekly:
+    needs: audit
+    if: github.event.schedule == '23 2 * * 1'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: upstream-docs-*
+          path: .upstream-docs
+      - name: 同步全平台新模型周报
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/upstream/sync-issue.ts --weekly

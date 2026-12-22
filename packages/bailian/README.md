@@ -37,8 +37,8 @@ when polling a video job. A missing key fails before submission.
 
 [Alibaba Cloud Bailian](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-overview)
 and the [Qwen AI Platform](https://platform.qianwenai.com/docs/token-plan/overview)
-each list 28 personal and 38 team models as of December 19, 2026.
-`ChannelRef.teamOnly` marks the ten additional team models. A key alone does
+both offer `qwen4-35b-a3b` on personal and team plans.
+`ChannelRef.teamOnly` marks models exclusive to team plans. A key alone does
 not identify its tier. Both channels set `agentOnly`. Use them interactively
 inside coding or agent tools according to the
 [Bailian](https://docs.bailian.console.aliyun.com/zh/model-studio/token-plan-permissions-and-usage)

@@ -1,0 +1,111 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vite-plus/test'
+import { testDirectory } from '../../test/temp'
+import type { Gap, UndeclaredGap } from './audit'
+import { renderNotifications } from './report'
+import { SOURCES } from './sources'
+import { readNotification, syncIssue } from './sync-issue'
+
+function candidate(channel: string, id: string): UndeclaredGap {
+  return {
+    kind: 'undeclared',
+    channel,
+    id,
+    evidence: { url: 'https://example.com/catalog', section: '清单', quote: id, dates: [] },
+  }
+}
+
+const notify = (gaps: Gap[]) =>
+  renderNotifications({
+    platform: 'p',
+    gaps,
+    complete: true,
+    pages: [],
+    applied: ['old.ts'],
+    skeletons: new Map(),
+  })
+
+describe('上游文档通知', () => {
+  it('混合差距分别进入草稿 PR、平台 issue 和周报，互不触发更新', () => {
+    const lifecycle: Gap = {
+      kind: 'lifecycle',
+      canonicalId: 'p/old',
+      ids: ['old'],
+      current: { status: 'active' },
+      proposed: { status: 'retired', source: 'notice' },
+      evidence: [{ url: 'notice', section: '下线', quote: '已下线', dates: [] }],
+    }
+    const daily: Gap[] = [
+      { kind: 'unlisted', canonicalId: 'p/gone', channel: 'p', id: 'gone', pages: ['list'] },
+      ...['ark-plan', 'qwen-plan', 'bailian-plan'].map((channel) =>
+        candidate(channel, 'plan-model'),
+      ),
+    ]
+    const weekly = [candidate('p', 'new-2'), candidate('p', 'new-1')]
+    const result = notify([lifecycle, ...daily, ...weekly])
+    expect(result.lifecycle).toContain('已下线')
+    expect(result.daily).toContain('p/gone')
+    for (const channel of ['ark-plan', 'qwen-plan', 'bailian-plan'])
+      expect(result.daily).toContain(channel)
+    expect(result.weekly).toContain('new-1')
+    expect(result.weekly).toContain('https://example.com/catalog')
+    expect(result).toEqual({
+      lifecycle: notify([lifecycle]).lifecycle,
+      daily: notify(daily.toReversed()).daily,
+      weekly: notify(weekly.toReversed()).weekly,
+    })
+    expect(notify(weekly).daily).toBe('')
+    expect(notify([lifecycle, ...daily]).weekly).toBe('')
+    const missing: Gap = {
+      kind: 'unlisted',
+      canonicalId: 'p/old',
+      id: 'old',
+      channel: 'p',
+      pages: ['list'],
+    }
+    expect(notify([lifecycle, missing]).daily).toBe('')
+    expect(notify([lifecycle, { ...missing, channel: 'ark-plan' }]).daily).toContain('ark-plan')
+    expect(
+      notify([{ ...lifecycle, proposed: { status: 'sunsetting', source: 'notice' } }, missing])
+        .daily,
+    ).toContain('p/old')
+  })
+
+  it('只有所有平台的文件齐全才汇总，空文件和缺失文件有区别', () => {
+    const dir = testDirectory()
+    for (const { key } of SOURCES) {
+      const path = join(dir, `upstream-docs-${key}`)
+      mkdirSync(path)
+      if (key !== 'ark') writeFileSync(join(path, 'weekly.md'), key === 'openai' ? 'model-a' : '')
+    }
+    expect(() => readNotification(dir, '--weekly')).toThrow('weekly.md')
+    const ark = join(dir, 'upstream-docs-ark', 'weekly.md')
+    writeFileSync(ark, 'model-b')
+    const summary = readNotification(dir, '--weekly')
+    expect(summary.content).toContain('model-a')
+    expect(summary.content).toContain('model-b')
+    writeFileSync(ark, '')
+    writeFileSync(join(dir, 'upstream-docs-openai', 'weekly.md'), '')
+    expect(readNotification(dir, '--weekly').content).toBe('')
+  })
+
+  it('复用同名 issue，变化才提醒，清空只关闭对应 issue', () => {
+    const notification = { title: '上游文档对账：新模型周报', content: '第一批' }
+    const issues = [{ number: 1, title: '上游文档对账：ark', body: '其他' }]
+    const calls: string[] = []
+    const run = (args: string[], input?: string) => {
+      if (args[0] !== 'issue') return ''
+      if (args[1] === 'list') return JSON.stringify(issues)
+      calls.push(args[1] === 'create' ? 'create' : args.slice(1, 3).join(' '))
+      if (args[1] === 'create')
+        issues.push({ number: 2, title: notification.title, body: input!.replaceAll('\n', '\r\n') })
+      return ''
+    }
+    syncIssue(notification, 'owner', run)
+    syncIssue(notification, 'owner', run)
+    syncIssue({ ...notification, content: '第二批' }, 'owner', run)
+    syncIssue({ ...notification, content: '' }, 'owner', run)
+    expect(calls).toEqual(['create', 'edit 2', 'comment 2', 'close 2'])
+  })
+})
