@@ -140,26 +140,27 @@ export const arkTools: ToolSpec[] = [
     summary: 'Seedream 文生图或参考图编辑。按成功张数计费，设 out_dir 保存文件。',
     description:
       'Seedream 生成或编辑图片，海报文字渲染可改用 ali-bailian 的 qwen。' +
-      'images为本地路径或URL。宽高比写入prompt。size取档位（如2K）或宽x高像素，具体可选值随模型。fast=true使用快速提示词优化（部分模型不支持）。按成功张数计费。' +
+      'images为本地路径或URL。aspect_ratio选画幅，不传时由模型按prompt决定。size取档位（如2K）或宽x高像素（优先于aspect_ratio），具体可选值随模型。fast=true使用快速提示词优化（部分模型不支持）。按成功张数计费。' +
       '返回job_id、job_state、files、artifacts、usage；recover_job只补交付。parameters仅支持watermark、output_format、background、size、optimize_prompt_options，其余字段会报错。\n',
     capability: 'image.generate',
     // size（档位或 WxH 像素）/ output_format / watermark / optimize_prompt_options 都是 /images/generations 的顶层字段；
     // fast=true 对应 optimize_prompt_options.mode = 'fast'（可选 standard / fast）。
     // 档位写进归一化的 resolution，由适配器按声明校验并换算尺寸；像素值原样走 extra.size。
+    // 没选画幅时用 auto：只传档位，比例由模型按提示词决定，不能落到适配器的正方形默认值。
     // 来源：https://docs.volcengine.com/docs/82379/1541523（核对日期 2026-11-06）
     mapArguments: (args) => {
-      const { fast, size, ...rest } = args
+      const { fast, size, aspect_ratio, ...rest } = args
       const pixels = typeof size === 'string' && /^\d+x\d+$/.test(size)
       return intoExtra(
         { ...rest, ...(typeof size === 'string' && !pixels ? { resolution: size } : {}) },
         ['output_format', 'watermark', 'background', 'layer_decomposition_options'],
         {
-          ...(pixels ? { size } : {}),
+          ...(pixels ? { size } : { aspectRatio: aspect_ratio ?? 'auto' }),
           ...(fast === true ? { optimize_prompt_options: { mode: 'fast' } } : {}),
         },
       )
     },
-    modelParams: { size: 'resolution' },
+    modelParams: { size: 'resolution', aspect_ratio: 'aspectRatio' },
     inputSchema: {
       type: 'object',
       title: 'generate_imageArguments',
@@ -168,6 +169,7 @@ export const arkTools: ToolSpec[] = [
         model: { type: 'string' },
         images: nullableArray('string'),
         size: nullable('string'),
+        aspect_ratio: nullable('string'),
         output_format: nullable('string'),
         fast: { type: 'boolean', default: false },
         watermark: { type: 'boolean', default: false },

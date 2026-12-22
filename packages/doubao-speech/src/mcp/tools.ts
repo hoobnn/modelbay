@@ -82,15 +82,22 @@ export const doubaoSpeechTools: ToolSpec[] = [
   {
     name: 'generate_audio',
     description:
-      'Seed Audio 按文字描述生成配乐或音频；只朗读文字用 text_to_speech。\n' +
-      'prompt 为音频描述。format=mp3 或 wav；sample_rate 为采样率。按服务规则计费。',
+      'Seed Audio 按文字描述生成配乐或音效；只朗读文字用 text_to_speech。\n' +
+      'kind：music 生成音乐（默认），sfx 生成音效或环境音，两者不混合。prompt 为音频描述。format=mp3 或 wav；sample_rate 为采样率。按服务规则计费。',
     capability: 'audio.music',
+    capabilityBy: { param: 'kind', values: { music: 'audio.music', sfx: 'audio.sfx' } },
     modelParams: { prompt: 'promptLength', sample_rate: 'sampleRate' },
     inputSchema: {
       type: 'object',
       title: 'generate_audioArguments',
       properties: {
         prompt: string,
+        kind: {
+          type: 'string',
+          enum: ['music', 'sfx'],
+          default: 'music',
+          description: 'music 音乐；sfx 音效或环境音',
+        },
         format: { type: 'string', enum: ['mp3', 'wav'], default: 'mp3' },
         sample_rate: { type: 'integer', default: 24000 },
         model: string,

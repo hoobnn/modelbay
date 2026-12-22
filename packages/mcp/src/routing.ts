@@ -27,7 +27,7 @@ import type {
   SubmitResult,
 } from 'modelbay'
 import { normalizeArguments } from './arguments'
-import { compactTool, toMCPTool, toolsInGroups } from './generate'
+import { compactTool, modelOptions, toMCPTool, toolsInGroups } from './generate'
 import { createSkillCatalog } from './skills'
 import {
   JobRegistry,
@@ -247,6 +247,38 @@ function localResult(
     default:
       return errorResult(`未知的本地处理器 ${String(handler)}`)
   }
+}
+
+/**
+ * 工具 schema 合并了各模型的专属参数。传了所选模型没有声明的参数时给出说明，
+ * 不能静默丢掉。关闭状态和默认值等于没有要求，放行；未声明的自定义模型不检查。
+ */
+function unsupportedOptions(
+  tool: GeneratedTool,
+  args: Record<string, unknown>,
+  ref: string,
+  models: readonly ModelDeclaration[],
+): string | undefined {
+  const declared = ref ? resolveModel(models, ref)?.declaration : undefined
+  if (!declared) return undefined
+  const accepted = modelOptions(declared)
+  const names = (tool.modelOptions ?? []).filter((name) => {
+    const value = args[name]
+    return (
+      value !== undefined &&
+      value !== false &&
+      value !== tool.inputSchema.properties?.[name]?.default &&
+      !accepted.includes(name)
+    )
+  })
+  if (!names.length) return undefined
+  const details = names.map((name) => {
+    const supported = models
+      .filter((model) => isSelectable(model) && modelOptions(model).includes(name))
+      .map((model) => model.canonicalId)
+    return `${name}（支持的模型：${supported.join('、')}）`
+  })
+  return `${declared.title} 不支持参数 ${details.join('、')}。请去掉该参数或更换模型，请求未提交。`
 }
 
 export function createHandlers(options: RoutingOptions): ServerHandlers {
@@ -481,6 +513,18 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
         : ''
     const ref = givenModel || targetModel || (typeof defaultModel === 'string' ? defaultModel : '')
     const chosen = (ref ? adapterFor(ref) : target) ?? target
+    const capability =
+      route.kind === 'submit'
+        ? (tool.capabilityBy?.values[String(given[tool.capabilityBy.param])] ?? route.capability)
+        : ''
+    if (tool.capabilityBy) delete given[tool.capabilityBy.param]
+    const unsupported = unsupportedOptions(
+      tool,
+      given,
+      ref || modelFor(args, capability, chosen, chosen.channels[0]),
+      models,
+    )
+    if (unsupported) throw new ProviderError('invalid_input', unsupported)
     if (route.kind === 'native') {
       const outDir = outputDirectory(given) ?? defaultOutDir
       const { out_dir: _o, output_directory: _d, ...rest } = given
@@ -501,15 +545,15 @@ export function createHandlers(options: RoutingOptions): ServerHandlers {
       return result(value)
     }
 
-    const model = modelFor(args, route.capability, chosen, chosen.channels[0])
+    const model = modelFor(args, capability, chosen, chosen.channels[0])
     const outDir = outputDirectory(given) ?? defaultOutDir
     const wait = waitSeconds(given)
     const mapped = tool.mapArguments ? tool.mapArguments(given, { model }) : given
-    const input: Record<string, unknown> = normalizeArguments(route.capability, mapped)
+    const input: Record<string, unknown> = normalizeArguments(capability, mapped)
     // 这几个由 MCP 层处理，不交给适配器
     for (const key of ['model', 'wait', 'out_dir', 'output_directory']) delete input[key]
     const request = {
-      capability: route.capability,
+      capability,
       model,
       input,
     } as unknown as AdapterRequest

@@ -189,9 +189,23 @@ function buildTool(
     group,
     route,
     ...(entry.mapArguments ? { mapArguments: entry.mapArguments } : {}),
+    ...(entry.capabilityBy ? { capabilityBy: entry.capabilityBy } : {}),
+    ...(hasModels ? { modelOptions: modelOptionNames(entry, models) } : {}),
   }
 
   return tool
+}
+
+/** 模型在 optionsSchema 里声明的专属参数名。 */
+export function modelOptions(model: ModelDeclaration): string[] {
+  return Object.keys((model.optionsSchema?.properties as object | undefined) ?? {})
+}
+
+/** 平台工具定义里没有、只来自模型 optionsSchema 的参数名。 */
+function modelOptionNames(entry: ToolSpec, models: readonly ModelDeclaration[]): string[] {
+  const own = entry.inputSchema.properties ?? {}
+  const names = models.flatMap(modelOptions)
+  return [...new Set(names)].filter((name) => !(name in own))
 }
 
 function buildRoute(meta: ToolMeta, nativeOp: string | undefined, capability: string): ToolRoute {

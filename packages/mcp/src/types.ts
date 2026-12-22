@@ -103,6 +103,9 @@ export interface GeneratedTool extends MCPTool {
   group: ToolGroup
   route: ToolRoute
   mapArguments?: ToolSpec['mapArguments']
+  capabilityBy?: ToolSpec['capabilityBy']
+  /** 由各模型 optionsSchema 并入的参数名：只有部分模型支持，调用时按所选模型核对。 */
+  modelOptions?: readonly string[]
 }
 
 export interface GeneratedToolSet {
