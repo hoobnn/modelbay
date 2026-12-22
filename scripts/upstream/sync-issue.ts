@@ -1,4 +1,4 @@
-/** 在 Actions 中直接用 Node 运行。周报只读取同一轮的完整平台产物。 */
+/** 在 Actions 中直接用 Node 运行。新模型汇总只读取同一轮的完整平台产物。 */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,16 +7,16 @@ import { SOURCES } from './sources.ts'
 const label = 'upstream-docs'
 
 export function readNotification(directory: string, target: string) {
-  if (target === '--weekly') {
+  if (target === '--digest') {
     // 必须逐个读取，不能用 glob 把未上传的文件误当作没有差距。
     const sections = SOURCES.map(({ key }) =>
-      readFileSync(join(directory, `upstream-docs-${key}`, 'weekly.md'), 'utf8').trim(),
+      readFileSync(join(directory, `upstream-docs-${key}`, 'digest.md'), 'utf8').trim(),
     ).filter(Boolean)
     return {
-      title: '上游文档对账：新模型周报',
+      title: '上游文档对账：新模型汇总',
       content: sections.length
         ? [
-            '本周核对时，以下非套餐模型尚未声明。请核对官方来源，接入需要的型号，或在 `scripts/upstream/sources.ts` 中注明跳过原因。',
+            '以下非套餐模型尚未声明。请核对官方来源，接入需要的型号，或在 `scripts/upstream/sources.ts` 中注明跳过原因。',
             ...sections,
           ].join('\n\n')
         : '',

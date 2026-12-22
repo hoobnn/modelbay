@@ -1,4 +1,4 @@
-/** 完整对账报告和分别用于草稿 PR、每日提醒、每周汇总的 Markdown。 */
+/** 完整对账报告和分别用于草稿 PR、平台提醒、新模型汇总的 Markdown。 */
 import {
   isPlanChannel,
   type Gap,
@@ -171,7 +171,7 @@ export function renderNotifications(input: ReportInput) {
       input.lifecycleComplete ?? input.complete,
     ).join('\n'),
     daily: daily.join('\n').trimEnd(),
-    weekly: ordinary.length
+    digest: ordinary.length
       ? [`### ${input.platform}`, '', ...candidateTable(ordinary.sort(byId))].join('\n')
       : '',
   }
