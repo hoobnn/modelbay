@@ -1,5 +1,45 @@
 # modelbay
 
+## 0.10.0
+
+### Minor Changes
+
+- b4da8d7: Keep the scope to model calls and the resources they use. Account administration is removed:
+
+  - Doubao Speech: the `speech_console` tool, the `console-management` native operation and its signing helpers (`consoleAction`, `signedHeaders`, `CONSOLE_VERSIONS` and related exports). `VOLC_ACCESS_KEY_ID` and `VOLC_SECRET_ACCESS_KEY` are no longer read.
+  - DeepSeek: the `get_balance` tool and the `user-balance` native operation.
+  - MCP tools `speech_raw_request` (Doubao Speech) and `list_models` (Bailian, a duplicate of `list_declared_models`). `native('raw-request')` stays in the SDK.
+
+  `list_voices` on MiniMax and Bailian, and `get_voice` on Bailian, now query the platform, so cloned and designed voices are returned. They previously returned only voices from the bundled model declarations.
+
+  MiniMax `regenerate_video`, `list_video_tasks` and `upload_file`, and DeepSeek `upload_file`, no longer need an extra tool group. The combined server includes platform-specific tools by default; use `MODELBAY_MCP_PLATFORM_TOOLS` to narrow them.
+
+- 49b249e: Add pay-as-you-go `happywan`, `happywan-prime` and `decision-model` on the `bailian` channel, and MiniMax speech recognition with `asr-1.0`. The decision model requires a workspace host, and a missing workspace ID is reported before the request.
+
+  When both pay-as-you-go and Token Plan keys are configured, `make_decision` and an unprefixed `happywan` now prefer the `bailian` channel, like other shared models. Use a `bailian-plan:` or `qwen-plan:` prefix to stay on a subscription.
+
+- 2a9e17e: Add third-party image and video models resold by Bailian: Kling 4.0 and 3.0 Turbo, PixVerse V7 and C1, Vidu Q3, Q4 Preview and image models, and `MiniMax/MiniMax-H3`. Activate each vendor in the Bailian console first. A task that fails because the vendor is not activated now returns an `auth` error with that instruction.
+
+  Model-specific options listed in the Bailian `generate_image` and `generate_video` schemas, such as `enable_sequential`, now take effect when passed directly. They were silently ignored unless placed in `parameters`.
+
+  Add OpenAI embeddings with `text-embedding-3-small` and `text-embedding-3-large`, including an `embed` tool in the MCP server.
+
+- 7f74ee7: Running `modelbay-mcp` without a platform now serves every platform that has a key. It lists one tool per task, finds models on demand with `find_models` and `describe_model`, and rejects parameters the selected model does not support. `modelbay-mcp <platform>` keeps its existing tools. Previously the command without arguments printed the platform list, which is now under `--help`.
+
+  Bailian `generate_image` accepts `aspect_ratio`, and Ark `generate_image` accepts `n` for models that return image sets. The SDK exports `modelVendor()`.
+
+- 5110c9a: The combined MCP server has one `list_voices` tool for cloned and designed voices on MiniMax, Bailian and Doubao Speech, replacing four platform-specific tools. DeepSeek speech and transcription are now part of `generate_speech` and `transcribe_audio` as `deepseek:speech` and `deepseek:transcribe`. DeepSeek file management and FIM remain available with `modelbay-mcp deepseek` only.
+
+  DeepSeek MCP tools that take a `file` accept a local path or URL, and `filename` is optional in that case.
+
+### Patch Changes
+
+- fe4663c: Fix MCP parameters that were changed or dropped without an error:
+
+  - Ark `generate_image` accepts `aspect_ratio`. Without it, the model now picks the ratio from the prompt. Previously a resolution tier such as `2K` always produced a square image.
+  - A model-specific option that the selected model does not support, such as `dynamic_range` on Kling, is now rejected before the request, with the models that support it. Unset, `false` and default values are still accepted.
+  - Doubao Speech `generate_audio` accepts `kind`, with `music` (default) and `sfx`. Sound effect requests were previously sent as music only.
+
 ## 0.9.2
 
 ### Patch Changes
