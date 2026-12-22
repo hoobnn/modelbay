@@ -27,7 +27,7 @@ const notify = (gaps: Gap[]) =>
   })
 
 describe('上游文档通知', () => {
-  it('混合差距分别进入草稿 PR、平台 issue 和周报，互不触发更新', () => {
+  it('混合差距分别进入草稿 PR、平台 issue 和新模型汇总，互不触发更新', () => {
     const lifecycle: Gap = {
       kind: 'lifecycle',
       canonicalId: 'p/old',
@@ -42,21 +42,21 @@ describe('上游文档通知', () => {
         candidate(channel, 'plan-model'),
       ),
     ]
-    const weekly = [candidate('p', 'new-2'), candidate('p', 'new-1')]
-    const result = notify([lifecycle, ...daily, ...weekly])
+    const digest = [candidate('p', 'new-2'), candidate('p', 'new-1')]
+    const result = notify([lifecycle, ...daily, ...digest])
     expect(result.lifecycle).toContain('已下线')
     expect(result.daily).toContain('p/gone')
     for (const channel of ['ark-plan', 'qwen-plan', 'bailian-plan'])
       expect(result.daily).toContain(channel)
-    expect(result.weekly).toContain('new-1')
-    expect(result.weekly).toContain('https://example.com/catalog')
+    expect(result.digest).toContain('new-1')
+    expect(result.digest).toContain('https://example.com/catalog')
     expect(result).toEqual({
       lifecycle: notify([lifecycle]).lifecycle,
       daily: notify(daily.toReversed()).daily,
-      weekly: notify(weekly.toReversed()).weekly,
+      digest: notify(digest.toReversed()).digest,
     })
-    expect(notify(weekly).daily).toBe('')
-    expect(notify([lifecycle, ...daily]).weekly).toBe('')
+    expect(notify(digest).daily).toBe('')
+    expect(notify([lifecycle, ...daily]).digest).toBe('')
     const missing: Gap = {
       kind: 'unlisted',
       canonicalId: 'p/old',
@@ -77,21 +77,21 @@ describe('上游文档通知', () => {
     for (const { key } of SOURCES) {
       const path = join(dir, `upstream-docs-${key}`)
       mkdirSync(path)
-      if (key !== 'ark') writeFileSync(join(path, 'weekly.md'), key === 'openai' ? 'model-a' : '')
+      if (key !== 'ark') writeFileSync(join(path, 'digest.md'), key === 'openai' ? 'model-a' : '')
     }
-    expect(() => readNotification(dir, '--weekly')).toThrow('weekly.md')
-    const ark = join(dir, 'upstream-docs-ark', 'weekly.md')
+    expect(() => readNotification(dir, '--digest')).toThrow('digest.md')
+    const ark = join(dir, 'upstream-docs-ark', 'digest.md')
     writeFileSync(ark, 'model-b')
-    const summary = readNotification(dir, '--weekly')
+    const summary = readNotification(dir, '--digest')
     expect(summary.content).toContain('model-a')
     expect(summary.content).toContain('model-b')
     writeFileSync(ark, '')
-    writeFileSync(join(dir, 'upstream-docs-openai', 'weekly.md'), '')
-    expect(readNotification(dir, '--weekly').content).toBe('')
+    writeFileSync(join(dir, 'upstream-docs-openai', 'digest.md'), '')
+    expect(readNotification(dir, '--digest').content).toBe('')
   })
 
   it('复用同名 issue，变化才提醒，清空只关闭对应 issue', () => {
-    const notification = { title: '上游文档对账：新模型周报', content: '第一批' }
+    const notification = { title: '上游文档对账：新模型汇总', content: '第一批' }
     const issues = [{ number: 1, title: '上游文档对账：ark', body: '其他' }]
     const calls: string[] = []
     const run = (args: string[], input?: string) => {

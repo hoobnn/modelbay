@@ -228,7 +228,7 @@ async function auditPlatform(
   writeFileSync(join(directory, 'report.md'), renderReport(input))
   // 空文件表示已核实无差距，缺文件表示证据不足。重放时也不能留下旧通知。
   const notifications = renderNotifications(input)
-  for (const kind of ['lifecycle', 'daily', 'weekly'] as const) {
+  for (const kind of ['lifecycle', 'daily', 'digest'] as const) {
     const path = join(directory, `${kind}.md`)
     if (kind === 'lifecycle' ? lifecycleComplete : complete)
       writeFileSync(path, notifications[kind])

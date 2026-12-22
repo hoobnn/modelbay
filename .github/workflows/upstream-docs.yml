@@ -1,7 +1,7 @@
 name: Upstream docs audit
 
 # 每天 10:23（北京时间）核对全部平台。生命周期只开草稿 PR，套餐变更和声明缺失按平台提醒。
-# 周一从同一轮完整对账汇总普通新型号，其他日期和手动运行不改周报。
+# 每天用该轮全部平台的结果更新新模型汇总，手动运行不改汇总。
 # 抓取失败仍保留证据。工作流不合并、不发布。
 
 on:
@@ -13,8 +13,7 @@ on:
         default: all
         options: [all, ark, bailian, minimax, doubao-speech, openai, deepseek]
   schedule:
-    - cron: "23 2 * * 1"
-    - cron: "23 2 * * 0,2-6"
+    - cron: "23 2 * * *"
 
 permissions:
   contents: write
@@ -89,9 +88,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/upstream/sync-issue.ts "${{ matrix.platform }}"
 
-  weekly:
+  digest:
     needs: audit
-    if: github.event.schedule == '23 2 * * 1'
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -105,7 +104,7 @@ jobs:
         with:
           pattern: upstream-docs-*
           path: .upstream-docs
-      - name: 同步全平台新模型周报
+      - name: 更新全平台新模型汇总
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/upstream/sync-issue.ts --weekly
+        run: node scripts/upstream/sync-issue.ts --digest

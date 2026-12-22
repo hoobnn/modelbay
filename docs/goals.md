@@ -37,7 +37,7 @@ Modelbay 重点维护国内平台的套餐渠道、模型声明、素材处理�
 - `modelbay` 汇总入口与平台注册表，`modelbay/node` 注入 Node 专属能力，`modelbay/<平台>` 提供平台特有导出。对外只发 `modelbay`、`@modelbay/mcp`、`@modelbay/cli` 三个包。
 - `@modelbay/mcp` 提供 `modelbay-mcp <平台>`。六个平台根据工具目录和模型声明发布工具，并通过 [Skills over MCP](mcp.md#skills-over-mcp) 提供按需加载的工作流。
 - `@modelbay/cli`：`modelbay models / capabilities / doctor / generate`。
-- 上游文档对账：每天现抓官方 Markdown（个别站点浏览器渲染），统一抽取模型清单和下线信息，与声明双向核对，生命周期补丁开草稿 PR。套餐变化和声明缺失每日按平台提醒，其他新模型每周汇总。
+- 上游文档对账：每天现抓官方 Markdown（个别站点浏览器渲染），统一抽取模型清单和下线信息，与声明双向核对，生命周期补丁开草稿 PR。套餐变化和声明缺失每日按平台提醒，其他新模型每日汇总。
 
 接下来：
 
