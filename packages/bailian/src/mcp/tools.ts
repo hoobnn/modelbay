@@ -353,7 +353,7 @@ export const bailianTools: ToolSpec[] = [
     voices: {
       lists: ['voices'],
       page: { index: 'page_index', size: 'page_size', max: 100 },
-      note: '合成时只能用音色绑定的模型；再用本工具按音色 ID 查一次，返回的 targetModel 就是',
+      note: '合成时只能用音色绑定的模型，即 target_model',
     },
     nature: 'query',
     summary: '分页查询自定义音色，可按前缀过滤。',

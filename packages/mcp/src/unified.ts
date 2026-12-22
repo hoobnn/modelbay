@@ -206,6 +206,11 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       const vendors = [...new Set(entries.map((entry) => entry.vendor.name))]
       return `${task}（${TASKS[task].tool}）：${entries.length} 个，${vendors.join('、')}`
     })
+    if (active.length)
+      lines.unshift(
+        '已启用的平台：' +
+          active.map((item) => `${item.title}（${item.channels.join('、')}）`).join('、'),
+      )
     if (inactive.length)
       lines.push(
         '未启用的平台（缺环境变量）：' +

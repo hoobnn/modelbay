@@ -191,6 +191,7 @@ describe('查找模型', () => {
     const { tools, call } = await start({ OPENAI_API_KEY: 'k-secret' })
     expect(tools.map((tool) => tool.name)).not.toContain('generate_video')
     const overview = textOf(await call('find_models'))
+    expect(overview.split('\n')[0]).toBe('已启用的平台：OpenAI（openai）')
     expect(overview).toContain('MINIMAX_API_KEY')
     expect(overview).not.toContain('k-secret')
     const image = textOf(await call('find_models', { task: 'image', vendor: '可灵' }))
