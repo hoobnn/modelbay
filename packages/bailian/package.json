@@ -54,7 +54,7 @@
     "@types/ws": "^8.18.2",
     "sharp": "^0.35.6",
     "typescript": "catalog:",
-    "ws": "^8.23.3",
+    "ws": "^8.23.4",
     "zod": "catalog:"
   }
 }
