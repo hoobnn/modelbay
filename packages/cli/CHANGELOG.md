@@ -1,5 +1,13 @@
 # @modelbay/cli
 
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies [a16a4c0]
+- Updated dependencies [4052499]
+  - modelbay@0.10.2
+
 ## 0.10.1
 
 ### Patch Changes
