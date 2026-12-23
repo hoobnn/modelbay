@@ -67,7 +67,7 @@ jobs:
         run: if test -f "$REPORT"; then cat "$REPORT" >> "$GITHUB_STEP_SUMMARY"; fi
       - name: 生命周期补丁开草稿 PR
         if: ${{ !cancelled() && steps.format_patches.outcome == 'success' && steps.audit.outputs.lifecycle_complete == 'true' }}
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: upstream-docs/${{ matrix.platform }}
           base: main

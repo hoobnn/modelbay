@@ -8,13 +8,13 @@ catalog:
   # zod 供全部包的 schema 共用，装出两份会破坏 instanceof 判断
   zod: 4.6.7
   # 内置执行器和发布包用同一组精确版本，打包时还原为普通 npm 依赖。
-  "@ai-sdk/alibaba": 2.0.108
-  "@ai-sdk/bytedance": 2.0.102
-  "@ai-sdk/openai": 4.0.140
-  "@ai-sdk/openai-compatible": 3.0.109
+  "@ai-sdk/alibaba": 2.0.110
+  "@ai-sdk/bytedance": 2.0.104
+  "@ai-sdk/openai": 4.0.143
+  "@ai-sdk/openai-compatible": 3.0.111
   "@ai-sdk/provider": 4.0.43
-  "@ai-sdk/provider-utils": 5.0.96
-  "ai": 7.1.14
+  "@ai-sdk/provider-utils": 5.0.98
+  "ai": 7.1.17
 
 overrides:
   vite@*: "catalog:"
