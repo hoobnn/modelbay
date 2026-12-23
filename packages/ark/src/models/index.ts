@@ -4,6 +4,7 @@ import doubaoSeedream50Pro260628 from './doubao-seedream-5-0-pro-260628'
 import doubaoSeedream50Flash260915 from './doubao-seedream-5-0-flash-260915'
 import doubaoSeedance25260628 from './doubao-seedance-2-5-260628'
 import doubaoSeedance26261215 from './doubao-seedance-2-6-261215'
+import doubaoSeedance26Flash261215 from './doubao-seedance-2-6-flash-261215'
 import doubaoSeedance25Flash261115 from './doubao-seedance-2-5-flash-261115'
 import doubaoSeedance20260128 from './doubao-seedance-2-0-260128'
 import doubaoSeedance20Fast260128 from './doubao-seedance-2-0-fast-260128'
@@ -27,6 +28,7 @@ import glm53Flash from './glm-5-3-flash'
 import kimiK28Preview from './kimi-k2-8-preview'
 import kimiK3 from './kimi-k3'
 import kimiK31Pro from './kimi-k3-1-pro'
+import kimiK32Flash from './kimi-k3-2-flash'
 import customChat from './custom-chat'
 import doubaoSeedTts20 from './doubao-seed-tts-2-0'
 import doubaoSeedAsr20 from './doubao-seed-asr-2-0'
@@ -71,6 +73,7 @@ export const all: ModelDeclaration[] = [
   kimiK28Preview,
   kimiK3,
   kimiK31Pro,
+  kimiK32Flash,
   doubaoSeedream55261028,
   doubaoSeedream50Pro260628,
   doubaoSeedream50Flash260915,
@@ -78,6 +81,7 @@ export const all: ModelDeclaration[] = [
   doubaoSeedream40260415,
   doubaoSeedance25260628,
   doubaoSeedance26261215,
+  doubaoSeedance26Flash261215,
   doubaoSeedance25Flash261115,
   doubaoSeedance20260128,
   doubaoSeedance20Fast260128,

@@ -4,6 +4,7 @@
  * 断言请求体、请求头、套餐模型名与「计费请求前失败」的行为。
  */
 import { describe, expect, it } from 'vite-plus/test'
+import { lifecycleNotice, toModelInfo } from '@modelbay/core'
 import { arkPlanAdapter, models } from '../src/index'
 import { fakeContext } from './helpers'
 
@@ -138,6 +139,19 @@ describe('套餐渠道：模型名从声明派生', () => {
     }
   })
 
+  it('DeepSeek V4 Flash 只有套餐渠道标记即将下线', () => {
+    const model = models.find((item) => item.id === 'deepseek-v4-flash')!
+    const [api, plan] = ['ark', 'ark-plan'].map((channel) =>
+      toModelInfo(
+        model,
+        model.channels.find((ref) => ref.channel === channel),
+      ),
+    )
+    expect(api!.deprecated).toBeUndefined()
+    expect(plan!.deprecated).toBe(true)
+    expect(lifecycleNotice(model)).toBe('ark-plan 渠道 2027-01-06 下线')
+  })
+
   it('声明里的 ark-plan ID 与对照表逐条一致', () => {
     const expected: Record<string, string> = {
       'doubao-seedream-5-0-pro-260628': 'doubao-seedream-5.0-pro',
@@ -149,6 +163,8 @@ describe('套餐渠道：模型名从声明派生', () => {
       'deepseek-v4-1-flash-261017': 'deepseek-v4.1-flash',
       'deepseek-v4-1-flash-261214': 'deepseek-v4.1-flash-1214',
       'deepseek-v4-1-flash-economy-261017': 'deepseek-v4.1-flash-economy',
+      'doubao-seed-2-2-turbo-261215': 'doubao-seed-2.2-turbo',
+      'coze-2-2-turbo-261215': 'coze-2.2-turbo',
       'deepseek-v4-flash-ga-260731': 'deepseek-v4-flash',
       'deepseek-v4-pro-ga-260813': 'deepseek-v4-pro',
       'glm-5-3-flash-260828': 'glm-5.3-flash',

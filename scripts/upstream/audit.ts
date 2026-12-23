@@ -34,7 +34,7 @@ export interface DeclaredModel {
   id: string
   title: string
   capabilities: string[]
-  channels: { channel: string; id: string; teamOnly?: true }[]
+  channels: { channel: string; id: string; teamOnly?: true; sunsetOn?: string }[]
   /** 官方别名。调用方使用的简称不作为官方文档证据。 */
   aliases: string[]
   status: LifecycleStatus
@@ -61,6 +61,8 @@ export interface LifecycleGap {
   current: { status: LifecycleStatus; sunsetOn?: string; source?: string }
   proposed: { status: 'sunsetting' | 'retired'; sunsetOn?: string; source: string }
   evidence: Evidence[]
+  /** 只有这个渠道下线，而声明还挂着其他渠道：改渠道条目，不能改整份生命周期。 */
+  channel?: string
 }
 
 export interface UnlistedGap {
@@ -120,6 +122,7 @@ const CONFIRMED_RETIREMENT =
 const PURCHASE_END = /\bEOM\b|停止新购|停止新增接入点/i
 const SERVICE_END = /\bEOS\b|服务下线|停止服务|停服|关停/i
 const SHUTDOWN_COLUMN = /^(?:shutdown date|下线日期|下线时间|停止服务时间)$/i
+const PLAN_COLUMN = /^下线计划$/
 const FEATURE_COLUMN = /^affected (?:feature|endpoint)\b/i
 const MIGRATION_GUIDE = /^(?:migration (?:guidance|guide)|迁移指南|迁移建议)$/i
 const SCHEDULE = /下线|停止服务|停服|关停|\b(?:EOS|shut ?down|discontinued|retirement)\b/i
@@ -159,6 +162,21 @@ function sectionOf(row: Row): string {
 function quoteOf(row: Row, label?: string): string {
   const text = plainText(label ? `${label} | ${row.raw}` : row.raw)
   return text.length > 240 ? `${text.slice(0, 237)}…` : text
+}
+
+/** 同一批下线的模型合并「下线计划」单元格，Markdown 里后面几行留空，沿用同表上一行。 */
+function fillPlans(rows: Row[]): Row[] {
+  let above: Row | undefined
+  return rows.map((row) => {
+    const column = row.header.findIndex((name) => PLAN_COLUMN.test(name))
+    const plan = above?.header === row.header ? above.cells[column] : undefined
+    if (column >= 0 && !row.cells[column] && plan) {
+      const cells = row.cells.with(column, plan)
+      row = { ...row, cells, raw: `| ${cells.join(' | ')} |` }
+    }
+    above = row
+    return row
+  })
 }
 
 function purchaseOnly(row: Row): boolean {
@@ -419,6 +437,17 @@ function needsLifecycleChange(
   return model.sunsetOn !== proposed.sunsetOn
 }
 
+/** 共用声明里单个渠道的状态：写了渠道下线日期就按 sunsetting 比对。 */
+function channelLifecycle(
+  model: DeclaredModel,
+  channel: string,
+): Pick<DeclaredModel, 'status' | 'sunsetOn'> {
+  const sunsetOn = model.channels.find((ref) => ref.channel === channel)?.sunsetOn
+  return sunsetOn && model.status !== 'retired'
+    ? { status: 'sunsetting', sunsetOn }
+    : { status: model.status, sunsetOn: model.sunsetOn }
+}
+
 /** 主入口：抽取并对账一个平台。 */
 export function audit(input: AuditInput): Gap[] {
   const gaps: Gap[] = []
@@ -477,14 +506,20 @@ export function audit(input: AuditInput): Gap[] {
     rows:
       snapshot.role === 'reference' || snapshot.planTier
         ? []
-        : parseRows(snapshot.role === 'list' ? htmlTables(snapshot.markdown) : snapshot.markdown),
+        : snapshot.role === 'list'
+          ? parseRows(htmlTables(snapshot.markdown))
+          : fillPlans(parseRows(snapshot.markdown)),
   }))
 
   const isModelId = (token: string) =>
     byName.has(lower(token)) || isCandidateId(token, prefixes, lowercaseOnly, digitless)
 
   // 1. 下线 / 弃用公告点名的已声明模型。列表页上的历史模型在第 2 步一律归档。
-  const mentions = new Map<DeclaredModel, { ids: Set<string>; evidence: Evidence[] }>()
+  // 限定渠道的公告点到共用声明时单独成组，不与其他公告的日期混用。
+  const mentions = new Map<
+    string,
+    { model: DeclaredModel; channel?: string; ids: Set<string>; evidence: Evidence[] }
+  >()
   for (const { snapshot, rows } of parsed) {
     if (snapshot.role !== 'deprecation') continue
     const eomEmbeddingSections = new Set(
@@ -523,7 +558,9 @@ export function audit(input: AuditInput): Gap[] {
         .replace(/[a-z0-9][a-z0-9._/-]*\s*（仅[^、\n]+?部署模式）/gi, ' ')
         .replace(/(?:路由|切换|迁移)(?:至|到)\s*[a-z0-9][a-z0-9._/-]*/gi, ' ')
       for (const token of tokens(subjects)) {
-        const model = byName.get(lower(token))
+        const model = snapshot.channel
+          ? byChannel.get(`${snapshot.channel}\n${lower(token)}`)
+          : byName.get(lower(token))
         if (!model) continue
         if (
           embeddingPurchaseOnly &&
@@ -543,7 +580,17 @@ export function audit(input: AuditInput): Gap[] {
         if (found.length === 0) found = scopeDates(rows, row, isModelId)
       }
       for (const [model, ids] of named) {
-        const entry = mentions.get(model) ?? { ids: new Set(), evidence: [] }
+        const channel =
+          snapshot.channel && model.channels.some((ref) => ref.channel !== snapshot.channel)
+            ? snapshot.channel
+            : undefined
+        const key = `${channel ?? ''}\n${model.canonicalId}`
+        const entry = mentions.get(key) ?? {
+          model,
+          ...(channel ? { channel } : {}),
+          ids: new Set<string>(),
+          evidence: [],
+        }
         for (const id of ids) entry.ids.add(id)
         entry.evidence.push({
           url: snapshot.url,
@@ -552,26 +599,28 @@ export function audit(input: AuditInput): Gap[] {
           dates: found,
           ...(retired ? { retired: true } : {}),
         })
-        mentions.set(model, entry)
+        mentions.set(key, entry)
       }
     }
   }
-  for (const [model, { ids, evidence }] of mentions) {
+  for (const { model, channel, ids, evidence } of mentions.values()) {
     const proposal = proposedLifecycle(evidence, input.today)
     if (!proposal) continue
     const { proposed, decisive } = proposal
-    if (!needsLifecycleChange(model, proposed)) continue
+    const scope = channel ? { ...model, ...channelLifecycle(model, channel) } : model
+    if (!needsLifecycleChange(scope, proposed)) continue
     gaps.push({
       kind: 'lifecycle',
       canonicalId: model.canonicalId,
       ids: [...ids].sort(),
       current: {
-        status: model.status,
-        ...(model.sunsetOn ? { sunsetOn: model.sunsetOn } : {}),
+        status: scope.status,
+        ...(scope.sunsetOn ? { sunsetOn: scope.sunsetOn } : {}),
         ...(model.lifecycleSource ? { source: model.lifecycleSource } : {}),
       },
       proposed,
       evidence: [decisive, ...evidence.filter((entry) => entry !== decisive)],
+      ...(channel ? { channel } : {}),
     })
   }
 

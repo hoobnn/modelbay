@@ -73,6 +73,28 @@ function lifecycleSection(
   return out
 }
 
+/** 共用声明里只有一个渠道下线，没有可直接应用的补丁，走平台 issue 提醒人工处理。 */
+function channelSunsetSection(gaps: LifecycleGap[]): string[] {
+  if (gaps.length === 0) return []
+  const out = [
+    '### 单个渠道下线',
+    '',
+    '声明还挂着其他渠道。即将下线的在渠道条目上写 `sunsetOn`，已下线的删掉渠道条目。',
+    '',
+  ]
+  out.push('| 声明 | 渠道 | 渠道内 ID | 建议状态 | 官方来源 |', '| --- | --- | --- | --- | --- |')
+  for (const { canonicalId, channel, ids, proposed } of gaps) {
+    const status = proposed.sunsetOn
+      ? `${proposed.status}（${proposed.sunsetOn}）`
+      : proposed.status
+    out.push(
+      `| \`${canonicalId}\` | ${channel} | ${ids.map((id) => `\`${id}\``).join('、')} | ${status} | [公告](${proposed.source}) |`,
+    )
+  }
+  out.push('')
+  return out
+}
+
 function unlistedSection(gaps: UnlistedGap[]): string[] {
   if (gaps.length === 0) return []
   const out = ['### 官方清单中缺少已声明的型号', '']
@@ -134,8 +156,9 @@ export function renderNotifications(input: ReportInput) {
   const ordinary: UndeclaredGap[] = []
   const missing: UnlistedGap[] = []
   const lifecycle: LifecycleGap[] = []
+  const partial: LifecycleGap[] = []
   for (const gap of input.gaps) {
-    if (gap.kind === 'lifecycle') lifecycle.push(gap)
+    if (gap.kind === 'lifecycle') (gap.channel ? partial : lifecycle).push(gap)
     else if (gap.kind === 'unlisted') missing.push(gap)
     else if (isPlanChannel(gap.channel)) plans.push(gap)
     else ordinary.push(gap)
@@ -154,7 +177,7 @@ export function renderNotifications(input: ReportInput) {
           change.ids.some((id) => id.toLowerCase() === gap.id.toLowerCase()),
       ),
   )
-  const daily = unlistedSection(unresolved.sort(byId))
+  const daily = [...channelSunsetSection(partial), ...unlistedSection(unresolved.sort(byId))]
   if (plans.length) {
     daily.push(
       '### 套餐清单有新增',
@@ -206,7 +229,12 @@ export function renderReport(input: ReportInput): string {
     out.push(input.complete ? '声明侧未发现差距。' : '已取得来源中的声明侧未检出差距。', '')
   }
   out.push(
-    ...lifecycleSection(lifecycle, input.applied, input.lifecycleComplete ?? input.complete),
+    ...lifecycleSection(
+      lifecycle.filter((gap) => !gap.channel),
+      input.applied,
+      input.lifecycleComplete ?? input.complete,
+    ),
+    ...channelSunsetSection(lifecycle.filter((gap) => gap.channel)),
     ...unlistedSection(unlisted),
     ...undeclaredSection(undeclared, input.skeletons),
     ...pagesSection(input.pages),

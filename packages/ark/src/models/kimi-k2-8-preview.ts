@@ -5,7 +5,7 @@ export default {
   id: 'kimi-k2.8-preview',
   title: 'kimi-k2.8-preview',
   capabilities: ['text.chat'],
-  description: 'Agent Plan 套餐文本模型，仅用于内置 Agent；可用性取决于套餐档位',
+  description: 'Agent Plan 将于 2027-01-06 下线，建议迁移至 ark-plan:kimi-k3.1-pro',
   // 以下套餐总表「输入模态」列含图片（2026-12-15）。
   features: ['tools', 'structured', 'vision'],
   // 上下文窗口与最大输出：https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview
@@ -16,11 +16,13 @@ export default {
   agentOnly: true,
   channels: [{ channel: 'ark-plan', id: 'kimi-k2.8-preview' }],
   aliases: { official: [], short: [] },
+  // 官方原文（2026-12-23）：kimi-k2.8-preview「模型服务下线：2027-01-06 14:00:00（UTC+8）」，建议迁移至 kimi-k3.1-pro。
   lifecycle: {
-    status: 'active',
+    status: 'sunsetting',
+    sunsetOn: '2027-01-06',
     source: {
-      url: 'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview',
-      checkedAt: '2026-12-15',
+      url: 'https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh',
+      checkedAt: '2026-12-23',
     },
   },
   source: {

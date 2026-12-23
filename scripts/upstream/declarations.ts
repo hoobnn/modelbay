@@ -42,6 +42,7 @@ export function toDeclared(declaration: ModelDeclaration): DeclaredModel {
       channel: ref.channel,
       id: ref.id,
       ...(ref.teamOnly ? { teamOnly: true } : {}),
+      ...(ref.sunsetOn ? { sunsetOn: ref.sunsetOn } : {}),
     })),
     aliases: [...(declaration.aliases.official ?? [])],
     status: declaration.lifecycle.status,

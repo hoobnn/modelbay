@@ -13,7 +13,7 @@ import {
 } from './audit'
 import { patchLifecycle, skeleton, toDeclared, loadDeclarations } from './declarations'
 import { dates, normalizeSnapshot, parseRows, plainText, tokens } from './markdown'
-import { renderReport } from './report'
+import { renderNotifications, renderReport } from './report'
 import { SOURCES } from './sources'
 
 const TODAY = '2026-11-05'
@@ -263,6 +263,58 @@ describe('生命周期', () => {
     expect(
       run([page], [model('old-1'), model('new-2'), model('waiting-3'), model('waiting-4')]),
     ).toMatchObject([{ canonicalId: 'v/old-1', proposed: { sunsetOn: '2027-03-01' } }])
+  })
+
+  it('套餐公告只核对套餐渠道，合并的下线计划沿用上一行，共用声明只提醒该渠道', () => {
+    const plan = (id: string) => ({ channel: 'c-plan', id })
+    const notice: Snapshot = {
+      role: 'deprecation',
+      channel: 'c-plan',
+      url: 'plan-notice',
+      markdown: [
+        '# 2026.12.23 启动模型下线说明',
+        '|模型 |下线计划 |建议迁移模型 |',
+        '|---|---|---|',
+        '|kimi\\-k2.8 |1. 停止对新用户提供服务：2026\\-12\\-23<br>2. 模型服务下线：2027\\-01\\-06 |kimi\\-k3.1 |',
+        '|flash\\-4 ||flash\\-4.1 |',
+        '|metered\\-1 ||flash\\-4.1 |',
+        '|flash\\-4\\-dated ||flash\\-4.1 |',
+      ].join('\n'),
+    }
+    const gaps = run(
+      [notice],
+      [
+        model('kimi-k2.8', { channels: [plan('kimi-k2.8')] }),
+        model('kimi-k3.1', { channels: [plan('kimi-k3.1')] }),
+        model('flash-4', { channels: [{ channel: 'c', id: 'flash-4-ga' }, plan('flash-4')] }),
+        model('metered-1'),
+        model('flash-4-dated', {
+          channels: [
+            { channel: 'c', id: 'flash-4-dated-ga' },
+            { ...plan('flash-4-dated'), sunsetOn: '2027-01-06' },
+          ],
+        }),
+      ],
+      { today: '2026-12-23' },
+    )
+    const proposed = { status: 'sunsetting', sunsetOn: '2027-01-06', source: 'plan-notice' }
+    expect(gaps).toMatchObject([
+      { kind: 'lifecycle', canonicalId: 'v/kimi-k2.8', proposed },
+      { kind: 'lifecycle', canonicalId: 'v/flash-4', channel: 'c-plan', proposed },
+    ])
+    expect(gaps[0]).not.toHaveProperty('channel')
+    const input = {
+      platform: 'p',
+      gaps,
+      pages: [],
+      complete: true,
+      applied: [],
+      skeletons: new Map(),
+    }
+    const { lifecycle, daily } = renderNotifications(input)
+    expect(lifecycle).toContain('v/kimi-k2.8')
+    expect(lifecycle).not.toContain('v/flash-4')
+    expect(daily).toContain('| `v/flash-4` | c-plan | `flash-4` | sunsetting（2027-01-06） |')
   })
 
   it('公告只提到模型名或约定今天停服时，保留当天可用的可能', () => {

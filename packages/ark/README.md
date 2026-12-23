@@ -18,17 +18,26 @@ the plan explicitly. The plan adapter also translates the pay-per-use ID on
 a shared declaration. It rejects known models that lack a plan entry and
 passes through custom endpoint IDs.
 
-Use `ark-plan:minimax-m4` for plan-only chat. Check the
+Use `ark-plan:minimax-m4` or `ark-plan:kimi-k3.2-flash` for plan-only chat. Check the
 [Agent Plan catalog](https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview)
-for tier and input support. The [retirement notice](https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh)
-gives a shutdown date for `ark-plan:kimi-k3`. Migrate to `ark-plan:kimi-k3.1-pro`.
+for tier and input support. The [retirement notice](https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh) lists
+shutdown dates that apply to the plan channel only:
+
+| Plan model                   | Shutdown   | Migrate to                     |
+| ---------------------------- | ---------- | ------------------------------ |
+| `ark-plan:kimi-k3`           | 2026-11-25 | `ark-plan:kimi-k3.1-pro`       |
+| `ark-plan:glm-5.3`           | 2027-01-05 | `ark-plan:glm-5.4`             |
+| `ark-plan:kimi-k2.8-preview` | 2027-01-06 | `ark-plan:kimi-k3.1-pro`       |
+| `ark-plan:deepseek-v4-flash` | 2027-01-06 | `ark-plan:deepseek-v4.1-flash` |
+
+Pay-per-use `ark:deepseek-v4-flash-ga-260731` stays available.
 
 ## Choosing a chat snapshot
 
 | Model                            | Pay-per-use ID                           | Agent Plan ID                       |
 | -------------------------------- | ---------------------------------------- | ----------------------------------- |
-| Doubao Seed 2.2 Turbo            | `ark:doubao-seed-2-2-turbo-261215`       | —                                   |
-| Coze 2.2 Turbo                   | `ark:coze-2-2-turbo-261215`              | —                                   |
+| Doubao Seed 2.2 Turbo            | `ark:doubao-seed-2-2-turbo-261215`       | `ark-plan:doubao-seed-2.2-turbo`    |
+| Coze 2.2 Turbo                   | `ark:coze-2-2-turbo-261215`              | `ark-plan:coze-2.2-turbo`           |
 | DeepSeek V4.1 Flash 1214         | `ark:deepseek-v4-1-flash-261214`         | `ark-plan:deepseek-v4.1-flash-1214` |
 | DeepSeek V4.1 Flash 1214 Economy | `ark:deepseek-v4-1-flash-economy-261214` | —                                   |
 
@@ -71,21 +80,23 @@ requires an invitation and a live interactive session. Modelbay's
 
 ## Seedance video generation
 
-Select `ark:doubao-seedance-2-6-261215` with `ARK_API_KEY` for Seedance 2.6.
+Select `ark:doubao-seedance-2-6-261215` or the lower-cost
+`ark:doubao-seedance-2-6-flash-261215` with `ARK_API_KEY` for Seedance 2.6.
 The [Agent Plan catalog](https://docs.volcengine.com/docs/ark/agent-plan-personal-visual-models?lang=zh)
 lists 2.5 and 2.5 Flash. The default and the `seedance` alias still select 2.5.
 
 | Model              | Output resolution             | Maximum image / video / audio references |
 | ------------------ | ----------------------------- | ---------------------------------------- |
 | Seedance 2.6       | `720p`, `1080p`, `4k`         | 30 / 10 / 10                             |
+| Seedance 2.6 Flash | `480p`, `720p`, `1080p`       | 10 / 5 / 5                               |
 | Seedance 2.5       | `480p`, `720p`, `1080p`, `4k` | 30 / 10 / 10                             |
 | Seedance 2.5 Flash | `480p`, `720p`                | 10 / 5 / 5                               |
 
-All three models support 4–30 seconds of MP4 or MOV output. For a first
+All four models support 4–30 seconds of MP4 or MOV output. For a first
 frame or a pair of frames, Ark follows the first frame's aspect ratio.
-Seedance 2.6 accepts audio alone as a reference and has no draft mode.
+Seedance 2.6 and 2.6 Flash accept audio alone as a reference and have no draft mode.
 
-For [Seedance 2.6, 2.5 and 2.5 Flash](https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh),
+For [the Seedance 2.6 and 2.5 series](https://docs.volcengine.com/docs/ark/seedance-2-5-and-2-6?lang=zh),
 each video reference must be 2–30 seconds long, with a combined limit of 30 seconds.
 When `extra.omni_reference_task_type` is `edit`, the **video being edited**
 must be at least 4 seconds long. A 2-second supporting clip can accompany it.
