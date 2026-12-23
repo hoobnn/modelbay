@@ -55,6 +55,11 @@ export interface ChannelRef {
    * 套餐渠道在套餐概览页），渠道级来源让每个 ID 都能指回自己核对过的那一页。
    */
   source?: ModelSource
+  /**
+   * 官方公布的这个渠道的下线日期，其他渠道继续供应时用。
+   * 整个模型下线写声明的 `lifecycle`；渠道下线之后删掉这个渠道条目。
+   */
+  sunsetOn?: string
   /** 这个渠道里该模型只给内置 Agent 用（同一模型在别的渠道可以是普通生成模型）。 */
   agentOnly?: true
   /** Requires a team subscription on this channel. */
@@ -140,6 +145,16 @@ export function canBeDefault(model: ModelDeclaration): boolean {
 }
 
 export function lifecycleNotice(model: ModelDeclaration): string | null {
+  const notices = [
+    statusNotice(model),
+    ...model.channels.map(({ channel, sunsetOn }) =>
+      sunsetOn ? `${channel} 渠道 ${sunsetOn} 下线` : null,
+    ),
+  ].filter(Boolean)
+  return notices.length ? notices.join('；') : null
+}
+
+function statusNotice(model: ModelDeclaration): string | null {
   const { status, by, sunsetOn, since } = model.lifecycle
   switch (status) {
     case 'superseded':
@@ -191,6 +206,11 @@ export function validateDeclaration(model: ModelDeclaration): string[] {
   }
   for (const channel of model.channels) {
     if (!channel.channel || !channel.id) problems.push('渠道缺少 channel 或 id')
+    if (channel.sunsetOn !== undefined) {
+      if (!DATE.test(channel.sunsetOn)) problems.push('渠道的 sunsetOn 应为 YYYY-MM-DD')
+      if (channel.default === true || model.default === true)
+        problems.push('即将下线的渠道不能当默认')
+    }
   }
   const tokenFields: Array<[string, number | undefined]> = [
     ['contextWindow', model.contextWindow],
@@ -415,7 +435,7 @@ export function toModelInfo(declaration: ModelDeclaration, channel?: ChannelRef)
     ...(optionsSchema ? { optionsSchema } : {}),
     ...(declaration.agentOnly || channel?.agentOnly ? { agentOnly: true } : {}),
     ...(declaration.teamOnly || channel?.teamOnly ? { teamOnly: true } : {}),
-    ...(DEPRECATED_STATUSES.includes(declaration.lifecycle.status)
+    ...(channel?.sunsetOn || DEPRECATED_STATUSES.includes(declaration.lifecycle.status)
       ? { deprecated: true as const }
       : {}),
   }

@@ -212,7 +212,11 @@ async function auditPlatform(
   const lifecycle = gaps.filter((gap): gap is LifecycleGap => gap.kind === 'lifecycle')
   const applied =
     options.apply && lifecycleComplete
-      ? applyLifecycles(platform, lifecycle, options.today).map((path) => relative(ROOT, path))
+      ? applyLifecycles(
+          platform,
+          lifecycle.filter((gap) => !gap.channel),
+          options.today,
+        ).map((path) => relative(ROOT, path))
       : []
   const vendor = defaultVendor(declarations)
   const wanted = new Set(options.skeletons.map((id) => id.toLowerCase()))

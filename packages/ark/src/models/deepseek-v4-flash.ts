@@ -23,10 +23,12 @@ export default {
       channel: 'ark-plan',
       id: 'deepseek-v4-flash',
       agentOnly: true,
-      description: 'Agent Plan 套餐文本模型，仅用于内置 Agent；可用性取决于套餐档位',
+      description: 'Agent Plan 将于 2027-01-06 下线，建议迁移至 ark-plan:deepseek-v4.1-flash',
+      // 官方原文（2026-12-23）：「模型服务下线：2027-01-06 14:00:00（UTC+8）」。公告只管套餐，按量渠道继续供应。
+      sunsetOn: '2027-01-06',
       source: {
-        url: 'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview',
-        checkedAt: '2026-11-05',
+        url: 'https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh',
+        checkedAt: '2026-12-23',
       },
     },
   ],

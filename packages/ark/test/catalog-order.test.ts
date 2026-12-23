@@ -42,6 +42,7 @@ describe('方舟目录顺序', () => {
     expect(idsIn('ark', 'video.generate')).toEqual([
       'doubao-seedance-2-5-260628',
       'doubao-seedance-2-6-261215',
+      'doubao-seedance-2-6-flash-261215',
       'doubao-seedance-2-5-flash-261115',
       'doubao-seedance-2-0-260128',
       'doubao-seedance-2-0-fast-260128',
@@ -52,6 +53,8 @@ describe('方舟目录顺序', () => {
 
   it('套餐渠道在每个能力内的顺序保持不变', () => {
     expect(idsIn('ark-plan', 'text.chat')).toEqual([
+      'doubao-seed-2.2-turbo',
+      'coze-2.2-turbo',
       'ark-code-latest',
       'doubao-seed-2.0-mini',
       'doubao-seed-2.1-lite',
@@ -69,6 +72,7 @@ describe('方舟目录顺序', () => {
       'kimi-k2.8-preview',
       'kimi-k3',
       'kimi-k3.1-pro',
+      'kimi-k3.2-flash',
       'custom-chat',
     ])
   })

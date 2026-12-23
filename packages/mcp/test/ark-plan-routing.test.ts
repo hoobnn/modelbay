@@ -68,7 +68,7 @@ describe('方舟 MCP 按渠道路由', () => {
     expect(api.captured[0]!.auth).toBe('Bearer api-key')
   })
 
-  it.each(['minimax-m4', 'deepseek-v4.1-flash-1214'])(
+  it.each(['minimax-m4', 'deepseek-v4.1-flash-1214', 'kimi-k3.2-flash'])(
     '原套餐 ID %s 不带前缀仍走套餐',
     async (model) => {
       const { handlers, captured } = handlersWith(BOTH)

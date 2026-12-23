@@ -59,6 +59,26 @@ describe('Seedance 2.5 Flash', () => {
   })
 })
 
+it('Seedance 2.6 Flash 支持 480p 到 1080p，发送前拒绝 4K 和超过 10 张参考图', async () => {
+  const adapter = createArkAdapter(models)
+  const model = 'doubao-seedance-2-6-flash-261215'
+  const request = { capability: 'video.generate' as const, model }
+  const { ctx, fetch, body } = fakeContext([jsonResponse({ id: 'accepted' })], {
+    secret: { ARK_API_KEY: 'test-secret' },
+  })
+  await adapter.submit({ ...request, input: { prompt: '运镜', resolution: '1080p' } }, ctx)
+  expect(body()).toMatchObject({ model, resolution: '1080p' })
+  for (const input of [
+    { prompt: '运镜', resolution: '4k' },
+    { prompt: '运镜', references: Array.from({ length: 11 }, () => image) },
+  ]) {
+    await expect(adapter.submit({ ...request, input }, ctx)).rejects.toMatchObject({
+      code: 'invalid_input',
+    })
+  }
+  expect(fetch).toHaveBeenCalledTimes(1)
+})
+
 describe('方舟参考视频：注入后走通', () => {
   it('视频参考先上传再进 video_url，图片与音频按类别分流', async () => {
     const uploaded: Array<{ data: Uint8Array; mime: string }> = []

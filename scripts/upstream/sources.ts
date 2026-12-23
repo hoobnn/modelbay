@@ -13,7 +13,7 @@
 interface CatalogPage {
   url: string
   role: 'list' | 'deprecation'
-  /** list 页对应的渠道（`ChannelRef.channel`）。 */
+  /** list 页对应的渠道（`ChannelRef.channel`）。下线公告只管某个渠道时也要写，只核对该渠道的 ID。 */
   channel?: string
   /** 套餐清单按渠道和版本逐项比对。 */
   planTier?: 'personal' | 'team'
@@ -83,6 +83,12 @@ export const SOURCES: PlatformSources[] = [
       {
         url: 'https://docs.volcengine.com/docs/ark/model-deprecation-notice?lang=zh',
         role: 'deprecation',
+      },
+      // 套餐有自己的下线公告和日期，与按量渠道无关
+      {
+        url: 'https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh',
+        role: 'deprecation',
+        channel: 'ark-plan',
       },
     ],
     // 3D 生成系列：方舟列表页有，modelbay 没有对应能力。前缀只取开头纯字母段，
@@ -239,6 +245,11 @@ export const SOURCES: PlatformSources[] = [
         'step-5-preview': 'stepfun/step-5-preview',
       },
     },
+    skippedFamilies: [
+      // 2026-12-23 核对 https://help.aliyun.com/zh/model-studio/models「世界模型」小节。
+      // 需要创建世界并建立实时会话，不能按异步视频任务生成。
+      /^happyoyster-\d+(?:\.\d+)*-(?:adventure|directing|acting)$/,
+    ],
     skipped: [
       // 2026-11-11 逐个核对官方列表页后分组；要接的从这里删掉再写声明，新增条目写明不接的原因。
       // 不是模型 ID：文档链接路径里的短横线写法（qwen-audio-3.1-tts-* 已按点号声明）
@@ -329,10 +340,6 @@ export const SOURCES: PlatformSources[] = [
       // 不是模型 ID：文档链接路径
       'tripo-3d-generation-guide',
       // 2026-12-22 按完整清单补核。
-      // 世界模型：需要创建世界并建立实时会话，不能按异步视频任务生成
-      'happyoyster-1.0-adventure',
-      'happyoyster-1.0-directing',
-      'happyoyster-1.0-acting',
       // 仅美国部署范围提供，能力与已声明的 happywan-prime 一致
       'happywan-prime-us',
       // 旧版本：已声明 qwen-image-3.0、wan2.7-image-pro、wan3.0-video 与 happywan
