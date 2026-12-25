@@ -332,7 +332,6 @@ const VIDEO_EXTRA = [
   'generate_audio',
   'watermark',
   'return_last_frame',
-  'service_tier',
   'execution_expires_after',
   'draft',
   'output_format',

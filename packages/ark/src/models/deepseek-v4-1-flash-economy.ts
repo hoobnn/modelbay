@@ -26,10 +26,10 @@ export default {
       channel: 'ark-plan',
       id: 'deepseek-v4.1-flash-economy',
       agentOnly: true,
-      description: 'Agent Plan 套餐文本模型，仅用于内置 Agent；可用性取决于套餐档位',
+      description: 'Agent Plan 滚动版，已更新至 1214 版本，仅供内置 Agent 使用',
       source: {
         url: 'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview',
-        checkedAt: '2026-12-16',
+        checkedAt: '2026-12-25',
       },
     },
   ],

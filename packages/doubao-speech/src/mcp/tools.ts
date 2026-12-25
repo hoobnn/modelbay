@@ -230,7 +230,7 @@ export const doubaoSpeechTools: ToolSpec[] = [
     summary: '同步转写短录音，可加热词或上下文。需要转写与摘要用 summarize_meeting。',
     description:
       '用豆包录音文件识别大模型（极速版，同步返回）把音频转成文字。返回情绪和语种标签的千问 ASR 用 ali-bailian。\n' +
-      '\n- audio：本地绝对路径或 http(s) URL。支持 wav、mp3、ogg（opus）、flac、m4a，大小与时长以模型声明为准。\n' +
+      '\n- audio：本地绝对路径或 http(s) URL。支持 wav、mp3、ogg（opus），大小与时长以模型声明为准。\n' +
       '- language：已知语种时指定，如 zh-CN；不传自动识别。\n' +
       '- itn（文本规整，默认开）、punc（标点，默认开）、ddc（语义顺滑，默认关）。\n' +
       '- utterances：返回分句时间戳（默认开）。\n' +

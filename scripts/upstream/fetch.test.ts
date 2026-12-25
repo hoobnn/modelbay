@@ -60,6 +60,15 @@ describe('fetchPage 分档抓取', () => {
     expect(calls[0]).toBe('https://docs.volcengine.com/docs/6561/1')
   })
 
+  it('控制台里的方舟文档改走 docs 站，结果仍记原地址', async () => {
+    const url =
+      'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview'
+    const target = 'https://docs.volcengine.com/docs/ark/agent-plan-personal-plan-overview?lang=zh'
+    const calls = stubFetch({ [target]: { type: 'text/markdown', body: '# 套餐概览' } })
+    expect(await fetchPage(url)).toEqual({ url, method: 'markdown', markdown: '# 套餐概览' })
+    expect(calls).toEqual([target])
+  })
+
   it('拿不到 Markdown、域名又没登记渲染容器时报错，不退到浏览器渲染', async () => {
     const calls = stubFetch({
       'https://help.aliyun.com/zh/y': { type: 'text/html', body: '<html></html>' },

@@ -52,6 +52,13 @@ export default {
         type: 'string',
         enum: ['jpeg', 'png'],
       },
+      background: {
+        title: '透明通道模式',
+        description: 'transparent 须传且只传 1 张带透明通道的参考图，并输出 PNG',
+        type: 'string',
+        enum: ['transparent', 'opaque'],
+        default: 'opaque',
+      },
     },
   },
   channels: [
@@ -78,6 +85,6 @@ export default {
   },
   source: {
     url: 'https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh',
-    checkedAt: '2026-11-05',
+    checkedAt: '2026-12-25',
   },
 } satisfies ModelDeclaration

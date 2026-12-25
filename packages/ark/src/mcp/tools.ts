@@ -72,7 +72,7 @@ export const arkTools: ToolSpec[] = [
       '调用方舟语言/多模态模型。其他方舟模型（含目录中的 DeepSeek）传完整ID。不同平台的型号与权限不可通用。\n' +
       'images支持本地图片或URL。history用Chat消息格式，工具不保存对话。\n' +
       'thinking=true/false映射enabled/disabled；不传则按模型默认。parameters透传模型支持的高级字段：top_p、frequency_penalty、presence_penalty、prompt_cache_key，其余字段会报错。\n' +
-      '联网搜索与续接：web_search（传{}用默认设置，或设limit、max_keyword、sources、user_location）、previous_response_id、max_tool_calls只在声明了它们的按量模型上可用，带其中任一项就改走Responses API（非流式、不支持frequency_penalty/presence_penalty、工具调用与结构化输出，套餐渠道不支持）。\n' +
+      '联网搜索与续接：web_search（传{}用默认设置，或设limit、max_keyword、sources、user_location，来源为doubao时可设filters、time_range）、previous_response_id、max_tool_calls只在声明了它们的按量模型上可用，带其中任一项就改走Responses API（非流式、不支持frequency_penalty/presence_penalty、工具调用与结构化输出，套餐渠道不支持）。\n' +
       '走Responses时返回的json输出里有response_id，下一轮传previous_response_id即可续接（官方默认保存响应，会带入上轮输入输出，输入token相应增加；连续请求建议间隔约100毫秒）；有联网时带citations引用来源和web_searches。联网需先在方舟控制台开通联网内容插件或豆包搜索，另行计费。\n' +
       'parameters.prompt_cache_key为可选缓存路由标识；省略不关闭隐式缓存，设置也不保证命中。\n' +
       '同一Endpoint和模型下连续上下文复用不可读内部Session ID，不同用户或并行会话使用不同值；不要传个人信息、凭证或prompt原文。\n' +
@@ -192,12 +192,12 @@ export const arkTools: ToolSpec[] = [
       '调用火山方舟 Seedance 生成视频，也可传完整模型或 Endpoint ID。本地参考视频/音频需改用 ali-bailian 的 generate_video（自动上传）。\n' +
       '支持文生、首帧、首尾帧、多模态参考。编辑时在 prompt 中指明待编辑的视频，辅助片段按普通参考视频处理。延长任务请明确说明延长方向。\n' +
       '图片支持本地路径/URL，参考视频和音频须公网 URL 或 asset://ID；本工具不上传本地视频/音频。\n' +
-      '具体素材数量、时长、分辨率由模型校验。parameters 透传官方顶层选项：draft、return_last_frame、service_tier、execution_expires_after、output_format、omni_reference_task_type、adaptive_duration，其余字段会报错。\n' +
+      '具体素材数量、时长、分辨率由模型校验。parameters 透传官方顶层选项：draft、return_last_frame、execution_expires_after、output_format、omni_reference_task_type、adaptive_duration，其余字段会报错。\n' +
       'draft=true 须用 480p，Draft ID 自 created_at 起有效，2026-10-28 10:00(UTC+8)起创建的为 14 天、此前 7 天；本工具尚不支持 content.draft_task 转正式成片。\n' +
       '首尾帧与参考素材互斥。wait=0 默认只提交，1–90 秒可轮询，返回 task_id/job_id；之后用 get_job 查进度并在完成时自动下载，下载失败用 recover_job 补。\n' +
       '按生成视频计费；账户需开通模型。所有新增能力尚未完成云端验证，返回文件仅表示下载完成。\n',
     capability: 'video.generate',
-    // watermark / service_tier / draft / return_last_frame / output_format / omni_reference_task_type /
+    // watermark / draft / return_last_frame / output_format / omni_reference_task_type /
     // execution_expires_after 都是创建任务请求的顶层字段（generate_audio 由 audio 经归一化输入给出）。
     // 来源：https://docs.volcengine.com/docs/ark/create-video-generation-task-api?lang=zh（核对日期 2026-11-06）
     mapArguments: (args) =>
@@ -206,7 +206,6 @@ export const arkTools: ToolSpec[] = [
         'adaptive_duration',
         'return_last_frame',
         'output_format',
-        'service_tier',
         'omni_reference_task_type',
         'draft',
       ]),

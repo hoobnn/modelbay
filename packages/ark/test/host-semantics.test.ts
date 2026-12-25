@@ -233,7 +233,6 @@ describe('视频校验', () => {
         extra: {
           watermark: true,
           return_last_frame: true,
-          service_tier: 'flex',
           output_format: 'mov',
         },
       }),
@@ -243,9 +242,19 @@ describe('视频校验', () => {
       generate_audio: false,
       watermark: true,
       return_last_frame: true,
-      service_tier: 'flex',
       output_format: 'mov',
     })
+  })
+
+  it('Seedance 2.x 不支持离线推理，service_tier 在请求前拒绝', async () => {
+    const f = setup([])
+    await expect(
+      arkAdapter.submit(
+        gen('video.generate', V25, { prompt: 'p', extra: { service_tier: 'flex' } }),
+        f.ctx,
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(f.fetch).not.toHaveBeenCalled()
   })
 
   it('首尾帧编码后超过 64 MiB 在 HTTP 前拒绝', async () => {

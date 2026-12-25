@@ -239,6 +239,7 @@ async function submit(
       label: LABEL,
       input: req.input as CapabilityInput<'text.chat'>,
       plan: plane === 'plan',
+      limits: resolved.limits,
       ...(declaration ? { declaration } : {}),
     })
   }

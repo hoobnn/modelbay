@@ -9,6 +9,7 @@ import {
   type CapabilityInput,
   type ChatMessage,
   type ModelDeclaration,
+  type ModelLimits,
   type SubmitResult,
 } from '@modelbay/core'
 import { bearerJsonHeaders, chatCompletion as sharedChat, requireSseDone } from '@modelbay/shared'
@@ -62,14 +63,16 @@ export interface ChatCall {
   plan: boolean
   /** 解析出的模型声明；Responses 专属参数按它的 `optionsSchema` 放行 */
   declaration?: ModelDeclaration
+  /** 声明的上限叠加所选渠道的覆盖 */
+  limits: ModelLimits
 }
 
 export async function chatCompletion(call: ChatCall): Promise<SubmitResult> {
   const { ctx, apiKey: key, label } = call
   const input = { ...call.input }
-  const limits = call.declaration?.limits
-  if (limits?.temperature === false) delete input.temperature
-  if (limits?.topP === false && input.extra) {
+  const { limits } = call
+  if (limits.temperature === false) delete input.temperature
+  if (limits.topP === false && input.extra) {
     input.extra = { ...input.extra }
     delete input.extra.top_p
   }

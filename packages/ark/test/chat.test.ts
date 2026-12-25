@@ -23,7 +23,7 @@ const chat = (model: string, input: Record<string, unknown>, usage?: 'agent') =>
   ({ capability: 'text.chat', model, input, ...(usage ? { usage } : {}) }) as never
 
 describe('对话（按量）', () => {
-  it.each(['doubao-seed-2-2-turbo-261215', 'coze-2-2-turbo-261215'])(
+  it.each(['doubao-seed-2-2-turbo-261215', 'coze-2-2-turbo-261215', 'kimi-k3-1-pro-261024'])(
     '%s 不传固定采样参数，保留其他选项',
     async (model) => {
       const { ctx, body } = fakeContext([say('ok')])

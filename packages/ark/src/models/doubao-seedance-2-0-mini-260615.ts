@@ -90,13 +90,6 @@ export default {
         description: '输出最后一帧图片，可连到下一个镜头的首帧',
         type: 'boolean',
       },
-      service_tier: {
-        title: '服务等级',
-        description: '离线模式价格更低，排队时间更长',
-        labels: { default: '在线', flex: '离线（低价）' },
-        type: 'string',
-        enum: ['default', 'flex'],
-      },
       watermark: { title: '水印', type: 'boolean' },
     },
   },

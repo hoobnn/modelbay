@@ -391,7 +391,7 @@ describe('MCP 方舟工具经真实适配器', () => {
     expect(captured).toHaveLength(1)
   })
 
-  it('generate_video：watermark、draft、return_last_frame、service_tier 与 audio 进请求体', async () => {
+  it('generate_video：watermark、draft、return_last_frame 与 audio 进请求体', async () => {
     const { handlers, captured } = handlersWith(() => Response.json({ id: 'cgt-1' }))
     await handlers.callTool('generate_video', {
       model: 'ark:doubao-seedance-2-5-260628',
@@ -401,14 +401,12 @@ describe('MCP 方舟工具经真实适配器', () => {
       watermark: true,
       draft: true,
       return_last_frame: true,
-      parameters: { service_tier: 'default' },
     })
     expect(captured[0]!.body).toMatchObject({
       generate_audio: false,
       watermark: true,
       draft: true,
       return_last_frame: true,
-      service_tier: 'default',
     })
   })
 })

@@ -20,9 +20,17 @@ export interface FetchedPage {
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; modelbay-upstream-docs/1.0)'
 
-/** 同一篇文档的另一个入口：`www.volcengine.com/docs` 连续请求会被反爬校验拦下，文档站本身不会。 */
+/**
+ * 同一篇文档的另一个入口：`www.volcengine.com/docs` 连续请求会被反爬校验拦下，
+ * 控制台里的方舟文档要浏览器渲染；文档站对两者都直接返回 Markdown。
+ */
 function fetchUrl(url: string): string {
-  return url.replace(/^https:\/\/www\.volcengine\.com\/docs\//, 'https://docs.volcengine.com/docs/')
+  return url
+    .replace(/^https:\/\/www\.volcengine\.com\/docs\//, 'https://docs.volcengine.com/docs/')
+    .replace(
+      /^https:\/\/console\.volcengine\.com\/ark\/region:cn-beijing\/docs\/([\w-]+)$/,
+      'https://docs.volcengine.com/docs/ark/$1?lang=zh',
+    )
 }
 const MAX_BYTES = 16 * 1024 * 1024
 

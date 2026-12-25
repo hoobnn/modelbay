@@ -1,5 +1,5 @@
 // 方舟按量对话模型共用的 Responses API 参数声明。仅在模型列表的「联网内容插件」列确认支持后引用。
-// 2026-12-16 核对模型列表、创建模型响应和联网搜索工具的取值范围及默认值。
+// 2026-12-25 核对模型列表、创建模型响应和联网搜索工具的取值范围及默认值。
 // https://docs.volcengine.com/docs/ark/model-list?lang=zh
 // https://docs.volcengine.com/docs/ark/create-model-responses-api?lang=zh
 // https://docs.volcengine.com/docs/ark/web-search?lang=zh
@@ -35,6 +35,39 @@ export const responsesOptions = {
           },
           description:
             '限制可检索的信息来源；doubao 不能与其他来源同时配置，传 ["doubao"] 时 limit、max_keyword、user_location 不生效',
+        },
+        filters: {
+          title: '搜索过滤',
+          type: 'object',
+          description:
+            '仅在 sources 为 ["doubao"] 时生效；域名按字符串包含匹配，须填完整的小写域名',
+          properties: {
+            allowed_domains: {
+              title: '允许的站点',
+              type: 'array',
+              items: { type: 'string' },
+              maxItems: 20,
+            },
+            blocked_domains: {
+              title: '屏蔽的站点',
+              type: 'array',
+              items: { type: 'string' },
+              maxItems: 5,
+            },
+            auth_info_level: {
+              title: '权威性等级',
+              type: 'integer',
+              minimum: 0,
+              maximum: 1,
+              description: '0 不限制（官方默认），1 仅返回非常权威的内容',
+            },
+          },
+        },
+        time_range: {
+          title: '发布时间范围',
+          type: 'string',
+          description:
+            '仅在 sources 为 ["doubao"] 时生效；取 OneDay、OneWeek、OneMonth、OneYear 或 YYYY-MM-DD..YYYY-MM-DD',
         },
         user_location: {
           title: '用户位置',

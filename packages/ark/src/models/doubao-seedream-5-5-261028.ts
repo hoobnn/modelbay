@@ -19,7 +19,8 @@ export default {
     image: {
       size: {
         minPixels: 921600,
-        maxPixels: 4624220,
+        // 图像生成 API：总像素 [921600, 8294400]，即 1280x720 到 2880x2880（2026-12-25 核对）。
+        maxPixels: 8294400,
         minRatio: 0.0625,
         maxRatio: 16,
         tiers: ['1K', '1.5K', '2K'],
@@ -95,6 +96,6 @@ export default {
   },
   source: {
     url: 'https://docs.volcengine.com/docs/ark/image-generation-api?lang=zh',
-    checkedAt: '2026-11-13',
+    checkedAt: '2026-12-25',
   },
 } satisfies ModelDeclaration
