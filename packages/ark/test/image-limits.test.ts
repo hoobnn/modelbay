@@ -296,6 +296,23 @@ describe('Seedream 5.5：原生透明图与图层拆分', () => {
     })
   })
 
+  it('自定义像素按官方上限 2880x2880 放行，超出时请求前拒绝', async () => {
+    const generate = (size: string) => {
+      const context = ctxWithAssets()
+      const result = createArkAdapter(models).submit(
+        { capability: 'image.generate', model, input: { prompt: '图标', extra: { size } } },
+        context.ctx,
+      )
+      return { ...context, result }
+    }
+    const allowed = generate('3840x2160')
+    await allowed.result
+    expect(allowed.body().size).toBe('3840x2160')
+    const rejected = generate('2896x2880')
+    await expect(rejected.result).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(rejected.fetch).not.toHaveBeenCalled()
+  })
+
   it('JPEG 透明图在请求前拒绝', async () => {
     const { ctx, fetch } = ctxWithAssets()
     await expect(

@@ -527,9 +527,12 @@ export const SOURCES: PlatformSources[] = [
   },
 ]
 
-/** 需要浏览器渲染的域名和正文容器。只有这里登记的域名会渲染，其他拿不到 Markdown 的页面算抓取失败。 */
-export const RENDER_SELECTORS: Record<string, string> = {
-  'www.aliyun.com': '.aliyundotcom-notice-detail',
+/** 需要浏览器渲染的域名：`root` 是抓取范围，`body` 是由脚本填充的正文，有内容才算渲染完成。只有这里登记的域名会渲染，其他拿不到 Markdown 的页面算抓取失败。 */
+export const RENDER_SELECTORS: Record<string, { root: string; body: string }> = {
+  'www.aliyun.com': {
+    root: '.aliyundotcom-notice-detail',
+    body: '.aliyundotcom-notice-detail [data-testid="notice-content"]',
+  },
 }
 
 /** 官方文档域名白名单（按后缀匹配）。声明来源和抓取跳转都必须落在这里。 */

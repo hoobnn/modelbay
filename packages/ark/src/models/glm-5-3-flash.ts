@@ -11,15 +11,24 @@ export default {
   // https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview「支持模型及 Harness」表，
   // 写「上下文窗口：1024k」「最大输出：128k」，2026-11-24 核对原文。
   // 特性按「glm-5-3-flash-260828」行的能力列（多模态理解 / 工具调用 / 结构化输出）填写，2026-11-11 核对；套餐渠道保留原值。
-  // 方舟文档的 k 未定义进制，按 1000 换算（1024k 记 1024000）。
+  // 按量的 json_schema 仅 Responses API 支持，结构化输出走的 Chat API 只有 json_object，因此按量不声明 structured（2026-12-25 核对）。
+  // 套餐页未定义 K，按 1000 换算（1024K 记 1024000）；按量渠道的换算见下方。
   contextWindow: 1024000,
   maxOutputTokens: 128000,
-  // 最大输入：https://docs.volcengine.com/docs/ark/model-list?lang=zh
-  // 「glm-5-3-flash-260828」行写「最大输入: 1024k」，2026-11-24 核对原文。
-  // 方舟文档的 k 未定义进制，按 1000 换算。
+  // 套餐页未单列最大输入，沿用按量列表页的 1024K，按 1000 换算。
   maxInputTokens: 1024000,
   channels: [
-    { channel: 'ark', id: 'glm-5-3-flash-260828' },
+    {
+      channel: 'ark',
+      id: 'glm-5-3-flash-260828',
+      // https://docs.volcengine.com/docs/ark/model-list?lang=zh
+      // 2026-12-25 核对「上下文窗口: 1024K」「最大输入: 1024K」「最大输出: 128K」。
+      // https://docs.volcengine.com/docs/ark/chat-api?lang=zh
+      // max_tokens 默认值写「131072（128K）」，据此按量渠道按 K = 1024 换算。
+      contextWindow: 1048576,
+      maxInputTokens: 1048576,
+      maxOutputTokens: 131072,
+    },
     {
       channel: 'ark-plan',
       id: 'glm-5.3-flash',
@@ -42,6 +51,6 @@ export default {
   },
   source: {
     url: 'https://docs.volcengine.com/docs/ark/model-list?lang=zh',
-    checkedAt: '2026-11-24',
+    checkedAt: '2026-12-25',
   },
 } satisfies ModelDeclaration

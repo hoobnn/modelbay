@@ -46,8 +46,6 @@ const ASR_FORMAT: Record<string, string> = {
   'audio/wav': 'wav',
   'audio/x-wav': 'wav',
   'audio/ogg': 'ogg',
-  'audio/flac': 'flac',
-  'audio/mp4': 'm4a',
 }
 
 /** Select the default model via core (only `active` declarations are eligible). */

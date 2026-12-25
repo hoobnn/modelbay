@@ -20,9 +20,17 @@ export interface FetchedPage {
 
 const USER_AGENT = 'Mozilla/5.0 (compatible; modelbay-upstream-docs/1.0)'
 
-/** 同一篇文档的另一个入口：`www.volcengine.com/docs` 连续请求会被反爬校验拦下，文档站本身不会。 */
+/**
+ * 同一篇文档的另一个入口：`www.volcengine.com/docs` 连续请求会被反爬校验拦下，
+ * 控制台里的方舟文档要浏览器渲染；文档站对两者都直接返回 Markdown。
+ */
 function fetchUrl(url: string): string {
-  return url.replace(/^https:\/\/www\.volcengine\.com\/docs\//, 'https://docs.volcengine.com/docs/')
+  return url
+    .replace(/^https:\/\/www\.volcengine\.com\/docs\//, 'https://docs.volcengine.com/docs/')
+    .replace(
+      /^https:\/\/console\.volcengine\.com\/ark\/region:cn-beijing\/docs\/([\w-]+)$/,
+      'https://docs.volcengine.com/docs/ark/$1?lang=zh',
+    )
 }
 const MAX_BYTES = 16 * 1024 * 1024
 
@@ -107,15 +115,16 @@ async function getRenderer(): Promise<Renderer> {
         try {
           await page.goto(url, { waitUntil: 'domcontentloaded', timeout: timeoutMs })
           if (!isOfficialUrl(page.url())) throw new Error(`跳转到了白名单外的地址：${page.url()}`)
-          const selector = RENDER_SELECTORS[new URL(url).hostname]!
+          const { root, body } = RENDER_SELECTORS[new URL(url).hostname]!
+          // 标题、日期由服务端直出，正文由脚本填充：只等整个容器会把没有正文的页面当成抓取成功。
           await page.waitForFunction(
             (target) =>
-              (document.querySelector<HTMLElement>(target)?.innerText.trim().length ?? 0) >= 100,
-            selector,
+              (document.querySelector<HTMLElement>(target)?.innerText.trim().length ?? 0) >= 50,
+            body,
             { timeout: timeoutMs },
           )
           if (!isOfficialUrl(page.url())) throw new Error(`跳转到了白名单外的地址：${page.url()}`)
-          return await page.$eval(selector, domToMarkdown)
+          return await page.$eval(root, domToMarkdown)
         } finally {
           await page.close()
         }
@@ -192,8 +201,7 @@ export async function fetchPage(
   const timeoutMs = options.timeoutMs ?? 30_000
   const url = fetchUrl(original)
   // 公告站只提供动态正文，直接渲染，避免每个详情页都等待 Markdown 的两轮退避。
-  const selector = RENDER_SELECTORS[new URL(url).hostname]
-  if (selector) {
+  if (RENDER_SELECTORS[new URL(url).hostname]) {
     if (!isOfficialUrl(url)) throw new Error(`不是白名单里的官方 https 地址：${url}`)
     const markdown = await (await getRenderer()).render(url, timeoutMs)
     if (markdown.trim().length < 100) throw new Error(`渲染后的正文过短，疑似错误页：${original}`)

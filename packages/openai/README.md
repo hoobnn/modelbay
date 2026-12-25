@@ -14,7 +14,7 @@ The root exports `models`, `channels`, both adapter factories, and
 
 ## Models
 
-Modelbay defaults to `openai:gpt-6.2-astra` for chat and
+Modelbay defaults to `openai:gpt-6.3-astra` for chat and
 `openai:gpt-image-2.6-sunburst` for image generation and edits.
 
 - Chat models include GPT-6.3 Astra, GPT-6.2 Astra and Sol, GPT-6.1 Sol and

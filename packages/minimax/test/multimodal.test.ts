@@ -125,7 +125,9 @@ const scenes: Array<[string, Partial<CapabilityInput<'video.generate'>>, string[
 ]
 for (const model of ['MiniMax-H3', 'MiniMax-H3-Highspeed', 'MiniMax-H3-Lite', 'MiniMax-H3-Max']) {
   describe(`${model} 所有输入组合`, () => {
-    it.each(scenes)('%s', async (_, media, roles) => {
+    // H3-Max 的尾帧须与首帧成对，单独的尾帧在下面的用例里检查
+    const supported = scenes.filter(([name]) => model !== 'MiniMax-H3-Max' || name !== 'last frame')
+    it.each(supported)('%s', async (_, media, roles) => {
       const f = setup([{ task_id: 'matrix-task' }])
       await expect(
         minimaxProvider.submit(
@@ -142,11 +144,56 @@ for (const model of ['MiniMax-H3', 'MiniMax-H3-Highspeed', 'MiniMax-H3-Lite', 'M
             `${role === 'reference_video' ? 'video' : role === 'reference_audio' ? 'audio' : 'image'}_url`,
         ),
       )
-      expect(f.body().ratio).toBe(media.firstFrame || media.lastFrame ? 'adaptive' : '16:9')
+      const fixed = !Object.keys(media).length || (media.references && model === 'MiniMax-H3-Lite')
+      expect(f.body().ratio).toBe(fixed ? '16:9' : 'adaptive')
       expect(f.fetch).toHaveBeenCalledOnce()
     })
   })
 }
+
+describe('MiniMax H3 视频选项', () => {
+  const submit = (model: string, input: Record<string, unknown>) => {
+    const f = setup([{ task_id: 't' }])
+    const request = {
+      capability: 'video.generate' as const,
+      model,
+      input: { prompt: '海边', ...input } as CapabilityInput<'video.generate'>,
+    }
+    return { f, result: Promise.resolve().then(() => minimaxProvider.submit(request, f.ctx)) }
+  }
+
+  it.each([
+    [undefined, false],
+    [true, true],
+    [false, true],
+  ])('audio=%s 映射为 generate_audio', async (audio, sent) => {
+    const { f, result } = submit('MiniMax-H3', { audio })
+    await result
+    expect('generate_audio' in f.body()).toBe(sent)
+    expect(f.body().generate_audio).toBe(audio)
+  })
+
+  it('H3-Max 拒绝单独的尾帧，不发送请求', async () => {
+    const { f, result } = submit('MiniMax-H3-Max', { lastFrame: image })
+    await expect(result).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(f.fetch).not.toHaveBeenCalled()
+  })
+
+  it('H3-Max 的 prompt_expansion_mode 放进请求体的 extra', async () => {
+    const { f, result } = submit('MiniMax-H3-Max', { extra: { prompt_expansion_mode: 'quality' } })
+    await result
+    expect(f.body().extra).toEqual({ prompt_expansion_mode: 'quality' })
+  })
+
+  it.each([
+    ['MiniMax-H3', 'quality'],
+    ['MiniMax-H3-Max', 'fast'],
+  ])('%s 拒绝 prompt_expansion_mode=%s', async (model, mode) => {
+    const { f, result } = submit(model, { extra: { prompt_expansion_mode: mode } })
+    await expect(result).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(f.fetch).not.toHaveBeenCalled()
+  })
+})
 
 describe('MiniMax 提交前素材检查', () => {
   it.each(['', '   ', '\n\t'])('空提示词 %j 不发送请求', async (prompt) => {

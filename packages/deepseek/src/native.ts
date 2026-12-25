@@ -21,15 +21,16 @@ const ttsSchema = z
     filter_markdown: z.boolean().optional(),
   })
   .strict()
+// 长度上限：https://api-docs.deepseek.com/api/search （2026-12-25）
 const searchSchema = z
   .object({
     query: z
       .string()
       .min(1)
-      .max(128)
+      .max(10_000)
       .refine((s) => !!s.trim()),
     count: z.number().int().min(1).max(50).optional(),
-    ori_question: z.string().min(1).max(128).nullable().optional(),
+    ori_question: z.string().min(1).max(10_000).nullable().optional(),
     localization: z.string().optional(),
     need_content: z.boolean().optional(),
   })

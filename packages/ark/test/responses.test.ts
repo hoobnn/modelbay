@@ -170,6 +170,17 @@ describe('Responses 对话', () => {
     expect(body().previous_response_id).toBe('r0')
   })
 
+  it('豆包搜索的站点过滤与发布时间范围进 web_search 工具', async () => {
+    const { ctx, body } = fakeContext([completed()])
+    const search = {
+      sources: ['doubao'],
+      filters: { allowed_domains: ['news.example.com'], auth_info_level: 1 },
+      time_range: '2026-09-01..2026-09-30',
+    }
+    await arkAdapter.submit(chat(PRO, { messages: user, extra: { web_search: search } }), ctx)
+    expect(body().tools).toEqual([{ type: 'web_search', ...search }])
+  })
+
   it('不带这些字段的对话仍走流式 /chat/completions', async () => {
     const { ctx, fetch, body } = fakeContext([
       new Response(
@@ -189,6 +200,8 @@ describe('Responses 对话', () => {
       { web_search: { sources: ['bing'] } },
       { web_search: { sources: ['doubao', 'toutiao'] } },
       { web_search: { user_location: { city: '北京' } } },
+      { web_search: { sources: ['doubao'], filters: { auth_info_level: 2 } } },
+      { web_search: { sources: ['doubao'], filters: { blocked_domains: Array(6).fill('a.com') } } },
       { max_tool_calls: 11 },
       { previous_response_id: 1 },
       { web_search: {}, frequency_penalty: 0.1 },
