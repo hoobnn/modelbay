@@ -1,10 +1,10 @@
 # OpenAI 接入核对
 
-2026-12-15 复核。下面的默认值属于 Modelbay，取自[模型声明](../packages/openai/src/models/index.ts)。账号能否使用某个模型、档位或预览功能由 OpenAI 决定。
+2026-12-25 复核。下面的默认值属于 Modelbay，取自[模型声明](../packages/openai/src/models/index.ts)。账号能否使用某个模型、档位或预览功能由 OpenAI 决定。
 
 ## 对话与生命周期
 
-- 官方渠道对话默认用 `openai:gpt-6.2-astra`。可以显式选择 [GPT-6.3 Astra](https://developers.openai.com/api/docs/models/gpt-6.3-astra)。按[迁移指南](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra)，切到 6.3 时移除 `ultrafast`，按需使用 `fast`。
+- 官方渠道对话默认用 [`openai:gpt-6.3-astra`](https://developers.openai.com/api/docs/models/gpt-6.3-astra)，与官方[推理指南](https://developers.openai.com/api/docs/guides/reasoning)的推荐一致。6.3 不支持 `ultrafast`，按[迁移指南](https://developers.openai.com/api/docs/guides/latest-model/gpt-6.3-astra)改用 `fast`，或显式选择 `openai:gpt-6.2-astra`。
 - [GPT-6.2 Astra](https://developers.openai.com/api/docs/models/gpt-6.2-astra) 和 [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) 明确拒绝 `none`。归一化入口校验 `reasoning_effort`，传入原生 `reasoning.effort` 时以后者为准。6.1 Terra 和 6 Luna 仍可用 `none`。
 - 当前目录中只有 6.1 Sol 的声明列出 `reasoning_context: 'all_turns'`。上下文、摘要、回答详略、推理强度和服务档位请按所选型号查看。
 - [下线公告](https://developers.openai.com/api/docs/deprecations)中出现的迁移目标不自动继承原服务的停服时间。GPT-6.2 Sol、GPT-6.1 Terra 和 GPT-6 Luna 保持可选。

@@ -12,9 +12,7 @@ export default {
     defaultResolution: '768P',
     duration: { min: 5, max: 15 },
     seed: false,
-    audio: false,
-    // 官方文档对「仅尾帧」自相矛盾（场景表列出，role 说明又要求与 first_frame 成对），保守不开放；
-    // 来源：https://platform.minimax.io/docs/api-reference/video-generation-v2-create（2026-11-06 核对）
+    // 创建接口的 role 说明（2026-12-25）：MiniMax-H3-Max 的 last_frame 需与 first_frame 成对传入。
     videoModes: ['text', 'image', 'frames', 'reference'],
     references: { max: 9 },
     referenceMedia: { video: 3, audio: 3, audioOnly: true },
@@ -51,6 +49,18 @@ export default {
       },
     },
   },
+  optionsSchema: {
+    type: 'object',
+    properties: {
+      prompt_expansion_mode: {
+        title: '提示词扩写',
+        type: 'string',
+        enum: ['disabled', 'balanced', 'quality'],
+        labels: { disabled: '关闭', balanced: '均衡', quality: '质量优先' },
+        default: 'balanced',
+      },
+    },
+  },
   channels: [{ channel: 'minimax', id: 'MiniMax-H3-Max' }],
   aliases: { official: [], short: [] },
   lifecycle: {
@@ -62,6 +72,6 @@ export default {
   },
   source: {
     url: 'https://platform.minimax.cn/docs/api-reference/video-generation-v2-create',
-    checkedAt: '2026-11-06',
+    checkedAt: '2026-12-25',
   },
 } satisfies ModelDeclaration

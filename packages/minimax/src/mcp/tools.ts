@@ -154,14 +154,13 @@ export const minimaxTools: ToolSpec[] = [
   {
     name: 'generate_video',
     unified: { task: 'video', params: { aspect_ratio: 'ratio' } },
-    summary:
-      'H3 生成音画视频，支持首尾帧和多模态参考，混合参考须指定 ratio。按量计费，超时勿重复提交。',
+    summary: 'H3 生成音画视频，支持首尾帧和多模态参考。按量计费，超时勿重复提交。',
     description:
-      'MiniMax H3 V2 音画视频生成，支持文生、首帧、尾帧、首尾帧和多模态参考。按量计费。\n' +
-      '多模态参考须显式给具体ratio。prompt 为必填文本，可与首/尾帧或参考素材参数组合。\n' +
+      'MiniMax H3 V2 音画视频生成，支持文生、首帧、尾帧、首尾帧和多模态参考，MiniMax-H3-Max的尾帧须配首帧。按量计费。\n' +
+      'prompt 为必填文本，可与首/尾帧或参考素材参数组合。\n' +
       '素材接受公网URL、mm_file://ID、data URI或本地绝对路径；本地文件自动上传，有效期7天。\n' +
       '首/尾帧各最多1张，与参考素材互斥。具体素材数量、时长、分辨率与文件大小上限见下面的模型清单。\n' +
-      'ratio省略时文生为16:9，其余adaptive；首尾帧总是跟随图片比例。parameters只支持callback_url/aigc_watermark。\n' +
+      'ratio省略时文生视频和H3-Lite参考模式为16:9，其余adaptive；首尾帧总是跟随图片比例。audio=false输出无声视频。parameters只支持callback_url/aigc_watermark，以及MiniMax-H3-Max的prompt_expansion_mode。\n' +
       'wait=0只提交，最多等待90秒；返回job_id/task_id，get_job后续查询及下载，recover_job只补交付不重新生成。\n' +
       '工具超时可用list_jobs找回。HTTP超时且无task_id时不自动重试，避免重复付费。离线契约已测试，账号权限需实际调用验证。\n',
     capability: 'video.generate',
@@ -175,6 +174,7 @@ export const minimaxTools: ToolSpec[] = [
         duration: { type: 'integer' },
         resolution: nullable('string'),
         ratio: nullable('string'),
+        audio: { type: 'boolean', default: true },
       },
       'output_directory',
     ),
@@ -286,7 +286,7 @@ export const minimaxTools: ToolSpec[] = [
       'source_task_id与content二选一。按ID需要白名单、属于本账号且7天内成功生成的源任务。\n' +
       'content须原样包含源视频生成时最终prompt和全部参考素材，加且只加1个type=video_url/role=base_video项。\n' +
       '源视频须带音轨、24fps、宽高均可被32整除，像素面积589824–1032192，总帧数107–362且每档递增17帧。\n' +
-      'content里的素材须是公网URL、mm_file://ID或data URI，不会自动上传本地文件；parameters只支持callback_url/aigc_watermark。返回task_id，后续get_job查询并下载。\n',
+      'content里的素材须是公网URL、mm_file://ID或data URI，不会自动上传本地文件；parameters只支持callback_url/aigc_watermark/generate_audio。返回task_id，后续get_job查询并下载。\n',
     capability: 'video.generate',
     inputSchema: {
       type: 'object',

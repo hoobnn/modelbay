@@ -195,10 +195,14 @@ export function buildRerenderRequest(params: Json): { path: string; body: Json }
   if (!sourceTaskId && !content.length)
     throw new ProviderError('invalid_input', 'provide source_task_id or content')
   const options = asRecord(params.parameters)
-  if (Object.keys(options).some((key) => !['callback_url', 'aigc_watermark'].includes(key)))
+  if (
+    Object.keys(options).some(
+      (key) => !['callback_url', 'aigc_watermark', 'generate_audio'].includes(key),
+    )
+  )
     throw new ProviderError(
       'invalid_input',
-      'regeneration parameters only support callback_url/aigc_watermark',
+      'regeneration parameters only support callback_url/aigc_watermark/generate_audio',
     )
   if (!sourceTaskId) {
     const baseVideos = content.filter(

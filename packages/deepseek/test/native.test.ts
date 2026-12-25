@@ -35,6 +35,17 @@ describe('DeepSeek standalone APIs', () => {
     })
     expect(requests).toHaveLength(2)
   })
+  it('allows search queries up to the documented 10000 characters', async () => {
+    const { ctx, requests } = context({ results: [] })
+    const longest = 'a'.repeat(10_000)
+    await runNative('search', { query: longest, ori_question: longest }, ctx)
+    expect(requests).toHaveLength(1)
+    for (const field of ['query', 'ori_question'])
+      await expect(
+        runNative('search', { query: 'a', [field]: `${longest}a` }, ctx),
+      ).rejects.toMatchObject({ code: 'invalid_input' })
+    expect(requests).toHaveLength(1)
+  })
   it('uploads purpose before file and preserves expiration, OCR and ASR multipart', async () => {
     const { ctx, requests } = context({ id: 'file-api-test' })
     const input = { file: new Uint8Array([1, 2]), filename: 'doc.pdf', mime: 'application/pdf' }
