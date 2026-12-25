@@ -4,19 +4,29 @@
  *   vpx -s scripts/upstream/cli.ts coverage
  *     离线：检查每个声明的来源都是白名单里的官方 https 地址并带核对日期（pnpm verify 会跑）。
  *
- *   vpx -s scripts/upstream/cli.ts audit [--platform <key>]... [--apply] [--offline]
- *                                        [--skeleton <id>]... [--today YYYY-MM-DD]
+ *   vpx -s scripts/upstream/cli.ts audit [--platform <key>]... [--apply] [--changes]
+ *                                        [--offline] [--skeleton <id>]... [--today YYYY-MM-DD]
  *     抓取官方文档 → 抽取 → 和声明双向核对 → 报告写到 .upstream-docs/<平台>/report.md。
  *     --apply     当前日期在线对账完整后，把生命周期补丁写进声明文件
+ *     --changes   和 .upstream-docs/baseline/ 里上一次的正文逐行比对，再更新基线
  *     --offline   不联网，用 .upstream-docs/ 里上一次抓到的全文重新对账（调试抽取规则用）
  *     --skeleton  给这些未声明的 ID 生成声明骨架，附在报告里
  *
- * 仓库里不存任何官方文档内容，也不存上一次的结果：每次都拿现抓的原文和声明核对。
- * 抓到的全文和报告只写到不进仓库的 .upstream-docs/<平台>/，供本地查看和 CI artifact。
+ * 仓库里不存任何官方文档内容：每次都拿现抓的原文和声明核对。抓到的全文、报告和正文比对的基线
+ * 只写到不进仓库的 .upstream-docs/，供本地查看、CI artifact 和 CI 缓存。
  */
 import { appendFileSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
-import { audit, planCatalog, type Gap, type LifecycleGap, type Snapshot } from './audit'
+import {
+  audit,
+  planCatalog,
+  type DeclaredModel,
+  type Gap,
+  type LifecycleGap,
+  type Snapshot,
+} from './audit'
+import { loadPages, type LoadOptions, type LoadPage } from './capture'
+import { compareCaptures, nextBaseline, renderChanges } from './changes'
 import {
   applyLifecycles,
   coverageProblems,
@@ -27,8 +37,8 @@ import {
   skeleton,
   toDeclared,
 } from './declarations'
-import { closeRenderer, fetchPage, linksIn } from './fetch'
-import { dates, normalizeSnapshot, parseRows } from './markdown'
+import { closeRenderer, fetchPage, linksIn, type FetchOptions } from './fetch'
+import { dates, imageCount, normalizeSnapshot, parseRows } from './markdown'
 import { type PageStatus, renderNotifications, renderReport } from './report'
 import {
   captureCoverage,
@@ -40,6 +50,8 @@ import {
 import { isOfficialUrl, type PlatformSources, SOURCES } from './sources'
 
 const CACHE_DIR = join(ROOT, '.upstream-docs')
+/** 正文比对的基线，和当次结果分开放，CI 单独缓存。 */
+const BASELINE_DIR = join(CACHE_DIR, 'baseline')
 
 function today(): string {
   return new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Shanghai' })
@@ -80,28 +92,8 @@ function followed(platform: string, entry: PageEntry, markdown: string): PageEnt
   return [...found.values()]
 }
 
-async function mapLimit<T, R>(
-  items: T[],
-  limit: number,
-  fn: (item: T) => R | Promise<R>,
-): Promise<R[]> {
-  const results: R[] = Array.from({ length: items.length })
-  let next = 0
-  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const index = next
-      next += 1
-      results[index] = await fn(items[index]!)
-    }
-  })
-  await Promise.all(workers)
-  return results
-}
-
-type LoadPage = (entry: PageEntry) => CapturedPage | Promise<CapturedPage>
-
-const fetchCapture: LoadPage = (entry) =>
-  fetchPage(entry.url).then(
+const fetchCapture = (entry: PageEntry, options?: FetchOptions): Promise<CapturedPage> =>
+  fetchPage(entry.url, options).then(
     (page): CapturedPage => ({
       entry: { ...entry, method: page.method },
       markdown: normalizeSnapshot(page.markdown),
@@ -122,18 +114,34 @@ function replayCapture(directory: string): LoadPage {
   }
 }
 
+/** 套餐页认不出模型清单时按抓取失败处理。 */
+function withCatalogCheck(load: LoadPage): LoadPage {
+  return async (entry) => {
+    const page = await load(entry)
+    return entry.planTier && page.markdown !== undefined && !planCatalog(page.markdown).size
+      ? { entry: page.entry, error: '未识别套餐模型清单' }
+      : page
+  }
+}
+
+/** 和基线比对正文后更新基线。没有基线时只建立，不把全文当成变更。 */
+function trackChanges(platform: string, captured: CapturedPage[], declared: DeclaredModel[]) {
+  const directory = join(BASELINE_DIR, platform)
+  const baseline = readCapture(directory).filter((page) => page.markdown !== undefined)
+  const changes = baseline.length
+    ? compareCaptures(baseline, captured, declared)
+    : { pages: [], notices: [] }
+  mkdirSync(directory, { recursive: true })
+  writeCapture(directory, nextBaseline(baseline, captured))
+  return { ...changes, established: baseline.length === 0 }
+}
+
 async function captureAll(
   platform: string,
   planned: PageEntry[],
-  load: LoadPage,
+  options: Omit<LoadOptions, 'limit'>,
 ): Promise<CapturedPage[]> {
-  const first = await mapLimit(planned, 4, async (entry): Promise<CapturedPage> => {
-    const page = await load(entry)
-    if (entry.planTier && page.markdown !== undefined && !planCatalog(page.markdown).size) {
-      return { entry: page.entry, error: '未识别套餐模型清单' }
-    }
-    return page
-  })
+  const first = await loadPages(planned, { ...options, limit: 4 })
   const extra = first.flatMap((item) =>
     item.markdown ? followed(platform, item.entry, item.markdown) : [],
   )
@@ -145,7 +153,7 @@ async function captureAll(
     if (existing) existing.entry = { ...existing.entry, ...entry, method: existing.entry.method }
     else if (!fresh.some((item) => item.url === entry.url)) fresh.push(entry)
   }
-  const second = await mapLimit(fresh, 2, load)
+  const second = await loadPages(fresh, { ...options, limit: 2 })
   return [...first, ...second]
 }
 
@@ -171,6 +179,7 @@ function usableSnapshots(captured: CapturedPage[]): Snapshot[] {
 interface AuditResult {
   platform: string
   gaps: Gap[]
+  changedPages: number
   errors: number
   complete: boolean
   lifecycleComplete: boolean
@@ -178,7 +187,13 @@ interface AuditResult {
 
 async function auditPlatform(
   platform: string,
-  options: { apply: boolean; offline: boolean; today: string; skeletons: string[] },
+  options: {
+    apply: boolean
+    changes: boolean
+    offline: boolean
+    today: string
+    skeletons: string[]
+  },
 ): Promise<AuditResult> {
   const declarations = loadDeclarations(platform)
   const declared = declarations.map(toDeclared)
@@ -187,15 +202,29 @@ async function auditPlatform(
     platform,
     declared.flatMap((model) => model.sources),
   )
-  const load = options.offline ? replayCapture(directory) : fetchCapture
-  const captured = await captureAll(platform, planned, load)
+  const captured = await captureAll(
+    platform,
+    planned,
+    options.offline
+      ? { load: withCatalogCheck(replayCapture(directory)) }
+      : {
+          load: withCatalogCheck((entry) => fetchCapture(entry)),
+          retry: {
+            // 第一轮已经按档位退避过，补抓只试一次，免得限流时拖满任务时限
+            load: withCatalogCheck((entry) => fetchCapture(entry, { retryDelaysMs: [0] })),
+            delayMs: 30_000,
+          },
+        },
+  )
   if (!options.offline) writeCapture(directory, captured)
 
-  const pages: PageStatus[] = captured.map(({ entry: { url, role, method }, error }) => ({
+  const pages: PageStatus[] = captured.map(({ entry: { url, role, method }, markdown, error }) => ({
     url,
     role,
     method,
     error,
+    // 其他档位的页面到处是配图，只有公告需要提示
+    images: role === 'deprecation' && markdown ? imageCount(markdown) : 0,
   }))
   const { failedUrls, complete, lifecycleComplete } = captureCoverage(captured)
 
@@ -229,7 +258,20 @@ async function auditPlatform(
 
   const input = { platform, gaps, pages, complete, lifecycleComplete, applied, skeletons }
   mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, 'report.md'), renderReport(input))
+  const changes = options.changes ? trackChanges(platform, captured, declared) : undefined
+  const report = [renderReport(input)]
+  if (changes) {
+    report.push(
+      changes.established
+        ? '已建立正文比对基线，下次运行开始报告变更。\n'
+        : `${renderChanges(platform, changes) || '官方文档正文没有变更。'}\n`,
+    )
+    writeFileSync(
+      join(directory, 'changes.md'),
+      renderChanges(platform, changes, { maxLines: 60, maxLength: 50_000 }),
+    )
+  } else rmSync(join(directory, 'changes.md'), { force: true })
+  writeFileSync(join(directory, 'report.md'), report.join('\n'))
   // 空文件表示已核实无差距，缺文件表示证据不足。重放时也不能留下旧通知。
   const notifications = renderNotifications(input)
   for (const kind of ['lifecycle', 'daily', 'digest'] as const) {
@@ -244,6 +286,7 @@ async function auditPlatform(
     gaps,
     complete,
     lifecycleComplete,
+    changedPages: changes ? changes.pages.length + changes.notices.length : 0,
     errors: failedUrls.length,
   }
 }
@@ -252,12 +295,14 @@ function parseFlags(argv: string[]) {
   const platforms: string[] = []
   const skeletons: string[] = []
   let apply = false
+  let changes = false
   let offline = false
   const currentDate = today()
   let date = currentDate
   for (let index = 0; index < argv.length; index += 1) {
     const flag = argv[index]
     if (flag === '--apply') apply = true
+    else if (flag === '--changes') changes = true
     else if (flag === '--offline') offline = true
     else if (flag === '--platform') platforms.push(argv[(index += 1)] ?? '')
     else if (flag === '--skeleton') skeletons.push(argv[(index += 1)] ?? '')
@@ -268,6 +313,7 @@ function parseFlags(argv: string[]) {
   if (apply && (offline || date !== currentDate)) {
     throw new Error('--apply 需要使用当前日期在线对账')
   }
+  if (changes && offline) throw new Error('--changes 需要在线抓取，不能和 --offline 同用')
   const keys = platformKeys()
   for (const key of platforms) {
     if (!keys.includes(key)) throw new Error(`未知平台：${key}（可选 ${keys.join('、')}）`)
@@ -275,6 +321,7 @@ function parseFlags(argv: string[]) {
   return {
     platforms: platforms.length > 0 ? platforms : keys,
     apply,
+    changes,
     offline,
     skeletons,
     today: date,
@@ -318,6 +365,7 @@ async function main(argv: string[]): Promise<number> {
         process.stdout.write(
           `${platform}（${result.complete ? '完整' : '不完整'}）：生命周期 ${count('lifecycle')}，列表缺失 ${count('unlisted')}，` +
             `未声明 ${count('undeclared')}，抓取失败 ${result.errors}` +
+            (options.changes ? `，正文变更 ${result.changedPages}` : '') +
             ` → .upstream-docs/${platform}/report.md\n`,
         )
       }
@@ -332,7 +380,7 @@ async function main(argv: string[]): Promise<number> {
     return results.every((result) => result.complete) ? 0 : 1
   }
   process.stderr.write(
-    '用法：cli.ts coverage | audit [--platform <key>]... [--apply] [--offline] [--skeleton <id>]... [--today YYYY-MM-DD]\n',
+    '用法：cli.ts coverage | audit [--platform <key>]... [--apply] [--changes] [--offline] [--skeleton <id>]... [--today YYYY-MM-DD]\n',
   )
   return 2
 }

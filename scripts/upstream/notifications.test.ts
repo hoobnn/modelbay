@@ -5,7 +5,7 @@ import { testDirectory } from '../../test/temp'
 import type { Gap, UndeclaredGap } from './audit'
 import { renderNotifications } from './report'
 import { SOURCES } from './sources'
-import { readNotification, syncIssue } from './sync-issue'
+import { appendChanges, readNotification, syncIssue } from './sync-issue'
 
 function candidate(channel: string, id: string): UndeclaredGap {
   return {
@@ -107,5 +107,22 @@ describe('上游文档通知', () => {
     syncIssue({ ...notification, content: '第二批' }, 'owner', run)
     syncIssue({ ...notification, content: '' }, 'owner', run)
     expect(calls).toEqual(['create', 'edit 2', 'comment 2', 'close 2'])
+  })
+
+  it('正文变更追加到同一个 issue，没有变更时不动它', () => {
+    const issues: { number: number; title: string; body: string }[] = []
+    const calls: string[] = []
+    const run = (args: string[], input?: string) => {
+      if (args[0] !== 'issue') return ''
+      if (args[1] === 'list') return JSON.stringify(issues)
+      calls.push(`${args[1]} ${input!.split('\n')[0]}`)
+      if (args[1] === 'create')
+        issues.push({ number: 3, title: args[args.indexOf('--title') + 1]!, body: input! })
+      return ''
+    }
+    appendChanges('第一次', 'owner', run)
+    appendChanges('第二次', 'owner', run)
+    appendChanges('', 'owner', run)
+    expect(calls).toEqual(['create 第一次', 'comment 第二次'])
   })
 })

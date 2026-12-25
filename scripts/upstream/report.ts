@@ -13,6 +13,8 @@ export interface PageStatus {
   method?: string
   file?: string
   error?: string
+  /** 公告正文里的图片数，图里的清单抽取不到。 */
+  images?: number
 }
 
 export interface ReportInput {
@@ -144,7 +146,8 @@ function pagesSection(pages: PageStatus[]): string[] {
   const out = ['## 抓取情况', '', '| 页面 | 角色 | 方式 |', '| --- | --- | --- |']
   for (const page of pages) {
     const how = page.error ? `**失败**：${escapeCell(page.error)}` : (page.method ?? '')
-    out.push(`| ${page.url} | ${page.role} | ${how} |`)
+    const note = page.images ? `（含 ${page.images} 张图片，需人工看）` : ''
+    out.push(`| ${page.url} | ${page.role} | ${how}${note} |`)
   }
   out.push('')
   return out
