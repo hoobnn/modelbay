@@ -258,6 +258,31 @@ export const bailianTools: ToolSpec[] = [
     },
   },
   {
+    name: 'generate_music',
+    unified: { task: 'audio', params: { reference_audios: 'ref_audios' } },
+    summary:
+      '按描述生成歌曲或纯音乐，可自定义歌词和参考音频。按首计费，只提交任务，用 get_job 查询。',
+    channels: ['bailian'],
+    capability: 'audio.music',
+    modelParams: { prompt: 'promptLength' },
+    description:
+      '音乐生成（HappyShrimp）：prompt 描述主题、曲风、乐器、唱法、结构和期望时长，生成一首歌曲或纯音乐。\n' +
+      'lyrics 指定歌词，title 指定歌名，不传由模型创作。ref_audios 为参考音频，可用本地路径、公网 URL 或 Data URI，在 prompt 里按顺序写「音频1」「音频2」，用于翻唱、改编或编辑；请只用有授权的素材。\n' +
+      '只支持业务空间专属域名，须设置 BAILIAN_BASE_URL。按首计费，有参考音频时单价更高。\n' +
+      '通常需要数分钟，返回 job_id/task_id，之后用 get_job 查进度并下载 MP3；结果另带歌词、逐句时间和 WAV 链接，链接 24 小时有效。\n',
+    inputSchema: {
+      type: 'object',
+      title: 'generate_musicArguments',
+      properties: {
+        prompt: { type: 'string' },
+        model: { type: 'string' },
+        wait: { type: 'integer', default: 0, minimum: 0, maximum: 90 },
+        out_dir: nullable('string'),
+      },
+      required: ['prompt'],
+    },
+  },
+  {
     name: 'generate_video',
     unified: { task: 'video', params: { aspect_ratio: 'ratio' } },
     summary:
@@ -307,7 +332,7 @@ export const bailianTools: ToolSpec[] = [
     summary: '用 job_id 或 task_id 查进度和结果。可用 wait 等待，超时后沿用原 ID。',
     description:
       '查任务进度和结果，job_id 或 task_id 二选一（都给时须属于同一任务）。\n' +
-      '异步任务（generate_video/edit_video/animate_portrait/transcribe_file）还在生成时查询百炼一次（wait 1–90 秒可轮询），\n' +
+      '异步任务（generate_video/generate_music/edit_video/animate_portrait/transcribe_file）还在生成时查询百炼一次（wait 1–90 秒可轮询），\n' +
       '完成即下载到原输出目录；已结束的任务只读本地记录。只给 task_id 且本地没有记录时，新建本地记录再查询。\n' +
       '不会重新提交生成。返回 job_state、completed、files、usage；ok=false 表示查询或交付失败。\n',
     inputSchema: getJobSchema(),

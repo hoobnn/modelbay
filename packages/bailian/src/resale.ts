@@ -5,7 +5,7 @@
  * `protocol` 指明请求体形态，这里只负责换算；取值范围都在声明里。
  *
  * 2026-12-22 核对官方 API 参考（https://docs.bailian.console.aliyun.com/zh/model-studio/ 下的
- * kling / pixverse / vidu / minimax 各页）。
+ * kling / pixverse / vidu / minimax 各页）；2026-12-25 复核 kling（新增 4.5 Preview 与 4.0 Flash）。
  */
 import {
   imageModelProblem,
@@ -23,13 +23,21 @@ import {
   type SubmitResult,
   type VideoMedia,
 } from '@modelbay/core'
+import { optionKeys } from '@modelbay/shared'
 import { asJson, pollAfter, requestJson, type Json } from './http'
 import { passthroughParameters } from './mcp/arguments'
-import { optionKeys, optionsProblem } from './options'
+import { optionsProblem } from './options'
 
 const IMAGE_GENERATION_PATH = '/api/v1/services/aigc/image-generation/generation'
 
-const VIDEO_PROTOCOLS = ['kling', 'pixverse', 'pixverse-size', 'vidu', 'minimax-video'] as const
+const VIDEO_PROTOCOLS = [
+  'kling',
+  'kling-resolution',
+  'pixverse',
+  'pixverse-size',
+  'vidu',
+  'minimax-video',
+] as const
 const IMAGE_PROTOCOLS = ['kling-image', 'kling-long-image', 'vidu-image', 'vidu-ratio'] as const
 export type ResaleVideoProtocol = (typeof VIDEO_PROTOCOLS)[number]
 type ResaleImageProtocol = (typeof IMAGE_PROTOCOLS)[number]
@@ -201,6 +209,8 @@ export function checkResaleVideo(protocol: ResaleVideoProtocol, input: ResaleVid
   const videos = input.references.filter((ref) => ref.kind === 'video').length
   if (protocol === 'kling' && input.extra.reference_task_type === 'edit' && !videos)
     invalid('视频编辑需要参考视频')
+  if (protocol === 'kling' && input.extra.keep_original_sound === true && !videos)
+    invalid('保留原声需要参考视频')
   if (protocol === 'minimax-video' && input.mode === 'text' && input.ratio === 'adaptive')
     invalid(`${input.title} 文生视频需要选择具体画幅`)
   if (protocol === 'pixverse' && input.mode === 'reference' && videos !== 1) {
@@ -237,9 +247,9 @@ export function resaleVideoBody(
   const common = { watermark: false, ...passthrough }
   const prompt = input.prompt.trim() ? input.prompt : undefined
 
-  if (protocol === 'kling') {
+  if (protocol === 'kling' || protocol === 'kling-resolution') {
     const { reference_task_type: task, ...extra } = { ...common, ...input.extra } as Json
-    const { element_list, voice_list, ...parameters } = extra
+    const { element_list, voice_list, draft_id, ...parameters } = extra
     const base = task === 'edit' ? media.find((item) => kindOf(item) === 'video') : undefined
     return {
       input: {
@@ -252,10 +262,14 @@ export function resaleVideoBody(
           : undefined,
         element_list,
         voice_list,
+        draft_id,
       },
       parameters: {
         ...parameters,
-        mode: { '720P': 'std', '1080P': 'pro', '4K': '4k' }[resolution],
+        // 4.5 改用 resolution 选清晰度，不收 mode
+        ...(protocol === 'kling'
+          ? { mode: { '720P': 'std', '1080P': 'pro', '4K': '4k' }[resolution] }
+          : { resolution: resolution.toLowerCase() }),
         // 有帧图时画幅跟随帧图
         ...(ratio && ratio !== 'adaptive' && (mode === 'text' || mode === 'reference')
           ? { aspect_ratio: ratio }
@@ -446,16 +460,15 @@ export async function generateResaleImage(
     if (issue) invalid(issue)
     sources.set(ref, source)
   }
-  let oss = false
-  for (const [index, ref] of refs.entries()) {
-    const source = sources.get(ref)
-    const url = source ? await host.upload(ref, source) : ref.assetId
-    oss ||= url.startsWith('oss://')
-    content.push({
-      image: url,
-      ...(imageTypes[index] ? { image_type: imageTypes[index] } : {}),
-    })
-  }
+  const urls = await Promise.all(
+    refs.map(async (ref) => {
+      const source = sources.get(ref)
+      return source ? host.upload(ref, source) : ref.assetId
+    }),
+  )
+  const oss = urls.some((url) => url.startsWith('oss://'))
+  for (const [index, image] of urls.entries())
+    content.push({ image, ...(imageTypes[index] ? { image_type: imageTypes[index] } : {}) })
   const data = await requestJson(
     ctx,
     IMAGE_GENERATION_PATH,

@@ -47,6 +47,28 @@ describe('本地多模态参考输入合同', () => {
       'audio',
     ])
   })
+  it('本地视频同时上传，结果仍按输入顺序排列', async () => {
+    const pending = new Map<string, (url: string) => void>()
+    const uploadVideo = vi.fn(
+      (value: AssetRef) =>
+        new Promise<string>((resolve) => {
+          pending.set(value.assetId, resolve)
+        }),
+    )
+    const result = videoReferences([ref('video', 'a'), ref('video', 'b')], context(), {
+      ...limits,
+      platform: 'ark',
+      strict: false,
+      uploadVideo,
+    })
+    await vi.waitFor(() => expect(uploadVideo).toHaveBeenCalledTimes(2))
+    pending.get('b')!('https://example.com/b.mp4')
+    pending.get('a')!('https://example.com/a.mp4')
+    expect((await result).map((item) => item.video_url)).toEqual([
+      { url: 'https://example.com/a.mp4' },
+      { url: 'https://example.com/b.mp4' },
+    ])
+  })
   it.each(['audio/mpeg', 'audio/mp3'])('MP3 参考音频（%s）按 mp3 格式编码', async (mime) => {
     for (const platform of ['ark', 'minimax'] as const) {
       const content = await videoReferences([ref('image'), ref('audio')], context(), {

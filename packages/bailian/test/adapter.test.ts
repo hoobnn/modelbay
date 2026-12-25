@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test'
 import { ProviderError, type AdapterRequest, type ModelDeclaration } from '@modelbay/core'
-import {
-  createBailianAdapter,
-  defaultModel,
-  inlineImage,
-  NODE_ONLY_CAPABILITIES,
-  uploadAsset,
-} from '../src/adapter'
+import { createBailianAdapter, defaultModel, NODE_ONLY_CAPABILITIES } from '../src/adapter'
+import { inlineImage, uploadAsset } from '../src/media'
 import { nativeOperationSchemas } from '../src/native'
 import { all as bailianModels } from '../src/models/index'
 import { fakeContext, fixture, sse } from './helpers'

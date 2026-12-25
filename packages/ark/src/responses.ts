@@ -19,10 +19,9 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { bearerJsonHeaders } from '@modelbay/shared'
+import { bearerJsonHeaders, optionKeys, validateOptions } from '@modelbay/shared'
 import { imageData } from './files'
 import { asJson, isJson, request, type Json, type TransportMessages } from './http'
-import { optionKeys, validateOptions } from './options'
 
 /** 只有 Responses API 支持的字段；出现任一项就走 `/responses`。 */
 const RESPONSES_ONLY = ['web_search', 'previous_response_id', 'max_tool_calls']
@@ -95,7 +94,7 @@ async function responsesBody(call: ResponsesCall): Promise<Json> {
   if (input.tools?.length) invalid('联网搜索 / 续接响应的对话暂不支持自定义工具')
   if (input.jsonSchema) invalid('联网搜索 / 续接响应的对话暂不支持结构化输出')
   const extra = asJson(input.extra)
-  const declared = optionKeys(declaration)
+  const declared = optionKeys(declaration?.optionsSchema)
   for (const key of Object.keys(extra)) {
     if (CHAT_ONLY.includes(key)) invalid(`Responses API 不支持 extra.${key}`)
     if (SHARED_EXTRA.includes(key)) continue

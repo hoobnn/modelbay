@@ -7,8 +7,8 @@
  * 白名单之外的平铺字段不处理（与宿主行为一致）。
  */
 import { resolveModel, stripModelChannel } from '@modelbay/core'
+import { optionKeys } from '@modelbay/shared'
 import type { Json } from '../http'
-import { optionKeys } from '../options'
 import { all } from '../models/index'
 
 const isObject = (value: unknown): value is Json =>
@@ -89,7 +89,8 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
   } else if (capability === 'audio.speech') {
     if (flat.instruction === undefined && typeof flat.instructions === 'string')
       patch.instruction = flat.instructions
-  } else return input
+  } else if (capability === 'audio.music') lifted = options
+  else return input
   const extra = isObject(flat.extra) ? flat.extra : {}
   const merged = capability === 'audio.speech' ? { ...parameters } : {}
   return { ...input, ...patch, extra: { ...merged, ...lifted, ...extra } }

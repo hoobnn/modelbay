@@ -12,6 +12,7 @@ here instead of copying it; types come from `@modelbay/core`.
 | Chat             | `chatCompletion`, `chatExtras`, `requireSseDone`, `imageDataUrl`                                         |
 | Provider calls   | `executeChat`, `executeImage`, `startVideoTask`, `executeEmbedding`, `jsonEvents`                        |
 | Speech           | `connectSpeechSocket`                                                                                    |
+| Model options    | `validateOptions`, `optionsValidator`, `optionKeys`, `pickOptions`, `optionDefault`                      |
 | Model lists      | `openAiModelList`, `minimaxModelList`                                                                    |
 | Media references | `readAsset`, `videoReferenceSources`, `videoReferences`, `downloadVoicePreview`                          |
 | MCP tool fields  | `videoSchema`, `audioVideoFields`, `getJobSchema`, `recoverJobSchema`, `listJobsSchema`, `mapToolExtras` |

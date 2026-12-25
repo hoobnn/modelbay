@@ -34,6 +34,8 @@ const { outputs } = await mb.generate({
 
 在编程或智能体工具中交互使用 [Token Plan](packages/bailian/README.md#token-plan) 时，阿里云百炼用 `bailian-plan:` 和 `BAILIAN_TOKEN_PLAN_API_KEY`，千问 AI 平台用 `qwen-plan:` 和 `QWEN_TOKEN_PLAN_API_KEY`。两者都通过 `modelbay-mcp bailian` 提供服务，按量渠道仍用 `bailian:`。
 
+DeepSeek 的搜索、网页读取、文件、文字识别和语音接口通过 [`modelbay/deepseek`](packages/deepseek/README.md) 和 `modelbay-mcp deepseek` 提供。
+
 ## 命令行
 
 直接运行 `npx -y @modelbay/cli models ark` 可以查看方舟按量模型。安装 `npm i -D @modelbay/cli zod` 后，在项目中运行以下命令。

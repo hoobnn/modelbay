@@ -41,6 +41,12 @@ describe('capabilityInputSchema', () => {
     expect(properties.capability?.const).toBe('text.embed')
   })
 
+  it('返回副本，修改结果不影响之后的调用', () => {
+    const first = capabilityInputSchema('text.chat')
+    delete (first.properties as Record<string, unknown>).model
+    expect(capabilityInputSchema('text.chat').properties).toHaveProperty('model')
+  })
+
   it('未知能力没有 input 字段但仍合法', () => {
     const schema = capabilityInputSchema('bogus' as NormalizedCapability)
     const properties = schema.properties as Record<string, unknown>

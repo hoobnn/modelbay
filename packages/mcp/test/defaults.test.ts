@@ -37,6 +37,7 @@ const EXPECTED: Record<McpKey, Record<string, string | null | undefined>> = {
     edit_video: undefined,
     embed: 'bailian:text-embedding-v4',
     generate_audio: 'bailian:qwen-audio-3.1-tts-next',
+    generate_music: 'bailian:happyshrimp-2.0',
     generate_image: 'bailian:qwen-image-3.0-pro',
     generate_video: 'bailian:wan3.0-video',
     make_decision: 'bailian:decision-model',

@@ -52,7 +52,7 @@
 消费入口通过平台注册表发现平台。新平台在各自的包里提供声明和能力，再登记对外子路径及上游来源。
 
 1. 照现有平台建 `packages/<平台>/`：`package.json`（`exports` 有 `"."`，有 Node 扩展再加 `"./node"`）、`tsconfig.json`、`tsconfig.build.json`、三行的 `vite.config.ts`（`definePackageConfig(import.meta.url)`）、`README.md`。
-2. 写适配器：`src/` 下按需拆成鉴权、请求、响应映射、错误映射，失败一律抛 `ProviderError`。根入口只能用各运行时都有的 API（`fetch`、`Uint8Array`、`crypto.subtle`……）。
+2. 写适配器：`adapter.ts` 只解析模型和分发，每种能力一个文件，鉴权、请求和错误映射放 `http.ts`。模型专属参数用 `@modelbay/shared` 的 `validateOptions` 校验，失败一律抛 `ProviderError`。根入口只能用各运行时都有的 API（`fetch`、`Uint8Array`、`crypto.subtle`……）。
 3. 写声明：`src/models/*.ts` 加 `src/models/index.ts`，根入口导出 `models`。
 4. 写 `src/platform.ts`，用 `definePlatform()` 导出描述对象，并从 `src/index.ts` 再导出：
    - `key`：包名后缀，也是 MCP 命令的参数；

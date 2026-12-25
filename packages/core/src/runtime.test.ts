@@ -76,6 +76,21 @@ describe('toBase64 / fromBase64', () => {
     expect(fromBase64(toBase64(bytes))).toEqual(bytes)
   })
 
+  it('没有原生实现的运行时分块编码，结果与原生一致', () => {
+    const bytes = Uint8Array.from({ length: 70001 }, (_, index) => (index * 7) % 256)
+    const expected = btoa(Array.from(bytes, (byte) => String.fromCharCode(byte)).join(''))
+    expect(toBase64(bytes)).toBe(expected)
+    expect(toBase64(Object.assign(bytes.slice(), { toBase64: undefined }))).toBe(expected)
+    const native = Object.getOwnPropertyDescriptor(Uint8Array, 'fromBase64')
+    Object.defineProperty(Uint8Array, 'fromBase64', { value: undefined, configurable: true })
+    try {
+      expect(fromBase64(expected)).toEqual(bytes)
+    } finally {
+      if (native) Object.defineProperty(Uint8Array, 'fromBase64', native)
+      else Reflect.deleteProperty(Uint8Array, 'fromBase64')
+    }
+  })
+
   it('空字节与空字符串', () => {
     expect(toBase64(new Uint8Array(0))).toBe('')
     expect(fromBase64('')).toEqual(new Uint8Array(0))

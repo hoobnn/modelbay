@@ -114,6 +114,13 @@ environment: `ARK_REFERENCE_STORAGE` (`tos` / `oss` / `cos` / `s3`), `ARK_REFERE
 plus the key pair `ARK_TOS_ACCESS_KEY` / `ARK_TOS_SECRET_KEY`. These are optional: without them the
 server still starts and only the video-reference path is unavailable.
 
+## Startup time
+
+The `modelbay-mcp` and `modelbay` commands store compiled code in Node's
+[compile cache](https://nodejs.org/api/module.html#module-compile-cache), a directory under the
+system temporary directory, so later launches start faster. Set `NODE_COMPILE_CACHE` to choose
+another directory or `NODE_DISABLE_COMPILE_CACHE=1` to turn it off.
+
 ## Reducing context use
 
 The stdio server lists concise descriptions by default. It keeps tool names,

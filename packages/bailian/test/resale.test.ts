@@ -89,6 +89,43 @@ describe('转售视频模型', () => {
     expect(out.parameters).toEqual({ watermark: false, mode: 'pro' })
   })
 
+  it('可灵 4.0 Flash：只有 720P，全能参考可以保留原声', async () => {
+    const text = await video('kling/kling-v4-flash-video-generation', { duration: 20 })
+    expect(text.parameters).toEqual({ watermark: false, mode: 'std', duration: 20 })
+    const out = await video('kling/kling-v4-flash-omni-reference-video-generation', {
+      references: [vid()],
+      extra: { reference_task_type: 'edit', keep_original_sound: true },
+    })
+    expect(out.input.media).toEqual([{ type: 'base', url: 'https://x.test/a.mp4' }])
+    expect(out.parameters).toEqual({ watermark: false, mode: 'std', keep_original_sound: true })
+  })
+
+  it('可灵 4.5 Preview：发 resolution 不发 mode，样片 ID 单独转正片', async () => {
+    const model = 'kling/kling-v4.5-preview-video-generation'
+    const draft = await video(model, { resolution: '480P', aspectRatio: '4:3', duration: 45 })
+    expect(draft.parameters).toEqual({
+      watermark: false,
+      resolution: '480p',
+      aspect_ratio: '4:3',
+      duration: 45,
+    })
+    const final = await video(model, { prompt: '', extra: { draft_id: 'draft-1' } })
+    expect(final.input).toEqual({ draft_id: 'draft-1' })
+    expect(final.parameters).toEqual({ watermark: false, resolution: '1080p' })
+  })
+
+  it('样片结果带 draft_id', async () => {
+    const { ctx } = fakeContext([
+      {
+        output: { task_status: 'SUCCEEDED', video_url: 'https://x.test/1.mp4', id: 'draft-1' },
+        usage: { duration: 5 },
+      },
+    ])
+    await expect(bailianAdapter.poll!('t-1', ctx)).resolves.toMatchObject({
+      outputs: [{ kind: 'video' }, { type: 'json', value: { draft_id: 'draft-1' } }],
+    })
+  })
+
   it('PixVerse：按型号发 resolution 或 size，参考素材带名称', async () => {
     const v7 = await video('pixverse/pixverse-v7-r2v', {
       prompt: '@image1 跟着@audio1唱',
@@ -225,6 +262,22 @@ describe('转售视频模型', () => {
     [
       'kling/kling-v4-omni-reference-video-generation',
       { references: [img()], extra: { reference_task_type: 'edit' } },
+    ],
+    ['kling/kling-v4-flash-video-generation', { resolution: '1080P' }],
+    ['kling/kling-v4-flash-video-generation', { firstFrame: img(), lastFrame: img() }],
+    [
+      'kling/kling-v4-flash-omni-reference-video-generation',
+      { references: [img()], extra: { keep_original_sound: true } },
+    ],
+    ['kling/kling-v4.5-preview-video-generation', { lastFrame: img() }],
+    ['kling/kling-v4.5-preview-video-generation', { extra: { draft_id: 'draft-1' } }],
+    [
+      'kling/kling-v4.5-preview-video-generation',
+      { prompt: '', resolution: '480P', extra: { draft_id: 'draft-1' } },
+    ],
+    [
+      'kling/kling-v4.5-preview-video-generation',
+      { prompt: '', duration: 5, extra: { draft_id: 'draft-1' } },
     ],
     ['pixverse/pixverse-v7-r2v', { references: [vid(), vid()], aspectRatio: 'auto' }],
     ['pixverse/pixverse-v7-r2v', { references: [img()], duration: -1 }],

@@ -7,8 +7,7 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { chatCompletion, chatExtras, imageDataUrl } from '@modelbay/shared'
-import { z } from 'zod'
+import { chatCompletion, chatExtras, imageDataUrl, optionsValidator } from '@modelbay/shared'
 import { chatTools, validateToolCalls } from './chat-tools'
 import { fileReader } from './files'
 import { asJson, arr, baseUrl, requestJson, type Json } from './http'
@@ -54,7 +53,7 @@ function chatOptions(input: AdapterRequest<'text.chat'>['input'], spec?: ModelDe
     if (off || !properties.top_p) delete extra.top_p
   }
   if (spec?.optionsSchema) {
-    const result = z.fromJSONSchema(spec.optionsSchema).safeParse(extra)
+    const result = optionsValidator(spec.optionsSchema).safeParse(extra)
     if (!result.success)
       throw new ProviderError(
         'invalid_input',

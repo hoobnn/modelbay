@@ -10,8 +10,7 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { asJson, executeEmbedding, type Json } from '@modelbay/shared'
-import { validateOptions } from './options'
+import { asJson, executeEmbedding, type Json, validateOptions } from '@modelbay/shared'
 
 export interface EmbedCall {
   ctx: AdapterContext

@@ -518,6 +518,18 @@ describe('bailian 转售模型', () => {
     expect(captured).toHaveLength(1)
   })
 
+  it('generate_video：样片 ID 可单独转正片；generate_music 省略模型时用百炼默认', async () => {
+    const final = await call(
+      'generate_video',
+      { model: 'bailian:kling/kling-v4.5-preview-video-generation', draft_id: 'draft-1' },
+      task,
+    )
+    expect(final.error).toBeUndefined()
+    expect(final.captured[0]!.body.input).toEqual({ draft_id: 'draft-1' })
+    const music = await call('generate_music', { prompt: '钢琴小品' }, task)
+    expect(String(music.error)).toContain('业务空间专属域名')
+  })
+
   it('generate_video：编辑任务和官方主体从 parameters 传入', async () => {
     const { captured, error } = await call(
       'generate_video',

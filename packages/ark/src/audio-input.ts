@@ -10,9 +10,9 @@ import {
   type MediaRequirement,
   type ModelDeclaration,
 } from '@modelbay/core'
+import { optionKeys, validateOptions } from '@modelbay/shared'
 import { readFile } from './files'
 import { asJson, type Json } from './http'
-import { optionKeys, validateOptions } from './options'
 import type { ReferenceVideoUploader } from './reference'
 
 function invalid(message: string): never {
@@ -36,7 +36,7 @@ function remote(source: string, allowTos: boolean): boolean {
 }
 
 function checkOptions(declaration: ModelDeclaration, prompt: unknown, options: Json): void {
-  const keys = optionKeys(declaration)
+  const keys = optionKeys(declaration.optionsSchema)
   const unsupported = Object.keys(options).filter((key) => !keys.includes(key))
   if (unsupported.length) invalid(`音频生成不支持参数：${unsupported.join('、')}`)
   validateOptions(declaration, options)

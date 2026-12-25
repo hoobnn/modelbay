@@ -3,18 +3,18 @@ packages:
 
 catalog:
   typescript: ^7.1.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
-  vite-plus: 1.11.1
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
+  vite-plus: 1.12.0
   # zod 供全部包的 schema 共用，装出两份会破坏 instanceof 判断
   zod: 4.6.7
   # 内置执行器和发布包用同一组精确版本，打包时还原为普通 npm 依赖。
-  "@ai-sdk/alibaba": 2.0.110
-  "@ai-sdk/bytedance": 2.0.104
-  "@ai-sdk/openai": 4.0.143
-  "@ai-sdk/openai-compatible": 3.0.111
+  "@ai-sdk/alibaba": 2.0.111
+  "@ai-sdk/bytedance": 2.0.105
+  "@ai-sdk/openai": 4.0.144
+  "@ai-sdk/openai-compatible": 3.0.112
   "@ai-sdk/provider": 4.0.43
-  "@ai-sdk/provider-utils": 5.0.98
-  "ai": 7.1.17
+  "@ai-sdk/provider-utils": 5.0.99
+  "ai": 7.1.20
 
 overrides:
   vite@*: "catalog:"

@@ -14,7 +14,6 @@
  * take them from the `modelbay/ark/node` subpath (`nodeOptions` bundles all three),
  * so the root entry never pulls in the object-storage SDK, `ws` or `node:crypto`.
  */
-import { validateOptions } from './options'
 import {
   ProviderError,
   defineAdapter,
@@ -29,7 +28,7 @@ import {
   type RemoteModel,
   type SubmitResult,
 } from '@modelbay/core'
-import { bearerJsonHeaders, openAiModelList } from '@modelbay/shared'
+import { bearerJsonHeaders, openAiModelList, validateOptions } from '@modelbay/shared'
 import { all } from './models/index'
 import { chatCompletion } from './chat'
 import { generateAudio } from './audio'

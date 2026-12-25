@@ -51,6 +51,6 @@ export function requestDecision(
     throw new ProviderError('invalid_input', `${ref.id} 不支持决策`)
   const input = decisionInput(declaration.optionsSchema, params)
   // DashScope 公共域名上没有这个接口（2026-12-22 实测返回 404）
-  requireWorkspaceHost(ctx, ref.id)
+  requireWorkspaceHost(ctx, ref.id, '；已订阅 Token Plan 的可改用 bailian-plan: 或 qwen-plan: 前缀')
   return requestJson(ctx, ref.endpoint, { model: ref.id, ...input })
 }

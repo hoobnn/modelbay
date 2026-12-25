@@ -313,6 +313,29 @@ describe('调用平台', () => {
     expect(captured).toHaveLength(0)
   })
 
+  it('百炼的音频任务按模型选工具，音乐的参考音频和歌词都送到', async () => {
+    const { request } = await start({
+      ...KEYS,
+      BAILIAN_BASE_URL: 'https://ws-1.cn-beijing.maas.aliyuncs.com',
+    })
+    const music = await request('generate_audio', {
+      model: 'bailian:happyshrimp-2.0',
+      prompt: '把音频1改成民谣',
+      reference_audios: ['https://x.test/a.mp3'],
+      options: { lyrics: '你好', enable_aigc_watermark: false },
+    })
+    expect(music.url).toContain('/music-generation/music-synthesis')
+    expect(music.body).toEqual({
+      model: 'happyshrimp-2.0',
+      input: {
+        prompt: '把音频1改成民谣',
+        lyrics: '你好',
+        ref_audios: [{ url: 'https://x.test/a.mp3' }],
+      },
+      parameters: { enable_aigc_watermark: false },
+    })
+  })
+
   it('MODELBAY_MCP_DEFAULT_MODELS 让 model 可省略，无效的设置忽略', async () => {
     const { tools, request, call } = await start({
       ...KEYS,

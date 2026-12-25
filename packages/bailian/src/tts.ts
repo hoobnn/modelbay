@@ -522,6 +522,7 @@ export function parseUsage(data: Json): ProviderUsage {
   else if (typeof u.output_image_count === 'number') out.images = u.output_image_count
   if (typeof u.characters === 'number') out.characters = u.characters
   if (typeof u.duration === 'number') out.seconds = u.duration
+  else if (typeof u.output_audio_duration === 'number') out.seconds = u.output_audio_duration
   return out
 }
 

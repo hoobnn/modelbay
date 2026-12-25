@@ -34,6 +34,7 @@ import qwenAudio31AsrFlash from './qwen-audio-3-1-asr-flash'
 import qwenAudio31Understanding from './qwen-audio-3-1-understanding'
 import qwenAudio31AsrFlashFiletrans from './qwen-audio-3-1-asr-flash-filetrans'
 import qwenAudio31TtsNext from './qwen-audio-3-1-tts-next'
+import happyshrimp20 from './happyshrimp-2-0'
 import qwen3VlEmbedding from './qwen3-vl-embedding'
 import textEmbeddingV4 from './text-embedding-v4'
 import qwen37TextEmbedding from './qwen3-7-text-embedding'
@@ -80,6 +81,9 @@ import happywan from './happywan'
 import happywanPrime from './happywan-prime'
 import qwenImage20 from './qwen-image-2-0'
 import qwenImage20Pro from './qwen-image-2-0-pro'
+import klingV45PreviewVideoGeneration from './kling-v4-5-preview-video-generation'
+import klingV4FlashVideoGeneration from './kling-v4-flash-video-generation'
+import klingV4FlashOmniReferenceVideoGeneration from './kling-v4-flash-omni-reference-video-generation'
 import klingV4VideoGeneration from './kling-v4-video-generation'
 import klingV4OmniReferenceVideoGeneration from './kling-v4-omni-reference-video-generation'
 import klingV3TurboVideoGeneration from './kling-v3-turbo-video-generation'
@@ -145,6 +149,7 @@ export const all: ModelDeclaration[] = [
   qwenAudio31TtsFlash,
   qwenAudio31TtsPlus,
   qwenAudio31TtsNext,
+  happyshrimp20,
   qwen37TextRerank,
   qwen3VlRerank,
   qwen3AsrFlash,
@@ -197,8 +202,11 @@ export const all: ModelDeclaration[] = [
   minimaxSpeech02Hd,
   minimaxSpeech02Turbo,
   // 转售的第三方图片、视频模型
+  klingV45PreviewVideoGeneration,
   klingV4VideoGeneration,
   klingV4OmniReferenceVideoGeneration,
+  klingV4FlashVideoGeneration,
+  klingV4FlashOmniReferenceVideoGeneration,
   klingV3TurboVideoGeneration,
   klingV4ImageGeneration,
   klingV4LongImageGeneration,

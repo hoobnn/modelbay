@@ -48,11 +48,14 @@ src/
   models/          模型声明，一个模型一个文件，纯数据；index.ts 汇总成 all
   mcp/tools.ts     MCP 工具定义（没有 MCP 的平台不建）
   node/            Node 专属实现，从 @modelbay/<平台>/node 导出 nodeOptions
-  *.ts             鉴权、请求、响应映射、错误映射
+  adapter.ts       适配器工厂：解析模型和渠道，再按能力分发
+  *.ts             每种能力一个文件（chat、image、video、speech……），另有鉴权、请求和错误映射
 test/
   *.test.ts        测试
   fixtures/        录制好的请求和响应
 ```
+
+适配器里只留分发。一种能力的校验、请求体和响应映射放在同一个文件，能力之间共用的素材处理和任务查询单独成文件，百炼的划分见[它的 README](../packages/bailian/README.md#source-layout)。
 
 ### 声明与调用路径
 
@@ -102,6 +105,13 @@ flowchart LR
 - 模型参数、上下限、默认值、生命周期只写在声明里。适配器、MCP、CLI 都不能写默认模型，由 core 的 `selectDefaultModel()` 只从 `active` 模型里选（渠道级默认优先于声明级默认，见 0006）。
 - TS 声明是唯一来源，不导出 JSON。上游文档对账直接从注册表读声明。
 
+### 性能
+
+- 声明在启动后不变，由它派生的结果可以缓存。校验模型专属参数用 `@modelbay/shared` 的 `validateOptions` 或 `optionsValidator`，它们按 schema 对象缓存校验器，不要在每次调用里执行 `z.fromJSONSchema`。调用方传入的 schema（如结构化输出）可能被改动，不缓存。
+- 多个素材先全部检查，再用 `Promise.all` 一起上传。结果按输入顺序排列，提示词里的编号依赖这个顺序。
+- 字节转 Base64 用 core 的 `toBase64` / `fromBase64`，运行时有原生实现时会直接使用。
+- 命令行入口先调用 `enableCompileCache()`，再动态导入其余模块。静态导入会先执行，缓存就不起作用。
+
 ### 错误和日志
 
 - 所有失败都抛 `ProviderError`。上游的原始错误码和信息放进 `cause` 或 `details`，不要丢掉。
@@ -124,17 +134,21 @@ flowchart LR
 
 ## 命令
 
-| 命令                   | 做什么                                                                                                          |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm lint`            | `vp check` + markdownlint                                                                                       |
-| `pnpm format`          | 自动修复上面两项                                                                                                |
-| `pnpm typecheck`       | 根目录（配置与脚本）和每个包的 `tsc`                                                                            |
-| `pnpm test`            | `vp test`                                                                                                       |
-| `pnpm build`           | 每个包 `vp pack`                                                                                                |
-| `pnpm check:sources`   | 离线检查每个声明的来源都是白名单里的官方 https 地址并带核对日期                                                 |
-| `pnpm upstream:audit`  | 现抓官方文档并与声明双向核对，报告写到 `.upstream-docs/`，见 [上游文档对账](upstream.md)                        |
-| `pnpm check:execution` | 构建后检查执行层导入、公开声明和禁用 AI SDK 的离线调用                                                          |
-| `pnpm verify`          | dedupe、lint、typecheck、带覆盖率的测试、按包覆盖率、来源检查、build、包发布、执行层隔离、许可、core 运行时隔离 |
+| 命令                      | 做什么                                                                                                          |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm lint`               | `vp check` + markdownlint                                                                                       |
+| `pnpm format`             | 自动修复上面两项                                                                                                |
+| `pnpm typecheck`          | 根目录（配置与脚本）和每个包的 `tsc`                                                                            |
+| `pnpm test`               | `vp test`                                                                                                       |
+| `pnpm build`              | 每个包 `vp pack`                                                                                                |
+| `pnpm check:sources`      | 离线检查每个声明的来源都是白名单里的官方 https 地址并带核对日期                                                 |
+| `pnpm upstream:audit`     | 现抓官方文档并与声明双向核对，报告写到 `.upstream-docs/`，见 [上游文档对账](upstream.md)                        |
+| `pnpm check:execution`    | 构建后检查执行层导入、公开声明和禁用 AI SDK 的离线调用                                                          |
+| `pnpm check:coverage`     | 按包检查覆盖率门槛，先跑 `pnpm test:coverage`                                                                   |
+| `pnpm check:packages`     | 构建后对三个发布包跑 `publint` 和 `attw`，并检查没有引用内部包                                                  |
+| `pnpm check:licenses`     | 检查运行时依赖的许可证                                                                                          |
+| `pnpm check:core-runtime` | 检查 core 没有使用 Node 专属 API                                                                                |
+| `pnpm verify`             | dedupe、lint、typecheck、带覆盖率的测试、按包覆盖率、来源检查、build、包发布、执行层隔离、许可、core 运行时隔离 |
 
 PR 合并前 `pnpm verify` 必须通过，CI 跑的就是这一条。
 

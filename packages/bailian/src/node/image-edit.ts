@@ -14,7 +14,8 @@
  */
 import { ProviderError, type AdapterContext, type AssetRef } from '@modelbay/core'
 import { loadSharp } from '@modelbay/shared/node'
-import { IMAGE_EDIT_PATH, prepareProcessRequest, uploadAsset } from '../adapter'
+import { IMAGE_EDIT_PATH, prepareProcessRequest } from '../image'
+import { uploadAsset } from '../media'
 import type { ImageEditPreparer, ImageProcessPreparer } from '../image-edit'
 import { readAsset, type Json } from '../http'
 

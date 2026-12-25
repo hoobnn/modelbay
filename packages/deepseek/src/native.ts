@@ -1,5 +1,5 @@
 /** 独立工具及完整协议入口；来源：https://api-docs.deepseek.com/api/（2026-11-13）。 */
-import { ProviderError, type AdapterContext, type AssetRef } from '@modelbay/core'
+import { fromBase64, ProviderError, type AdapterContext, type AssetRef } from '@modelbay/core'
 import { readAsset } from '@modelbay/shared'
 import { z } from 'zod'
 import { requestJson, sendRequest, readJsonResponse } from './http'
@@ -49,8 +49,7 @@ export async function fileBlob(ctx: AdapterContext, file: unknown, mime?: string
   if (file && typeof file === 'object') {
     if ('base64' in file && typeof file.base64 === 'string') {
       try {
-        const bytes = Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0))
-        return new Blob([bytes], { type: mime })
+        return new Blob([new Uint8Array(fromBase64(file.base64))], { type: mime })
       } catch {
         throw new ProviderError('invalid_input', 'file.base64 无效')
       }
