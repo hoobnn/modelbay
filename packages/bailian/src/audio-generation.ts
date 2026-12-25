@@ -6,9 +6,10 @@
  */
 import { ProviderError, selectNativeModel, toModelInfo } from '@modelbay/core'
 import type { AdapterContext, AssetRef, ModelDeclaration } from '@modelbay/core'
+import { optionKeys } from '@modelbay/shared'
 import { resolveAudio } from './asr'
 import { asJson, arr, requestJson, type Json } from './http'
-import { optionKeys, optionsProblem } from './options'
+import { optionsProblem } from './options'
 import { SYNTH_PATH } from './tts'
 
 const AUDIO_MIME: Record<string, string> = {

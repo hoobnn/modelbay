@@ -20,7 +20,19 @@ const CAPABILITY_PARAMS: Record<string, z.ZodType> = {
   'text.embed': z.object({ input: z.array(z.string()) }),
 }
 
+const capabilitySchemas = new Map<NormalizedCapability, Record<string, unknown>>()
+
+/** 生成工具清单时每个模型都要用一次，转换结果按能力缓存；返回副本，调用方可以修改。 */
 export function capabilityInputSchema(capability: NormalizedCapability): Record<string, unknown> {
+  let schema = capabilitySchemas.get(capability)
+  if (!schema) {
+    schema = buildCapabilitySchema(capability)
+    capabilitySchemas.set(capability, schema)
+  }
+  return structuredClone(schema)
+}
+
+function buildCapabilitySchema(capability: NormalizedCapability): Record<string, unknown> {
   const base = z.object({
     model: z.string().describe('渠道:渠道内模型 ID'),
     capability: z.literal(capability),

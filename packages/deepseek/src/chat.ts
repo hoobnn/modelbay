@@ -7,8 +7,14 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { asJson, chatCompletion, imageDataUrl, readAsset, requireSseDone } from '@modelbay/shared'
-import { z } from 'zod'
+import {
+  asJson,
+  chatCompletion,
+  imageDataUrl,
+  readAsset,
+  requireSseDone,
+  optionsValidator,
+} from '@modelbay/shared'
 import { baseUrl, errorInfo, sendRequest } from './http'
 import { responsesChat } from './chat-responses'
 
@@ -43,7 +49,7 @@ export async function chat(
   for (const key of Object.keys(extra))
     if (!(key in properties)) invalid(`DeepSeek 不支持 extra.${key}`)
   if (model.optionsSchema) {
-    const parsed = z.fromJSONSchema(model.optionsSchema).safeParse(extra)
+    const parsed = optionsValidator(model.optionsSchema).safeParse(extra)
     if (!parsed.success) invalid(`DeepSeek 参数不符合模型声明：${parsed.error.message}`)
   }
   if (!model.features?.includes('vision'))

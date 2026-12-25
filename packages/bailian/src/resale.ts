@@ -23,9 +23,10 @@ import {
   type SubmitResult,
   type VideoMedia,
 } from '@modelbay/core'
+import { optionKeys } from '@modelbay/shared'
 import { asJson, pollAfter, requestJson, type Json } from './http'
 import { passthroughParameters } from './mcp/arguments'
-import { optionKeys, optionsProblem } from './options'
+import { optionsProblem } from './options'
 
 const IMAGE_GENERATION_PATH = '/api/v1/services/aigc/image-generation/generation'
 
@@ -446,16 +447,15 @@ export async function generateResaleImage(
     if (issue) invalid(issue)
     sources.set(ref, source)
   }
-  let oss = false
-  for (const [index, ref] of refs.entries()) {
-    const source = sources.get(ref)
-    const url = source ? await host.upload(ref, source) : ref.assetId
-    oss ||= url.startsWith('oss://')
-    content.push({
-      image: url,
-      ...(imageTypes[index] ? { image_type: imageTypes[index] } : {}),
-    })
-  }
+  const urls = await Promise.all(
+    refs.map(async (ref) => {
+      const source = sources.get(ref)
+      return source ? host.upload(ref, source) : ref.assetId
+    }),
+  )
+  const oss = urls.some((url) => url.startsWith('oss://'))
+  for (const [index, image] of urls.entries())
+    content.push({ image, ...(imageTypes[index] ? { image_type: imageTypes[index] } : {}) })
   const data = await requestJson(
     ctx,
     IMAGE_GENERATION_PATH,

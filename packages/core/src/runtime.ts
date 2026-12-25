@@ -210,15 +210,21 @@ export async function runJob(options: RunJobOptions): Promise<JobOutcome> {
 
 // ── 二进制工具：替代 Buffer，core 里不能用 Node 专属 API ─────────────────
 
-export function toBase64(bytes: Uint8Array): string {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(binary)
+/** 3 的倍数：每块单独编码后直接相连，中间不会出现填充。 */
+const BASE64_CHUNK = 0x7ffe
+
+/** 有原生实现的运行时（Node 25+、新版浏览器）直接用，否则分块编码。 */
+export function toBase64(bytes: Uint8Array & { toBase64?(): string }): string {
+  if (bytes.toBase64) return bytes.toBase64()
+  let text = ''
+  for (let i = 0; i < bytes.length; i += BASE64_CHUNK)
+    text += btoa(String.fromCharCode(...bytes.subarray(i, i + BASE64_CHUNK)))
+  return text
 }
 
 export function fromBase64(text: string): Uint8Array {
+  const native = Uint8Array as { fromBase64?(text: string): Uint8Array }
+  if (native.fromBase64) return native.fromBase64(text)
   const binary = atob(text)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i)

@@ -197,8 +197,11 @@ export async function videoReferenceSources(
     content.push({ kind, url: `data:${AUDIO_FORMAT[mime] ?? mime};base64,${encoded}` })
   }
   // 所有素材校验完成后才上传，避免后续非法素材导致无用的远端写入。
-  for (const { index, ref, file } of uploads)
-    content[index]!.url = await limits.uploadVideo!(ref, file)
+  await Promise.all(
+    uploads.map(async ({ index, ref, file }) => {
+      content[index]!.url = await limits.uploadVideo!(ref, file)
+    }),
+  )
   return content
 }
 

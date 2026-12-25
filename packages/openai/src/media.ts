@@ -25,9 +25,10 @@ import {
   readAsset,
   type ImageRule,
   type Json,
+  optionDefault,
+  validateOptions,
 } from '@modelbay/shared'
 import { all } from './models/index'
-import { optionDefault, validateOptions } from './options'
 import type { EditMaskPreparer, ImageBytes } from './mask'
 
 export { openAiModelList } from '@modelbay/shared'

@@ -273,6 +273,21 @@ export interface ResolvedModel {
   custom?: string
 }
 
+/** 渠道内 ID、旧 ID、规范 ID 和别名都认。查找会遍历整个目录，这里不分配数组。 */
+function matchesModel(
+  { canonicalId, aliases }: ModelDeclaration,
+  channel: ChannelRef,
+  id: string,
+): boolean {
+  return (
+    channel.id === id ||
+    canonicalId === id ||
+    Boolean(channel.legacyIds?.includes(id)) ||
+    Boolean(aliases.official?.includes(id)) ||
+    Boolean(aliases.short?.includes(id))
+  )
+}
+
 export function resolveModel(
   declarations: readonly ModelDeclaration[],
   ref: string,
@@ -281,16 +296,11 @@ export function resolveModel(
   for (const declaration of declarations) {
     for (const channel of declaration.channels) {
       if (channelId !== undefined && channel.channel !== channelId) continue
-      const candidates = [
-        channel.id,
-        ...(channel.legacyIds ?? []),
-        declaration.canonicalId,
-        ...(declaration.aliases.official ?? []),
-        ...(declaration.aliases.short ?? []),
-      ]
-      if (candidates.includes(modelId) || candidates.includes(ref)) {
+      if (
+        matchesModel(declaration, channel, modelId) ||
+        (ref !== modelId && matchesModel(declaration, channel, ref))
+      )
         return { declaration, channel }
-      }
     }
   }
   return null

@@ -14,7 +14,6 @@ import {
   type SubmitResult,
 } from '@modelbay/core'
 import { all } from './models/index'
-import { validateOptions } from './options'
 import { imageDataUrl } from './media'
 import {
   bearerJsonHeaders,
@@ -26,6 +25,7 @@ import {
   send,
   withRetry,
   type TransportMessages,
+  validateOptions,
 } from '@modelbay/shared'
 
 /** 官方渠道的固定前缀；兼容渠道的 Base URL 由宿主配置提供。 */

@@ -18,9 +18,8 @@ import {
   type ModelDeclaration,
   type SubmitResult,
 } from '@modelbay/core'
-import { bearerJsonHeaders } from '@modelbay/shared'
+import { bearerJsonHeaders, optionKeys, validateOptions } from '@modelbay/shared'
 import { asJson, isJson, request, type Json, type TransportMessages } from './http'
-import { optionKeys, validateOptions } from './options'
 
 export interface EmbedCall {
   ctx: AdapterContext
@@ -93,7 +92,7 @@ export async function embed(call: EmbedCall): Promise<SubmitResult> {
   if (call.plan) invalid('套餐渠道的向量化模型不对 API 调用开放，请使用按量渠道')
   if (!call.model) invalid('向量化请显式指定 model，例如 doubao-embedding-vision')
   const extra = asJson(call.input.extra)
-  const declared = optionKeys(call.declaration)
+  const declared = optionKeys(call.declaration?.optionsSchema)
   for (const key of Object.keys(extra))
     if (!declared.includes(key))
       invalid(`火山方舟向量化不支持 extra.${key}；不能覆盖模型、输入或请求路由`)

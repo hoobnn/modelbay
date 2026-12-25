@@ -66,8 +66,10 @@ const invalid = (message: string): never => {
   throw new ProviderError('invalid_input', message)
 }
 
-function problems(schema: Record<string, unknown>, value: unknown): string | undefined {
-  const parsed = z.fromJSONSchema(schema as Parameters<typeof z.fromJSONSchema>[0]).safeParse(value)
+type Schema = Parameters<typeof z.fromJSONSchema>[0]
+
+function problems(validator: z.ZodType, value: unknown): string | undefined {
+  const parsed = validator.safeParse(value)
   return parsed.success
     ? undefined
     : parsed.error.issues
@@ -90,6 +92,29 @@ function plainSchema({ title: _title, ...schema }: Args, mandatory: boolean): Ar
   const out: Args = single?.length === 1 ? { ...rest, ...single[0] } : schema
   if (out.default === null || mandatory) delete out.default
   return out
+}
+
+interface TaskOptions {
+  schemas: Record<string, Args>
+  validator: z.ZodType
+}
+
+/** 目录在启动后不变，专属参数和校验器按模型和任务只生成一次。 */
+const taskOptionsCache = new WeakMap<CatalogEntry, Map<UnifiedTask, TaskOptions>>()
+
+function taskOptions(entry: CatalogEntry, task: UnifiedTask): TaskOptions {
+  let tasks = taskOptionsCache.get(entry)
+  if (!tasks) taskOptionsCache.set(entry, (tasks = new Map()))
+  let options = tasks.get(task)
+  if (!options) {
+    const schemas = optionSchemas(entry, task)
+    options = {
+      schemas,
+      validator: z.fromJSONSchema({ type: 'object', properties: schemas } as Schema),
+    }
+    tasks.set(task, options)
+  }
+  return options
 }
 
 /** 所选模型的专属参数：平台工具里没被通用参数占用的字段，加上模型自己声明的。 */
@@ -354,7 +379,7 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
             return [
               TASKS[task].tool,
               {
-                options: optionSchemas(entry, task),
+                options: taskOptions(entry, task).schemas,
                 ...(tool.unified?.required ? { required_options: tool.unified.required } : {}),
                 ...(tool.unified?.notes ? { notes: tool.unified.notes } : {}),
                 ...(unsupported.length ? { unsupported } : {}),
@@ -380,7 +405,7 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
           invalid(
             tiers
               ? `${entry.title} 不支持分辨率 ${wanted}，可选 ${tiers.join('、')}`
-              : `${entry.title} 没有分辨率档位${'size' in optionSchemas(entry, task) ? '，请用 options.size 指定宽x高' : ''}`,
+              : `${entry.title} 没有分辨率档位${'size' in taskOptions(entry, task).schemas ? '，请用 options.size 指定宽x高' : ''}`,
           )
       }
       if (
@@ -428,7 +453,7 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       )
     const { model: _model, options: rawOptions, wait, out_dir, ...given } = args
     const extra = (rawOptions ?? {}) as Args
-    const allowed = optionSchemas(entry, task)
+    const { schemas: allowed, validator } = taskOptions(entry, task)
     const unknown = Object.keys(extra).filter((name) => !(name in allowed))
     if (unknown.length)
       invalid(
@@ -439,7 +464,7 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       invalid(
         `${entry.title} 需要 options.${missing.map((name) => `${name}（${JSON.stringify(allowed[name])}）`).join('、')}`,
       )
-    const wrong = problems({ type: 'object', properties: allowed }, extra)
+    const wrong = problems(validator, extra)
     if (wrong) invalid(`options 不符合要求：${wrong}`)
 
     const native: Args = {}
@@ -549,6 +574,19 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
     return withJobRef(await platform.handlers.callTool('get_job', args), channel)
   }
 
+  const validators = new Map<string, z.ZodType>()
+
+  function argumentValidator({ name, inputSchema }: MCPTool): z.ZodType {
+    let validator = validators.get(name)
+    if (!validator) {
+      // 缺 model 时由 runTask 给出更具体的提示
+      const required = (inputSchema.required ?? []).filter((item) => item !== 'model')
+      validator = z.fromJSONSchema({ ...inputSchema, required } as Schema)
+      validators.set(name, validator)
+    }
+    return validator
+  }
+
   async function callTool(name: string, raw: Args): Promise<CallToolResult> {
     const extraTool = extras.enabled.get(name)
     if (extraTool) {
@@ -574,9 +612,7 @@ export function createUnifiedHandlers(options: UnifiedOptions): ServerHandlers {
       invalid(
         `${name} 没有参数 ${unknown.join('、')}，可用：${known.join('、')}${known.includes('options') ? '；模型专属参数放进 options' : ''}`,
       )
-    // 缺 model 时由 runTask 给出更具体的提示
-    const { required: names = [], ...schema } = tool.inputSchema
-    const wrong = problems({ ...schema, required: names.filter((item) => item !== 'model') }, args)
+    const wrong = problems(argumentValidator(tool), args)
     if (wrong) invalid(`${name} 参数不符合要求：${wrong}`)
     if (name === FIND_MODELS.name) return findModels(args)
     if (name === DESCRIBE_MODEL.name) return describeModel(args)

@@ -14,11 +14,11 @@ import {
   toModelInfo,
 } from '@modelbay/core'
 import type { AdapterContext, AssetRef, ModelDeclaration } from '@modelbay/core'
-import { executeEmbedding, openAiModelList } from '@modelbay/shared'
+import { executeEmbedding, openAiModelList, optionKeys } from '@modelbay/shared'
 import { requestDecision } from './decision'
 import { generateAudio, referenceSources } from './audio-generation'
 import { asJson, arr, bailianSettings, baseUrl, requestJson, type Json } from './http'
-import { optionKeys, optionsProblem } from './options'
+import { optionsProblem } from './options'
 import { asrModels, buildFiletransRequest, transcribeAudio } from './asr'
 import {
   buildCloneRequest,

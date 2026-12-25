@@ -7,8 +7,8 @@
  * 白名单之外的平铺字段不处理（与宿主行为一致）。
  */
 import { resolveModel, stripModelChannel } from '@modelbay/core'
+import { optionKeys } from '@modelbay/shared'
 import type { Json } from '../http'
-import { optionKeys } from '../options'
 import { all } from '../models/index'
 
 const isObject = (value: unknown): value is Json =>
