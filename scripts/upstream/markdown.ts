@@ -37,6 +37,11 @@ export function normalizeSnapshot(markdown: string): string {
   )
 }
 
+/** 正文里的图片数。图里的文字读不到，要提示人工查看。 */
+export function imageCount(markdown: string): number {
+  return markdown.match(/!\[[^\]]*\]\([^)]+\)/g)?.length ?? 0
+}
+
 /** 去掉 Markdown 语法，只留可读文本：反斜杠转义、链接地址、HTML 标签（保留 title 属性）、强调符号。 */
 export function plainText(markdown: string): string {
   return (

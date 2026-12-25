@@ -29,8 +29,43 @@ export function readNotification(directory: string, target: string) {
   }
 }
 
+/** 正文变更逐次追加，不覆盖也不自动关闭：下一次比对用的是新基线，旧变更不会再出现。 */
+export function appendChanges(content: string, owner: string, run = gh) {
+  if (!content) return
+  const title = '上游文档对账：正文变更'
+  const body = `${content}\n\n---\n\n@${owner} 请核对声明里的参数、上下限和默认值，处理完关闭本 issue。`
+  const current = openIssues(run).find((issue) => issue.title === title)
+  if (current) run(['issue', 'comment', String(current.number), '--body-file', '-'], body)
+  else createIssue(title, body, owner, run)
+}
+
 function gh(args: string[], input?: string) {
   return execFileSync('gh', args, { encoding: 'utf8', input })
+}
+
+function openIssues(run: typeof gh) {
+  return JSON.parse(
+    run(['issue', 'list', '--state', 'open', '--label', label, '--json', 'number,title,body']),
+  ) as { number: number; title: string; body: string }[]
+}
+
+function createIssue(title: string, body: string, owner: string, run: typeof gh) {
+  run(['label', 'create', label, '--color', 'BFD4F2', '--force'])
+  run(
+    [
+      'issue',
+      'create',
+      '--title',
+      title,
+      '--label',
+      label,
+      '--assignee',
+      owner,
+      '--body-file',
+      '-',
+    ],
+    body,
+  )
 }
 
 export function syncIssue(
@@ -38,10 +73,7 @@ export function syncIssue(
   owner: string,
   run = gh,
 ) {
-  const issues = JSON.parse(
-    run(['issue', 'list', '--state', 'open', '--label', label, '--json', 'number,title,body']),
-  ) as { number: number; title: string; body: string }[]
-  const current = issues.find((issue) => issue.title === title)
+  const current = openIssues(run).find((issue) => issue.title === title)
   if (!content) {
     if (current)
       run([
@@ -55,22 +87,7 @@ export function syncIssue(
   }
   const body = `${content}\n\n---\n\n@${owner} 请核对以上差距。`
   if (!current) {
-    run(['label', 'create', label, '--color', 'BFD4F2', '--force'])
-    run(
-      [
-        'issue',
-        'create',
-        '--title',
-        title,
-        '--label',
-        label,
-        '--assignee',
-        owner,
-        '--body-file',
-        '-',
-      ],
-      body,
-    )
+    createIssue(title, body, owner, run)
   } else if (current.body.replaceAll('\r\n', '\n').trim() !== body) {
     const number = String(current.number)
     run(['issue', 'edit', number, '--body-file', '-'], body)
@@ -81,5 +98,8 @@ export function syncIssue(
 if (import.meta.main) {
   const owner = process.env.GITHUB_REPOSITORY_OWNER
   if (!owner) throw new Error('缺少 GITHUB_REPOSITORY_OWNER')
-  syncIssue(readNotification('.upstream-docs', process.argv[2] ?? ''), owner)
+  const [target = '', mode] = process.argv.slice(2)
+  if (mode === '--changes')
+    appendChanges(readFileSync(join('.upstream-docs', target, 'changes.md'), 'utf8').trim(), owner)
+  else syncIssue(readNotification('.upstream-docs', target), owner)
 }

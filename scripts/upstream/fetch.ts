@@ -108,7 +108,13 @@ let renderer: Promise<Renderer> | null = null
 async function getRenderer(): Promise<Renderer> {
   renderer ??= (async () => {
     const { chromium } = await import('playwright')
-    const browser = await chromium.launch()
+    // 云端容器自带浏览器、出网要走代理时，用环境变量指定，不必改代码
+    const executablePath = process.env.UPSTREAM_CHROMIUM_PATH
+    const proxy = process.env.HTTPS_PROXY
+    const browser = await chromium.launch({
+      ...(executablePath ? { executablePath } : {}),
+      ...(proxy ? { proxy: { server: proxy } } : {}),
+    })
     return {
       async render(url, timeoutMs) {
         const page = await browser.newPage()
@@ -153,8 +159,19 @@ function domToMarkdown(root: Element): string {
       .trim()
       .replace(/\|/g, '\\|')
       .replace(/\s*\n\s*/g, '<br>')
+  // 有的公告把清单做成图片，留下标记供报告提示
+  const images = (element: Element) =>
+    [element, ...element.querySelectorAll('img')].flatMap((item) =>
+      item.tagName === 'IMG' && (item as HTMLImageElement).src.startsWith('https:')
+        ? [`![图片](${(item as HTMLImageElement).src})`]
+        : [],
+    )
   const walk = (element: Element) => {
     const tag = element.tagName.toLowerCase()
+    if (tag === 'img') {
+      out.push(...images(element), '')
+      return
+    }
     const style = getComputedStyle(element)
     if (style.display === 'none' || style.visibility === 'hidden') return
     if (/^h[1-6]$/.test(tag)) {
@@ -169,7 +186,7 @@ function domToMarkdown(root: Element): string {
         out.push(`| ${cells.join(' | ')} |`)
         if (index === 0) out.push(`|${cells.map(() => '---').join('|')}|`)
       })
-      out.push('')
+      out.push('', ...images(element))
       return
     }
     if (tag === 'script' || tag === 'style' || tag === 'noscript') return
@@ -182,6 +199,7 @@ function domToMarkdown(root: Element): string {
     }
     const text = ((element as HTMLElement).innerText ?? '').trim()
     if (text) out.push(tag === 'li' ? `- ${text}` : text, '')
+    out.push(...images(element))
   }
   walk(root)
   return out.join('\n')

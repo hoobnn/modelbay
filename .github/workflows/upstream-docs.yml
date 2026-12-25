@@ -1,6 +1,7 @@
 name: Upstream docs audit
 
 # 每天 10:23（北京时间）核对全部平台。生命周期只开草稿 PR，套餐变更和声明缺失按平台提醒。
+# 正文和上一次抓取逐行比对，参数等变化追加到「正文变更」issue。基线存在 Actions 缓存里。
 # 每天用该轮全部平台的结果更新新模型汇总，手动运行不改汇总。
 # 抓取失败仍保留证据。工作流不合并、不发布。
 
@@ -44,11 +45,19 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: 安装无头浏览器（只有登记过的域名会渲染）
+      # 只有百炼引用 RENDER_SELECTORS 里登记的阿里云公告站，其他平台不装浏览器
+      - name: 安装无头浏览器
+        if: matrix.platform == 'bailian'
         run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: 取上一次的正文基线
+        uses: actions/cache/restore@v6
+        with:
+          path: .upstream-docs/baseline/${{ matrix.platform }}
+          key: upstream-baseline-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: upstream-baseline-${{ matrix.platform }}-
       - name: 抓取、对账、写补丁
         id: audit
-        run: pnpm upstream:audit --platform "${{ matrix.platform }}" --apply
+        run: pnpm upstream:audit --platform "${{ matrix.platform }}" --apply --changes
       - name: 格式化改动过的声明
         id: format_patches
         if: ${{ !cancelled() && steps.audit.outputs.lifecycle_complete == 'true' }}
@@ -87,6 +96,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/upstream/sync-issue.ts "${{ matrix.platform }}"
+      # 抓取不完整时也提醒已抓到的页面。先发提醒再存基线，提醒失败下次会重新比对
+      - name: 提醒正文变更
+        id: changes
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && hashFiles(format('.upstream-docs/{0}/changes.md', matrix.platform)) != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/upstream/sync-issue.ts "${{ matrix.platform }}" --changes
+      - name: 保存正文基线
+        if: ${{ !cancelled() && steps.changes.outcome == 'success' }}
+        uses: actions/cache/save@v6
+        with:
+          path: .upstream-docs/baseline/${{ matrix.platform }}
+          key: upstream-baseline-${{ matrix.platform }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   digest:
     needs: audit
