@@ -35,7 +35,9 @@ export function fileOutput(
               ? 'image/png'
               : kind === 'video'
                 ? 'video/mp4'
-                : 'audio/wav',
+                : format === 'mp3'
+                  ? 'audio/mpeg'
+                  : 'audio/wav',
     name: `bailian.${format ?? (kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'wav')}`,
   }
 }
@@ -121,6 +123,18 @@ export async function pollTask(remoteId: string, ctx: AdapterContext): Promise<P
       .map(asJson)
       .filter((result) => 'subtask_status' in result || 'transcription_url' in result)
     if (subtasks.length) return transcriptionResult(subtasks, data, ctx)
+    // 音乐：WAV 是同一首歌的无损版本，最长约 100 MB，只给链接，不随结果下载
+    if (output.audio_url) {
+      const { title, lyrics, timed_lyrics, raw_audio_url } = output
+      return {
+        state: 'succeeded',
+        outputs: [
+          fileOutput('audio', output.audio_url, 'mp3'),
+          { type: 'json', value: { title, lyrics, timed_lyrics, raw_audio_url } },
+        ],
+        usage: parseUsage(data),
+      }
+    }
     if (Array.isArray(output.choices)) {
       const urls = choiceContents(data)
         .map((part) => part.image)
@@ -153,6 +167,10 @@ export async function pollTask(remoteId: string, ctx: AdapterContext): Promise<P
           output.output_format === 'mov' ? 'mov' : undefined,
         ),
         ...(output.last_frame_url ? [fileOutput('image', output.last_frame_url, 'jpg')] : []),
+        // 只有可灵 4.5 Preview 的 480P 样片返回 id，转正片时作为 draft_id 传回
+        ...(typeof output.id === 'string'
+          ? [{ type: 'json' as const, value: { draft_id: output.id } }]
+          : []),
       ],
       usage: parseUsage(data),
     }

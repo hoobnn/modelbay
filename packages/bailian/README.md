@@ -135,18 +135,41 @@ adapter reports this as an `auth` error that names the fix.
 - Refer to media as `@image1`, `@video1` or `@audio1` in video prompts. The adapter
   rewrites them to each vendor's notation.
 - `kling/kling-v4-omni-reference-video-generation` edits the first reference video when
-  `extra.reference_task_type` is `'edit'`. Kling 4.0 always generates sound.
+  `extra.reference_task_type` is `'edit'`. Kling 4.0 always generates sound. The
+  `kling-v4-flash` variant can keep the source audio with `extra.keep_original_sound`.
+- `kling/kling-v4.5-preview-video-generation` renders a cheaper draft at `480P`. The result
+  carries a `draft_id`. Pass it back as `extra.draft_id` within 14 days, without a prompt or
+  media, to get the 1080P version. Each step is billed.
 - `kling/kling-v4-long-image-generation` needs `extra.skill`: `'ecommerce'` with 1–3
   product images, or `'webpage'` with an optional style image followed by a subject image.
 - Kling middle frames and Vidu mask edits are not supported.
+
+## Music
+
+`happyshrimp-2.0` turns a description into a song or an instrumental of 10 seconds to 10
+minutes through `audio.music`. It is only served on a workspace domain, so set
+`settings.workspaceId` or `BAILIAN_BASE_URL`.
+
+```ts
+const { outputs } = await mb.generate({
+  capability: 'audio.music',
+  model: 'bailian:happyshrimp-2.0',
+  input: {
+    prompt: '用音频1的旋律改编成民谣，女声，约两分钟。',
+    extra: { lyrics: '[Verse]\n…', ref_audios: ['https://example.com/demo.mp3'] },
+  },
+})
+```
+
+Describe the length in the prompt. The result is the MP3 file and a JSON output with the title,
+lyrics, line timings and a link to the WAV version. Links expire after 24 hours.
 
 ## Pinning a DeepSeek snapshot
 
 For DeepSeek V4.1 Flash, select `bailian:deepseek-v4.1-flash` to follow the rolling
 version. [Bailian's model page](https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash)
-lists the current snapshot as 1017 as of December 19, 2026 and estimates
-the switch to 1214 for December 22, 2026. To pin a snapshot across the
-change, use the complete ID with its channel, for example
+lists 1214 as the current snapshot as of December 25, 2026. To pin a snapshot,
+use the complete ID with its channel, for example
 `bailian:deepseek-v4.1-flash-1017` or `bailian-plan:deepseek-v4.1-flash-1214`.
 The snapshots keep their suffix on all three channels. The same applies to the pinned `deepseek-v4-pro-0813` snapshot.
 
@@ -158,7 +181,7 @@ It sets `image_url.detail` on every input image. Bailian treats `original` like
 ## Capabilities
 
 `submit` supports `text.chat`, `image.generate`, `audio.speech`, synchronous `audio.transcribe` and asynchronous
-`video.generate`. Use `poll` and `cancel` with DashScope task IDs.
+`video.generate` and `audio.music`. Use `poll` and `cancel` with DashScope task IDs.
 The default executor uses the [Alibaba AI SDK provider](https://ai-sdk.dev/providers/ai-sdk-providers/alibaba)
 to submit supported Wan video tasks. It selects the native endpoint for
 other protocols and additional vendor parameters before making a request.
@@ -219,6 +242,7 @@ call (a `qwen3` voice, a non-code `language`, extra `parameters`) falls back to
 | `image.ts`                                  | `image.generate`, `image.edit`, `image.process`              |
 | `video.ts`                                  | `video.generate`                                             |
 | `speech.ts`                                 | `audio.speech`, `audio.transcribe`                           |
+| `music.ts`                                  | `audio.music`                                                |
 | `tasks.ts`                                  | `poll`, `cancel` and task results                            |
 | `media.ts`                                  | Reading, inlining and uploading assets                       |
 | `resale.ts`                                 | Request bodies of the resold Kling, PixVerse and Vidu models |

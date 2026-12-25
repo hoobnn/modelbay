@@ -22,6 +22,7 @@ import { editImage, generateImage, processImage } from './image'
 import type { ImageEditPreparer, ImageProcessPreparer } from './image-edit'
 import { liftMcpArguments } from './mcp/arguments'
 import { uploadAsset } from './media'
+import { generateMusic } from './music'
 import { BAILIAN_NATIVE_OPERATIONS, runBailianNative } from './native'
 import { synthesizeSpeech, transcribe } from './speech'
 import { cancelTask, pollTask } from './tasks'
@@ -103,6 +104,8 @@ export function createBailianAdapter(
           return generateImage(request, ctx, resolved!)
         case 'audio.speech':
           return synthesizeSpeech(request, ctx, resolved!, models)
+        case 'audio.music':
+          return generateMusic(request, ctx, resolved!)
         case 'video.generate':
           return generateVideo(request, ctx, resolved!)
         case 'image.edit':

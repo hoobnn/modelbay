@@ -15,7 +15,7 @@ import {
   type VideoMedia,
   type VideoExecution,
 } from '@modelbay/core'
-import { startVideoTask, optionKeys } from '@modelbay/shared'
+import { startVideoTask, optionKeys, pickOptions } from '@modelbay/shared'
 import { asJson, baseUrl, pollAfter, readAsset, requestJson, type Json } from './http'
 import { passthroughParameters } from './mcp/arguments'
 import { directMedia, uploadAsset, type Resolved } from './media'
@@ -63,7 +63,22 @@ export async function generateVideo(
   const prompt = input.prompt ?? ''
   if (limits.promptMaxLength !== undefined && Array.from(prompt).length > limits.promptMaxLength)
     throw new ProviderError('invalid_input', `${title} 提示词最多 ${limits.promptMaxLength} 个字符`)
-  if (!prompt.trim() && !input.firstFrame && !input.lastFrame && !references.length)
+  const draft = Boolean(pickOptions(spec.optionsSchema, input.extra ?? {}).draft_id)
+  if (
+    draft &&
+    (prompt.trim() ||
+      input.firstFrame ||
+      input.lastFrame ||
+      references.length ||
+      input.duration !== undefined ||
+      input.aspectRatio !== undefined ||
+      (input.resolution !== undefined && input.resolution !== limits.defaultResolution))
+  )
+    throw new ProviderError(
+      'invalid_input',
+      `${title} 样片转正片固定输出 ${limits.defaultResolution}，提示词、素材、时长和画幅沿用样片，不能再传`,
+    )
+  if (!draft && !prompt.trim() && !input.firstFrame && !input.lastFrame && !references.length)
     throw new ProviderError('invalid_input', '视频需要提示词或参考素材')
   if (resale && !prompt.trim() && !limits.optionalVideoPrompt)
     throw new ProviderError('invalid_input', `${title} 需要提示词`)

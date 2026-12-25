@@ -89,7 +89,8 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
   } else if (capability === 'audio.speech') {
     if (flat.instruction === undefined && typeof flat.instructions === 'string')
       patch.instruction = flat.instructions
-  } else return input
+  } else if (capability === 'audio.music') lifted = options
+  else return input
   const extra = isObject(flat.extra) ? flat.extra : {}
   const merged = capability === 'audio.speech' ? { ...parameters } : {}
   return { ...input, ...patch, extra: { ...merged, ...lifted, ...extra } }
