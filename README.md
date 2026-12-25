@@ -81,6 +81,9 @@ Both use the `bailian` MCP server in interactive coding and agent tools.
 [Ark Seed Audio 1.5](packages/ark/README.md#seed-audio-15) supports text and
 reference generation, stem separation and video dubbing with subtitles.
 
+DeepSeek application APIs (search, fetch, files, OCR, ASR and TTS) are available
+through [`modelbay/deepseek`](packages/deepseek/README.md) and `modelbay-mcp deepseek`.
+
 See the [SDK guide](packages/modelbay/README.md) for the full API and key names,
 [how to select a billing channel](packages/modelbay/README.md#selecting-a-chat-model)
 and [how to handle MiniMax function calls](packages/minimax/README.md#function-tools-in-the-sdk).
@@ -133,6 +136,3 @@ declarations in both directions, tracks gaps in an issue, and opens a draft PR
 for lifecycle patches ([`docs/upstream.md`](docs/upstream.md), in Chinese).
 
 MIT © ikuyu
-
-DeepSeek application APIs (search, fetch, files, OCR, ASR and TTS) are available
-through [`modelbay/deepseek`](packages/deepseek/README.md) and `modelbay-mcp deepseek`.

@@ -209,6 +209,21 @@ extra parameters are given and `language` is empty or a language code; every oth
 call (a `qwen3` voice, a non-code `language`, extra `parameters`) falls back to
 `qwen3-tts-flash`.
 
+## Source layout
+
+`adapter.ts` resolves the model and dispatches; each capability has its own module:
+
+| Module                                      | Covers                                                       |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `chat.ts`                                   | `text.chat`                                                  |
+| `image.ts`                                  | `image.generate`, `image.edit`, `image.process`              |
+| `video.ts`                                  | `video.generate`                                             |
+| `speech.ts`                                 | `audio.speech`, `audio.transcribe`                           |
+| `tasks.ts`                                  | `poll`, `cancel` and task results                            |
+| `media.ts`                                  | Reading, inlining and uploading assets                       |
+| `resale.ts`                                 | Request bodies of the resold Kling, PixVerse and Vidu models |
+| `tts.ts`, `asr.ts`, `voice.ts`, `native.ts` | Protocol functions and native operations                     |
+
 ## Native operations
 
 Declared in `BAILIAN_NATIVE_OPERATIONS`; each op's input JSON Schema is declared by the
