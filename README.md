@@ -60,33 +60,24 @@ const { outputs } = await mb.generate({
 // outputs[0] is a URL or bytes; the host downloads and persists it
 ```
 
-Use `channel:model-id` to select a billing channel. For Ark Agent Plan, set
-`ARK_AGENT_PLAN_API_KEY` and use `ark-plan:doubao-seedream-5.5`. If you omit
-`model`, the SDK and CLI choose an active default from the registry independently
-of the keys you have configured. Supply the key for the selected channel.
+Use `channel:model-id` to select a billing channel, such as
+`ark-plan:doubao-seedream-5.5` with `ARK_AGENT_PLAN_API_KEY`, or `bailian-plan:` /
+`qwen-plan:` for [Bailian and Qwen Token Plan](packages/bailian/README.md#token-plan)
+(served via `modelbay-mcp bailian`). If you omit `model`, the SDK and CLI choose an
+active default from the registry independently of the keys you have configured, so
+supply the key for the selected channel.
 
-Video generation takes `input.prompt` with `video.generate`. For speech, use
-`audio.speech` with `input.text` and a speech model such as
-`doubao-speech:seed-tts-2.0`.
+For other capabilities, pass `video.generate` with `input.prompt`, or `audio.speech`
+with `input.text` (for example `doubao-speech:seed-tts-2.0`).
 
-For [Seedance 2.6](packages/ark/README.md#seedance-video-generation), select
-`ark:doubao-seedance-2-6-261215` on the pay-per-use channel. To continue an
-[OpenAI image edit](packages/openai/README.md#continuing-an-image-edit), use
-the latest saved request ID or the last image and its matching edit state.
+Platform and SDK guides:
 
-For [Alibaba Cloud Bailian and Qwen Token Plan](packages/bailian/README.md#token-plan),
-select `bailian-plan:` or `qwen-plan:` with its own subscription key.
-Both use the `bailian` MCP server in interactive coding and agent tools.
-
-[Ark Seed Audio 1.5](packages/ark/README.md#seed-audio-15) supports text and
-reference generation, stem separation and video dubbing with subtitles.
-
-DeepSeek application APIs (search, fetch, files, OCR, ASR and TTS) are available
-through [`modelbay/deepseek`](packages/deepseek/README.md) and `modelbay-mcp deepseek`.
-
-See the [SDK guide](packages/modelbay/README.md) for the full API and key names,
-[how to select a billing channel](packages/modelbay/README.md#selecting-a-chat-model)
-and [how to handle MiniMax function calls](packages/minimax/README.md#function-tools-in-the-sdk).
+- **Volcengine Ark**: [Seed Audio 1.5](packages/ark/README.md#seed-audio-15) (text and reference generation, stem separation, video dubbing with subtitles) and [Seedance video generation](packages/ark/README.md#seedance-video-generation).
+- **Alibaba Cloud Bailian**: [Token Plan](packages/bailian/README.md#token-plan) (`bailian-plan:` / `qwen-plan:`) and pinned model snapshots.
+- **OpenAI**: [Multi-turn image edits](packages/openai/README.md#continuing-an-image-edit) using a saved request ID or encrypted edit state.
+- **DeepSeek**: Normalized chat and standalone application APIs (search, fetch, files, OCR, ASR and TTS) via [`modelbay/deepseek`](packages/deepseek/README.md) and `modelbay-mcp deepseek`.
+- **MiniMax**: [Function calls in the SDK](packages/minimax/README.md#function-tools-in-the-sdk).
+- **SDK reference**: [Full API and key names](packages/modelbay/README.md), and [selecting a billing channel](packages/modelbay/README.md#selecting-a-chat-model).
 
 ## Skills over MCP
 
@@ -116,7 +107,7 @@ npx modelbay generate --capability image.generate --prompt "a cat" --model ark:d
 
 **Is it free? Which license?** Free and open source under the MIT license. Model usage is billed by each platform on your own account.
 
-**Where do API keys go?** The host supplies them through `createModelbay({ secrets })` or environment variables such as `ARK_API_KEY`, `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), `MINIMAX_API_KEY`, `DOUBAO_API_KEY`, `OPENAI_API_KEY` and `DEEPSEEK_API_KEY`. The SDK never stores or prints them.
+**Where do API keys go?** The host supplies them through `createModelbay({ secrets })` or environment variables such as `ARK_API_KEY`, `BAILIAN_API_KEY` (alias `DASHSCOPE_API_KEY`), `MINIMAX_API_KEY`, `DOUBAO_API_KEY` (or `DOUBAO_APP_ID` + `DOUBAO_ACCESS_TOKEN`), `OPENAI_API_KEY` and `DEEPSEEK_API_KEY`. The SDK never stores or prints them.
 
 **Does it run outside Node?** The root `modelbay` entry only uses APIs available in Node, Bun, Deno and browsers; Node-only helpers are under the `modelbay/node` subpath.
 

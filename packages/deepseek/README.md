@@ -1,6 +1,8 @@
-# DeepSeek
+# @modelbay/deepseek
 
-Internal runtime-agnostic platform package, bundled into `modelbay/deepseek`.
+> Internal workspace package, not published to npm. Install `modelbay` and import these exports from `modelbay/deepseek`.
+
+DeepSeek adapter for [Modelbay](../../README.md). Runtime-agnostic.
 
 Configure `DEEPSEEK_API_KEY`; optionally set `DEEPSEEK_BASE_URL` for a compatible
 service. SDK, MCP (`modelbay-mcp deepseek`) and CLI (`modelbay models deepseek`)
@@ -126,3 +128,5 @@ The helper sends JSON text chunks and `finish_text`, closes on cancellation,
 and only finishes successfully after `finish` with `code: success`.
 Opus output contains packets without an Ogg container. The wire protocol and
 service limits are in the [TTS guide](https://api-docs.deepseek.com/guides/tts/).
+
+MIT licensed.
