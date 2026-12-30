@@ -371,7 +371,8 @@ export function linkIds(markdown: string): string[] {
   for (const match of markdown.matchAll(/\[([^\]]*)\]\(([^)\s]+)\)/g)) {
     const path = match[2]!.split(/[?#]/)[0]!.replace(/\/$/, '').replace(/\.md$/, '')
     const last = path.split('/').pop()
-    if (!last) continue
+    // `-api-reference` 结尾的是接口文档页，不是模型
+    if (!last || last.endsWith('-api-reference')) continue
     // 链接文字本身就是完整 ID 时以文字为准，路径只是它的短横线写法（百炼的 `wan2-7-t2v`）
     const text = plainText(match[1]!)
     const complete = /^[a-z0-9][a-z0-9._/-]*$/.test(text) && /[\d./-]/.test(text)

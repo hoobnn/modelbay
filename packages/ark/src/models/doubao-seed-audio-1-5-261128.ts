@@ -1,6 +1,6 @@
 import type { ModelDeclaration } from '@modelbay/core'
 
-// 核对日期 2026-12-18。音频格式、采样率和任务约束以接口页为准，目录只列出部分输出格式。
+// 核对日期 2026-12-30。音频格式、采样率和任务约束以接口页为准，目录只列出部分输出格式。
 // https://docs.volcengine.com/docs/ark/generate-audio-api?lang=zh
 // https://docs.volcengine.com/docs/ark/seed-audio-1-5?lang=zh
 const sampleRates = [8000, 16000, 24000, 32000, 44100, 48000]
@@ -27,7 +27,20 @@ export default {
       default: true,
       source: {
         url: 'https://docs.volcengine.com/docs/ark/seed-audio-1-5?lang=zh',
-        checkedAt: '2026-12-18',
+        checkedAt: '2026-12-30',
+      },
+    },
+    {
+      channel: 'ark-plan',
+      id: 'doubao-seed-audio-1.5',
+      // 套餐文档没有单列音频接口。2026-12-30 用空 content 请求套餐地址下的同一路径，
+      // 该 ID 返回「content is required」，套餐外的 ID 返回 UnsupportedModel。
+      endpoint: '/contents/generations',
+      default: true,
+      description: 'Agent Plan 仅 Large 及以上套餐支持',
+      source: {
+        url: 'https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview',
+        checkedAt: '2026-12-30',
       },
     },
   ],
@@ -184,6 +197,13 @@ export default {
             enum: ['off', 'low', 'medium', 'high'],
             default: 'off',
           },
+          loudness_mode: {
+            title: '响度模式',
+            description: 'fixed 统一到标准响度，adaptive 与源视频的响度保持一致。',
+            type: 'string',
+            enum: ['fixed', 'adaptive'],
+            default: 'fixed',
+          },
           glossaries: {
             title: '术语或热词',
             description: '省略 target 表示热词。每项最多 50 个字符或 5 个单词。与自定义字幕互斥。',
@@ -237,6 +257,6 @@ export default {
   },
   source: {
     url: 'https://docs.volcengine.com/docs/ark/generate-audio-api?lang=zh',
-    checkedAt: '2026-12-18',
+    checkedAt: '2026-12-30',
   },
 } satisfies ModelDeclaration

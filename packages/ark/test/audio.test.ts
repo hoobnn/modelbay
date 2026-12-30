@@ -351,7 +351,22 @@ describe('Seed Audio 输入与输出', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
-  it('套餐、无密钥、跨模型或覆盖字段的请求均不提交', async () => {
+  it.each([undefined, 'ark-plan:doubao-seed-audio-1.5', 'doubao-seed-audio-1.5', id])(
+    '套餐渠道用套餐密钥、地址和模型 ID：%s',
+    async (ref) => {
+      const { ctx, fetch, body } = fakeContext([reply], {
+        secret: { ARK_AGENT_PLAN_API_KEY: 'plan-key' },
+      })
+      const dubbing_config = { target_language: 'zh', loudness_mode: 'adaptive' }
+      await arkPlanAdapter.native!(op, { ...dub, dubbing_config, model: ref }, ctx)
+      const [url, init] = fetch.mock.calls[0]!
+      expect(url).toBe('https://ark.cn-beijing.volces.com/api/plan/v3/contents/generations')
+      expect(init?.headers).toMatchObject({ Authorization: 'Bearer plan-key' })
+      expect(body()).toMatchObject({ model: 'doubao-seed-audio-1.5', dubbing_config })
+    },
+  )
+
+  it('渠道不符、无密钥、跨模型或覆盖字段的请求均不提交', async () => {
     const { ctx, fetch } = fakeContext([])
     const prompt = '风声'
     await expect(arkPlanAdapter.native!(op, { model, prompt }, ctx)).rejects.toMatchObject(invalid)

@@ -109,12 +109,11 @@ function runAudio(
   ctx: AdapterContext,
   params: Record<string, unknown>,
 ): Promise<SubmitResult> {
-  if (plane !== 'api')
-    throw new ProviderError('invalid_input', '方舟音频生成仅支持按量渠道，需要 ARK_API_KEY')
   return generateAudio(
     {
       ctx,
       models,
+      channel: planeChannel(plane),
       apiKey: requireKey(plane, ctx),
       baseURL: planeBase(plane),
       label: LABEL,
@@ -320,7 +319,7 @@ function planRemoteModels(entries: RemoteModel[], models: ModelDeclaration[]): R
   return entries
     .map((entry) => {
       const id = aliases.get(entry.id) ?? entry.id
-      const media = /seedream|seedance|tts|asr|embedding/.test(id)
+      const media = /seedream|seedance|seed-audio|tts|asr|embedding/.test(id)
       return {
         ...entry,
         id,
@@ -346,7 +345,7 @@ function makeAdapter(
     title: planeTitle(plane),
     channels: [planeChannel(plane)],
     models,
-    nativeOperations: ['listModels', 'listTasks', ...(plane === 'api' ? ['audio-generation'] : [])],
+    nativeOperations: ['listModels', 'listTasks', 'audio-generation'],
     docsUrl: DOCS,
     nodeOnly: ['tos', 'plan-directory', 'asr'],
     submit: (req, ctx) => submit(req, ctx, plane, models, options),

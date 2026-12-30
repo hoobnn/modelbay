@@ -18,7 +18,8 @@ the plan explicitly. The plan adapter also translates the pay-per-use ID on
 a shared declaration. It rejects known models that lack a plan entry and
 passes through custom endpoint IDs.
 
-Use `ark-plan:minimax-m4` or `ark-plan:kimi-k3.2-flash` for plan-only chat. Check the
+Use `ark-plan:minimax-m4` for plan-only chat. An unprefixed `kimi-k3.2-flash`
+stays on the plan; use `ark:kimi-k3-2-flash-261221` for pay-per-use. Check the
 [Agent Plan catalog](https://console.volcengine.com/ark/region:cn-beijing/docs/agent-plan-personal-plan-overview)
 for tier and input support. The [retirement notice](https://docs.volcengine.com/docs/ark/agent-plan-personal-model-deprecation-announcement?lang=zh) lists
 shutdown dates that apply to the plan channel only:
@@ -112,10 +113,11 @@ the Node helpers below. For multimodal embeddings, explicitly select
 
 ## Seed Audio 1.5
 
-Select `ark:doubao-seed-audio-1-5-261128` with `ARK_API_KEY`. The
+Select `ark:doubao-seed-audio-1-5-261128` with `ARK_API_KEY`, or
+`ark-plan:doubao-seed-audio-1.5` with `ARK_AGENT_PLAN_API_KEY` on a Large or
+higher plan. The
 [Ark audio endpoint](https://docs.volcengine.com/docs/ark/generate-audio-api?lang=zh)
-is synchronous and only available on the pay-per-use channel. Doubao Speech
-continues to serve `doubao-speech:seed-audio-1.0` with its own credentials.
+is synchronous on both channels. Doubao Speech continues to serve `doubao-speech:seed-audio-1.0` with its own credentials.
 
 Use `mb.native({ model, op: 'audio-generation', params })` in the SDK.
 The MCP tool `generate_audio` accepts the same parameters as top-level fields.
@@ -152,6 +154,8 @@ For custom dubbing, replace `glossaries` with
 `custom_subtitle: { format: 'srt', url: 'https://example.org/translation.srt' }`.
 Ark reads that UTF-8 subtitle track directly and omits subtitle files in the response.
 For automatic translation, a glossary item containing only `source` is a hotword.
+Set `dubbing_config.loudness_mode` to `adaptive` to match the source video's
+loudness. The default, `fixed`, normalizes to a standard level.
 
 Use public HTTP(S) URLs, audio/image data URIs or authorized `tos://` video
 and subtitle objects. Reference audio also accepts `speaker://` presets and

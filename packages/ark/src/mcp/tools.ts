@@ -43,11 +43,12 @@ export const arkTools: ToolSpec[] = [
   {
     name: 'generate_audio',
     unified: { task: 'audio' },
-    summary: '方舟按量生成音频、分轨或视频翻配。需 ARK_API_KEY，同步等待，请勿重复提交。',
+    summary:
+      '方舟生成音频、分轨或视频翻配。按量用 ark:，套餐用 ark-plan:（Large 及以上）。同步等待，请勿重复提交。',
     capability: 'audio.music',
     native: 'audio-generation',
     description:
-      '方舟按量渠道同步生成音频，需要 ARK_API_KEY。文生音频传 prompt，可描述时长、对白、音乐或音效。' +
+      '方舟同步生成音频，按量渠道需要 ARK_API_KEY，套餐渠道需要 ARK_AGENT_PLAN_API_KEY 且仅 Large 及以上套餐支持。文生音频传 prompt，可描述时长、对白、音乐或音效。' +
       '参考生成另传 reference_audios、reference_video 或单独的 reference_image。' +
       '音频分轨传 separate_audio 和分轨要求 prompt。视频翻配传 dubbing_video 和 dubbing_config，不传 prompt。' +
       '图片和音频可用 HTTP(S)、Data URI 或本地路径，视频用 HTTP(S)、tos:// 或配置了对象存储的本地路径。' +

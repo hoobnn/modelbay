@@ -40,6 +40,17 @@ describe('对话（按量）', () => {
     },
   )
 
+  it('kimi-k3-2-flash-261221 只固定温度，top_p 照常发送', async () => {
+    const { ctx, body } = fakeContext([say('ok')])
+    const model = 'kimi-k3-2-flash-261221'
+    await arkAdapter.submit(
+      chat(model, { messages: user, temperature: 0.2, extra: { top_p: 0.4 } }),
+      ctx,
+    )
+    expect(body()).toMatchObject({ model, top_p: 0.4 })
+    expect(body()).not.toHaveProperty('temperature')
+  })
+
   it('流式请求体、JSON Schema、用量归一化，并回调 ctx.stream', async () => {
     const { ctx, body } = fakeContext([
       say('{"answer":42}', { prompt_tokens: 3, completion_tokens: 8 }),

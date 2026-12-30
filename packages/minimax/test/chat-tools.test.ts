@@ -169,10 +169,30 @@ describe('MiniMax Chat Completions 工具调用', () => {
     expect(body().messages[2]).toEqual({ role: 'tool', tool_call_id: 'a', content: '雨' })
   })
 
-  it('在 HTTP 前拒绝强制调用、同名工具、缺少 ID 的结果或未声明能力的模型', async () => {
+  it('M4 支持强制调用和关闭并行调用', async () => {
+    const { ctx, body } = hostContext([reply({ content: '', tool_calls: [calls[0]] })])
+    await minimaxAdapter.submit(
+      request({ ...input, toolChoice: 'required', extra: { parallel_tool_calls: false } }),
+      ctx,
+    )
+    expect(body()).toMatchObject({ tool_choice: 'required', parallel_tool_calls: false })
+  })
+
+  it.each([
+    ['MiniMax-M4', 'object', { type: 'json_object' }],
+    ['MiniMax-M4', 'array', undefined],
+    ['MiniMax-M4-Highspeed', 'object', undefined],
+  ])('%s 按声明和 Schema 类型 %s 决定是否发送 json_object', async (model, type, expected) => {
+    const { ctx, body } = hostContext([reply({ content: type === 'array' ? '[]' : '{}' }, 'stop')])
+    await minimaxAdapter.submit(request({ messages: [user], jsonSchema: { type } }, model), ctx)
+    expect(body().response_format).toEqual(expected)
+  })
+
+  it('在 HTTP 前拒绝不支持的强制调用、同名工具、缺少 ID 的结果或未声明能力的模型', async () => {
     const { ctx, fetch } = hostContext([])
     for (const req of [
-      request({ ...input, toolChoice: 'required' }),
+      request({ ...input, toolChoice: 'required' }, 'MiniMax-M4-Highspeed'),
+      request({ messages: [user], toolChoice: 'required' }),
       request({ ...input, tools: [weather, weather] }),
       request({ ...input, messages: [user, { role: 'tool', content: '晴' }] }),
       { ...request(input, 'unknown'), remoteOnly: true },

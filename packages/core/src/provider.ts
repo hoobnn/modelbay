@@ -418,6 +418,13 @@ export interface ModelLimits {
   temperature?: false
   /** Omit `top_p` when false because the model fixes the sampling threshold. */
   topP?: false
+  /** 对话接口原生支持的控制项，只声明官方写明该模型支持的 */
+  chat?: {
+    /** 可以强制模型至少调用一个工具（`toolChoice: 'required'`） */
+    requiredToolChoice?: true
+    /** 支持 `response_format: { type: 'json_object' }` */
+    jsonObject?: true
+  }
   /** false 表示视频不能选择是否生成音频，表单隐藏，宿主不传 */
   audio?: boolean
 }

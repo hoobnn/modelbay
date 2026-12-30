@@ -97,9 +97,11 @@ if (first.state === 'succeeded') {
 ```
 
 With `toolChoice: 'auto'` or no choice, the model decides whether to call a
-function. `'none'` omits definitions and keeps prior results. The adapter
-rejects `'required'` because the API reference does not document a forced
-choice. The MCP `chat` tool returns final answers only.
+function. `'none'` omits definitions and keeps prior results. `'required'`
+forces at least one call and works with `MiniMax-M4` only. The adapter rejects
+it for other models because the API ignores the setting. Set
+`extra.parallel_tool_calls` to `false` on `MiniMax-M4` to limit each turn to
+one call. The MCP `chat` tool returns final answers only.
 
 ## Native operations
 

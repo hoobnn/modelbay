@@ -26,6 +26,7 @@ describe('方舟目录顺序', () => {
       'glm-5-4-261123',
       'glm-5-3-flash-260828',
       'kimi-k3-1-pro-261024',
+      'kimi-k3-2-flash-261221',
       'custom-chat',
     ])
   })
