@@ -1,5 +1,39 @@
 # modelbay
 
+## 0.10.3
+
+### Patch Changes
+
+- 9b0cca1: - 方舟 Seedream 5.5 自定义像素上限提高到 2880x2880（总像素 8294400），可直接出 3840x2160。
+  - 方舟 Seedream 5.0 Pro / Flash 声明 `background`，可基于一张带透明通道的参考图输出透明 PNG。
+  - 方舟 Seedance 2.x 不支持离线推理，移除 `service_tier`；传入时会在请求前报错。
+  - 方舟 `kimi-k3-1-pro-261024` 只接受固定的 `temperature` 和 `top_p`，不再发送这两个参数。
+  - 方舟按量对话模型的上下文与输出上限统一按 K = 1024 换算。
+  - 方舟套餐 `glm-5.4` 支持看图。
+  - 方舟联网搜索新增 `filters`（站点与权威性过滤）和 `time_range`（发布时间范围），仅在来源为 `doubao` 时生效。
+  - 豆包录音文件识别极速版按官方要求只接受 WAV、MP3、OGG OPUS。FLAC 和 M4A 请先转换格式。
+- 8a37a78: 内置执行器升级到 AI SDK 7.1.20，并同步升级 Alibaba、ByteDance、OpenAI 和 OpenAI 兼容 provider。
+- 3ecea12: 按 2026-12-30 的官方文档同步方舟和 MiniMax。
+
+  - 方舟按量渠道新增 Kimi K3.2 Flash（`ark:kimi-k3-2-flash-261221`），支持看图、工具调用、结构化输出和联网搜索。不带前缀的 `kimi-k3.2-flash` 仍走套餐。
+  - 方舟 Agent Plan 新增 Seed Audio 1.5（`ark-plan:doubao-seed-audio-1.5`），需 Large 及以上套餐。只配套餐密钥时，MCP 也提供 `generate_audio`。
+  - 方舟视频翻配新增 `dubbing_config.loudness_mode`，可让译制音频与源视频响度一致。
+  - MiniMax M4 支持 `toolChoice: 'required'` 和 `parallel_tool_calls`，结构化输出会启用官方的 JSON 对象模式。其他 MiniMax 对话模型不支持强制调用工具。
+
+- 8a37a78: - MCP 和 CLI 启动更快：能力参数 schema 只转换一次，命令行入口使用 Node 的编译缓存（可用 `NODE_DISABLE_COMPILE_CACHE=1` 关闭）。
+  - 统一 MCP 入口按工具和模型复用参数校验器，不再每次调用都重新编译。
+  - 素材的 Base64 编解码优先用运行时的原生实现，没有时分块编码。
+  - 百炼和方舟的多个本地参考素材同时上传，顺序和提交前的检查不变。
+- 8a37a78: - 百炼新增可灵 4.5 Preview、4.0 Flash 和 4.0 Flash 全能参考视频。4.5 Preview 可先出 480P 样片，再用返回的 `draft_id` 转成 1080P 正片。
+  - 百炼新增 HappyShrimp 2.0 音乐生成（`audio.music`，MCP 工具 `generate_music`），支持自定义歌词和最多 3 条参考音频，需要业务空间专属域名。
+- 9b0cca1: 按 2026-12-25 的官方文档同步 MiniMax、DeepSeek 和 OpenAI。
+
+  - MiniMax H3 系列视频支持用 `audio` 选择是否生成音频；H3、H3-Highspeed 和 H3-Lite 可以只传尾帧，H3-Max 的尾帧须与首帧成对；H3-Max 新增 `prompt_expansion_mode`。
+  - MiniMax H3 参考模式省略画幅时按官方默认用 `adaptive`，由参考素材决定比例；H3-Lite 不支持，仍用 16:9。
+  - MiniMax 视频再生成的 `parameters` 支持 `generate_audio`。
+  - DeepSeek 联网搜索的 `query` 和 `ori_question` 上限改为 10000 字符。
+  - OpenAI 对话的默认模型改为 `openai:gpt-6.3-astra`。它不支持 `ultrafast`，需要该档位时请显式选择 `openai:gpt-6.2-astra`。
+
 ## 0.10.2
 
 ### Patch Changes
