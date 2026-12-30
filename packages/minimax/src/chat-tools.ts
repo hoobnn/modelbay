@@ -11,9 +11,13 @@ export function chatTools(
   input: CapabilityInput<'text.chat'>,
   spec?: ModelDeclaration,
 ): ChatTool[] {
-  // 官方接口只列出 tools，未声明 tool_choice。禁用时省略工具，不能保证强制调用。
-  if (input.toolChoice === 'required')
-    throw new ProviderError('invalid_input', 'MiniMax 对话暂不支持强制调用工具')
+  // 只有部分模型支持 tool_choice，其他模型会忽略它。禁用时统一省略工具，强制调用按声明放行。
+  if (input.toolChoice === 'required') {
+    if (!spec?.limits?.chat?.requiredToolChoice)
+      throw new ProviderError('invalid_input', '当前 MiniMax 模型不支持强制调用工具')
+    if (!input.tools?.length)
+      throw new ProviderError('invalid_input', '强制调用工具时至少需要一个工具')
+  }
   const tools = input.toolChoice === 'none' ? [] : (input.tools ?? [])
   if (
     !spec?.features?.includes('tools') &&

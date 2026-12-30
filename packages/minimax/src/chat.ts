@@ -83,6 +83,9 @@ export async function chat(
     if (count > maxImages)
       throw new ProviderError('invalid_input', `MiniMax 对话含历史最多支持 ${maxImages} 张图片`)
   }
+  // json_object 只约束输出为 JSON 对象，Schema 仍靠提示词和本地校验。带工具时本轮可能先返回调用，不加约束。
+  const jsonObject =
+    spec?.limits?.chat?.jsonObject && input.jsonSchema?.type === 'object' && !tools.length
   return chatCompletion({
     ctx,
     model,
@@ -103,6 +106,8 @@ export async function chat(
       model,
       messages,
       tools,
+      ...(input.toolChoice === 'required' ? { tool_choice: 'required' } : {}),
+      ...(jsonObject ? { response_format: { type: 'json_object' } } : {}),
       stream: false,
       reasoning_split: true,
     }),

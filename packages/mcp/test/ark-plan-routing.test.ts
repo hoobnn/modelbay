@@ -19,26 +19,28 @@ function handlersWith(env: Record<string, string>, reply?: (url: string) => Resp
 const BOTH = { ARK_API_KEY: 'api-key', ARK_AGENT_PLAN_API_KEY: 'plan-key' }
 
 describe('方舟 MCP 按渠道路由', () => {
-  it('只配套餐时不提供按量音频工具，双密钥时也拒绝显式套餐前缀', async () => {
-    const plan = handlersWith({ ARK_AGENT_PLAN_API_KEY: 'plan-key' })
-    expect((await plan.handlers.listTools()).some((t) => t.name === 'generate_audio')).toBe(false)
-    expect((await plan.handlers.callTool('generate_audio', { prompt: '风声' })).isError).toBe(true)
-    expect(plan.captured).toEqual([])
+  it('音频工具：只配套餐时走套餐，双密钥时默认按量，前缀可选套餐', async () => {
+    const audio = () =>
+      Response.json({ content: { audios: [{ url: 'https://example.volces.com/a.wav' }] } })
+    const onPlan = {
+      url: 'https://ark.cn-beijing.volces.com/api/plan/v3/contents/generations',
+      auth: 'Bearer plan-key',
+      model: 'doubao-seed-audio-1.5',
+    }
+    const plan = handlersWith({ ARK_AGENT_PLAN_API_KEY: 'plan-key' }, audio)
+    await plan.handlers.callTool('generate_audio', { prompt: '风声' })
+    expect(plan.captured).toEqual([onPlan])
 
-    const id = 'doubao-seed-audio-1-5-261128'
-    const { handlers, captured } = handlersWith(BOTH, () =>
-      Response.json({ content: { audios: [{ url: 'https://example.volces.com/a.wav' }] } }),
-    )
-    await expect(
-      handlers.callTool('generate_audio', { model: 'ark-plan:' + id, prompt: '风声' }),
-    ).rejects.toMatchObject({ code: 'invalid_input' })
+    const { handlers, captured } = handlersWith(BOTH, audio)
     await handlers.callTool('generate_audio', { prompt: '风声' })
+    await handlers.callTool('generate_audio', { model: 'ark-plan:' + onPlan.model, prompt: '风声' })
     expect(captured).toEqual([
       {
         url: 'https://ark.cn-beijing.volces.com/api/v3/contents/generations',
         auth: 'Bearer api-key',
-        model: id,
+        model: 'doubao-seed-audio-1-5-261128',
       },
+      onPlan,
     ])
   })
 

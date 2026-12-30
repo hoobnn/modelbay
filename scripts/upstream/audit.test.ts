@@ -170,6 +170,7 @@ describe('markdown', () => {
     expect(
       linkIds('[GPT-6 Luna](/api/docs/models/gpt-6-luna.md) [x](https://a.com/m?name=q#h)'),
     ).toEqual(['gpt-6-luna', 'm'])
+    expect(linkIds('[万相文生图 V2](/zh/model-studio/text-to-image-v2-api-reference)')).toEqual([])
   })
 })
 

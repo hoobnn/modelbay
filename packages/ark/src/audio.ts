@@ -2,6 +2,7 @@
 import {
   ProviderError,
   isSelectable,
+  parseModelRef,
   resolveModel,
   selectNativeModel,
   type AdapterContext,
@@ -82,7 +83,21 @@ function parseAudio(data: Json, requestedFormat: unknown, video: unknown): Submi
   }
 }
 
+/** 按量和套餐的 ID 都能定位声明，只取目标渠道的条目。显式写了别的渠道前缀时不改走本渠道。 */
+function audioModel(models: ModelDeclaration[], ref: unknown, channel: string) {
+  if (ref === undefined) return selectNativeModel(models, 'audio-generation', channel)
+  if (typeof ref !== 'string') return null
+  const prefix = parseModelRef(ref)?.channel
+  if (prefix !== undefined && prefix !== channel) return null
+  const id = prefix === undefined ? ref : ref.slice(prefix.length + 1)
+  const declaration = resolveModel(models, id)?.declaration
+  const entry = declaration?.channels.find((item) => item.channel === channel)
+  return declaration && entry ? { declaration, channel: entry } : null
+}
+
 export interface AudioCall {
+  /** 计费渠道：`ark` 或 `ark-plan` */
+  channel: string
   ctx: AdapterContext
   models: ModelDeclaration[]
   baseURL: string
@@ -95,18 +110,14 @@ export interface AudioCall {
 export async function generateAudio(call: AudioCall, input: Json): Promise<SubmitResult> {
   const { model, ...params } = input
   const { models, ctx, label, messages, apiKey, uploadVideo } = call
-  const resolved =
-    model === undefined
-      ? selectNativeModel(models, 'audio-generation', 'ark')
-      : typeof model === 'string' && resolveModel(models, model)
+  const resolved = audioModel(models, model, call.channel)
   if (
     !resolved ||
-    resolved.channel.channel !== 'ark' ||
     !resolved.channel.endpoint ||
     !isSelectable(resolved.declaration) ||
     !resolved.declaration.native?.includes('audio-generation')
   )
-    throw new ProviderError('invalid_input', '请选择方舟按量渠道的可用音频生成模型')
+    throw new ProviderError('invalid_input', `请选择 ${call.channel} 渠道的可用音频生成模型`)
   const { channel, declaration } = resolved
   const body = await audioBody({ ctx, declaration, uploadVideo }, channel.id, params)
   const limit = declaration.limits?.requestMaxMB

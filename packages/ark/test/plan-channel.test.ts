@@ -169,6 +169,8 @@ describe('套餐渠道：模型名从声明派生', () => {
       'deepseek-v4-pro-ga-260813': 'deepseek-v4-pro',
       'glm-5-3-flash-260828': 'glm-5.3-flash',
       'kimi-k3-1-pro-261024': 'kimi-k3.1-pro',
+      'kimi-k3-2-flash-261221': 'kimi-k3.2-flash',
+      'doubao-seed-audio-1-5-261128': 'doubao-seed-audio-1.5',
     }
     for (const [apiId, planId] of Object.entries(expected)) {
       const declaration = models.find((item) =>

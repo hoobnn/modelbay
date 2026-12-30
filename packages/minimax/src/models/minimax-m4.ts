@@ -12,12 +12,15 @@ export default {
   // Chat Completions 的 messages 含历史最多 200 张图，单张最大 10 MB。
   limits: {
     temperature: false,
+    // https://platform.minimax.cn/docs/api-reference/text-chat-openai （2026-12-30）
+    // tool_choice 的 required 和 response_format 的 json_object 仅 MiniMax-M4 支持。
+    chat: { requiredToolChoice: true, jsonObject: true },
     references: { max: 200 },
     media: {
       image: { mime: ['image/jpeg', 'image/png', 'image/gif', 'image/webp'], maxMB: 10 },
     },
   },
-  // https://platform.minimax.cn/docs/guides/text-models-matrix （2026-12-15）
+  // https://platform.minimax.cn/docs/guides/text-models-matrix （2026-12-30）
   optionsSchema: {
     type: 'object',
     properties: {
@@ -33,6 +36,12 @@ export default {
         enum: ['low', 'medium', 'high', 'xhigh', 'max'],
         default: 'max',
       },
+      parallel_tool_calls: {
+        title: '并行工具调用',
+        description: '仅在传入函数工具时有意义；false 时单轮最多调用一个工具',
+        type: 'boolean',
+        default: true,
+      },
     },
     additionalProperties: true,
   },
@@ -47,7 +56,7 @@ export default {
       id: 'MiniMax-M4',
       source: {
         url: 'https://platform.minimax.cn/docs/api-reference/text-chat-openai',
-        checkedAt: '2026-12-15',
+        checkedAt: '2026-12-30',
       },
     },
   ],
