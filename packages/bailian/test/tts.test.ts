@@ -215,6 +215,8 @@ describe('checkTts', () => {
     )
   })
   it('接受合法的合成请求', () => {
+    for (const language of ['zh-sh', 'zh-shan', 'zh-cmn-tw'])
+      expect(checkTts('qwen-audio-4-tts', { text: 'hi', voice: 'v', language }, models)).toBeNull()
     expect(
       checkTts('qwen-audio-3.1-tts-flash', { text: 'hi', voice: 'v', language: 'zh' }, models),
     ).toBeNull()

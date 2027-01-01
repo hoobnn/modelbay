@@ -5,6 +5,7 @@ import qwen4_35bA3b from './qwen4-35b-a3b'
 import qwen4MaxPreview from './qwen4-max-preview'
 import qwen37Plus from './qwen3-7-plus'
 import qwen38Flash from './qwen3-8-flash'
+import qwenImage35 from './qwen-image-3-5'
 import qwenImage30Pro from './qwen-image-3-0-pro'
 import qwenImage30 from './qwen-image-3-0'
 import wan27ImagePro from './wan2-7-image-pro'
@@ -25,11 +26,13 @@ import cosyvoiceV3Plus from './cosyvoice-v3-plus'
 import happyhorse10VideoEdit from './happyhorse-1-0-video-edit'
 import qwenAudio30TtsFlash from './qwen-audio-3-0-tts-flash'
 import qwenAudio30TtsPlus from './qwen-audio-3-0-tts-plus'
+import qwenAudio4Tts from './qwen-audio-4-tts'
 import qwenAudio31TtsFlash from './qwen-audio-3-1-tts-flash'
 import qwenAudio31TtsPlus from './qwen-audio-3-1-tts-plus'
 import qwen37TextRerank from './qwen3-7-text-rerank'
 import qwen3VlRerank from './qwen3-vl-rerank'
 import qwen3AsrFlash from './qwen3-asr-flash'
+import qwenAudio4Asr from './qwen-audio-4-asr'
 import qwenAudio31AsrFlash from './qwen-audio-3-1-asr-flash'
 import qwenAudio31Understanding from './qwen-audio-3-1-understanding'
 import qwenAudio31AsrFlashFiletrans from './qwen-audio-3-1-asr-flash-filetrans'
@@ -126,6 +129,7 @@ export const all: ModelDeclaration[] = [
   qwen4MaxPreview,
   qwen37Plus,
   qwen38Flash,
+  qwenImage35,
   qwenImage30Pro,
   qwenImage30,
   wan27ImagePro,
@@ -146,6 +150,7 @@ export const all: ModelDeclaration[] = [
   happyhorse10VideoEdit,
   qwenAudio30TtsFlash,
   qwenAudio30TtsPlus,
+  qwenAudio4Tts,
   qwenAudio31TtsFlash,
   qwenAudio31TtsPlus,
   qwenAudio31TtsNext,
@@ -153,6 +158,7 @@ export const all: ModelDeclaration[] = [
   qwen37TextRerank,
   qwen3VlRerank,
   qwen3AsrFlash,
+  qwenAudio4Asr,
   qwenAudio31AsrFlash,
   qwenAudio31Understanding,
   qwenAudio31AsrFlashFiletrans,

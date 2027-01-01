@@ -203,7 +203,7 @@ functions and are also callable as native operations:
 | ---------------------------------------------- | ---------- | ------------------------------------------------------------- | ------------------------------------------- |
 | Qwen-Audio-TTS / CosyVoice (SpeechSynthesizer) | `tts.ts`   | `POST /api/v1/services/audio/tts/SpeechSynthesizer`           | `qwen-audio-tts`                            |
 | ASR (`qwen3-asr-flash`)                        | `asr.ts`   | `POST /compatible-mode/v1/chat/completions` (non-streaming)   | `asr`                                       |
-| Qwen Audio 3.1 ASR and Understanding           | `asr.ts`   | `POST /api/v1/services/aigc/multimodal-generation/generation` | `asr`                                       |
+| Qwen Audio 4 / 3.1 ASR and 3.1 Understanding   | `asr.ts`   | `POST /api/v1/services/aigc/multimodal-generation/generation` | `asr`                                       |
 | Voice cloning (`voice-enrollment`)             | `voice.ts` | `POST /api/v1/services/audio/tts/customization`               | `voice-clone`                               |
 | Voice design / list / query                    | `voice.ts` | same customization endpoint                                   | `voice-design`, `voice-list`, `voice-query` |
 

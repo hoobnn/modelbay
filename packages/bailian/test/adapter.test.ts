@@ -211,6 +211,25 @@ describe('submit: request construction and response parsing (fixtures)', () => {
     expect(calls()[0]?.body).toEqual(f.request.body)
     expect(result.state).toBe('succeeded')
   })
+  it('qwen-audio-4-tts 的专属参数放进 input，speed 换算成 rate', async () => {
+    const reply = fixture('tts-synthesizer').response.body
+    const { ctx, body } = fakeContext([reply])
+    const speak = (extra: Record<string, unknown>) =>
+      createBailianAdapter(bailianModels).submit(
+        {
+          capability: 'audio.speech',
+          model: 'qwen-audio-4-tts',
+          input: { text: '你好', voice: 'longanhuan_v4', speed: 1.2, extra },
+        },
+        ctx,
+      )
+    await speak({ duration: 2.5, language_hints: ['zh-sh'] })
+    expect(body(0)).toMatchObject({
+      model: 'qwen-audio-4-tts',
+      input: { voice: 'longanhuan_v4', rate: 1.2, duration: 2.5, language_hints: ['zh-sh'] },
+    })
+    await expect(speak({ duration: 61 })).rejects.toMatchObject({ code: 'invalid_input' })
+  })
   it('video.generate returns a pending async task', async () => {
     const f = fixture('video-task')
     const { ctx, calls } = fakeContext([f.response.body])

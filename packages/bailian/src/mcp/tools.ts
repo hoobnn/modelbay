@@ -225,7 +225,7 @@ export const bailianTools: ToolSpec[] = [
     unified: { task: 'image', params: { count: 'n' } },
     summary: '生成或编辑图片，可传多张参考图。按生成张数计费，设 out_dir 保存文件。',
     description:
-      '百炼生成或编辑图片；中英文字渲染选 qwen，多图融合选 wan，图层拆分/透明背景用 volcengine-ark。' +
+      '百炼生成或编辑图片；中英文字渲染、多轮编辑和透明背景选 qwen（透明背景用 qwen-image-3.5 的 force_rgba），图层拆分用 volcengine-ark。' +
       'images 为本地路径或 URL，aspect_ratio 选画幅，resolution 选分辨率档位，size 填宽*高（优先）。默认不加 watermark。返回job_id、job_state、files、artifacts、usage，交付失败可recover_job补下载。' +
       '多张按生成数量计费。未列出的官方字段放parameters。完整参数与限制见get_tool_help。\n',
     capability: 'image.generate',
@@ -451,13 +451,14 @@ export const bailianTools: ToolSpec[] = [
     description:
       '用千问 ASR 把一段音频转成文字（同步返回）。超过 10MB / 5 分钟的录音用 transcribe_file（文件转写，最长 12 小时）。\n' +
       '\n- audio：本地绝对路径或 URL。本地文件支持 mp3、wav、m4a、aac、flac、ogg、opus、amr、webm，不超过 10MB，时长不超过 5 分钟。\n' +
-      '- model：qwen3-asr-flash 走 OpenAI 兼容接口，返回语种和情绪；qwen-audio-3.1-asr-flash 走原生接口，返回带时间戳的句子（sentences），' +
+      '- model：qwen3-asr-flash 走 OpenAI 兼容接口，返回语种和情绪；qwen-audio-4-asr 与 qwen-audio-3.1-asr-flash 走原生接口，返回带时间戳的句子（sentences），' +
       '自带文本润色。qwen-audio-3.1-understanding 支持多人转写、环境声和音乐理解，context 作为任务提示词，语种要求也写入提示词，不传 language。\n' +
       '- context：背景文字，提高专有名词、人名、术语的识别准确率，如「这是一段关于 Kubernetes 和 Istio 的技术分享」。\n' +
       '- language：已知语种时指定（zh、en、ja、ko、yue 等），能提高准确率；不传自动识别。\n' +
       '- itn：是否把口语数字转成阿拉伯数字（仅 qwen3-asr-flash），默认不转。\n' +
       '- parameters：官方请求体里本工具没单独列出的字段。qwen3-asr-flash 合并到 OpenAI 兼容接口顶层，不能覆盖 model/messages/stream；' +
-      'qwen-audio-3.1-asr-flash 合并到官方 parameters（如 format、sample_rate、keep_dialect、speaker_diarization_enabled、vocabulary），' +
+      'qwen-audio-4-asr 与 qwen-audio-3.1-asr-flash 合并到官方 parameters（如 format、sample_rate、keep_dialect、vocabulary）；' +
+      '说话人分离前者用 diarization_enabled，后者用 speaker_diarization_enabled。' +
       'Token Plan 支持非实时转写。format 不传时从文件类型推断。\n' +
       '\n返回 ok、model、text、language、emotion、sentences、usage、error。\n',
     native: 'asr',
@@ -496,7 +497,7 @@ export const bailianTools: ToolSpec[] = [
       'cosyvoice-v2、cosyvoice-v3-plus 与 qwen3-tts-flash 传了会直接报错；CosyVoice 不超过 100 字符（汉字按 2 计），' +
       'Qwen-Audio-TTS 官方未公布同一上限，交服务端校验。MiniMax 语音模型不支持，用 parameters.emotion 传情绪。\n' +
       '- language：仅对 qwen3-tts-flash 生效，写 Chinese、English、Japanese 等，不传自动识别；' +
-      'CosyVoice / Qwen-Audio-TTS 请把语种代码放进 parameters.language_hints（如 ["zh"]）；' +
+      'CosyVoice / Qwen-Audio-TTS 请把语种代码放进 parameters.language_hints（如 ["zh"]，qwen-audio-4-tts 的方言如 ["zh-sh"]）；' +
       'MiniMax 语音模型映射到 language_boost，写 Chinese、English 这类官方语种名。\n' +
       '- out_dir：给了就把音频下载到该目录；不给只返回24小时有效链接。\n' +
       '- parameters：合并进官方 input 对象（如 Qwen-Audio-TTS/CosyVoice 的 rate、pitch、volume、seed、hot_fix、language_hints），' +

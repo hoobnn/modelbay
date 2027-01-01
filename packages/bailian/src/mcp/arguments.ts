@@ -54,14 +54,15 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
   let lifted: Json = {}
   const patch: Json = {}
   // 工具 schema 由声明派生，会平铺列出模型专属参数，这里按同一份声明收下
-  const options = defined(flat, optionKeys(resolveModel(all, model)?.declaration.optionsSchema))
+  const declared = optionKeys(resolveModel(all, model)?.declaration.optionsSchema)
+  const options = defined(flat, declared)
   if (capability === 'image.generate') {
     lifted = {
       ...options,
       ...defined(flat, ['negative_prompt', 'prompt_extend', 'watermark', 'size']),
     }
     if (flat.thinking !== undefined && flat.thinking !== null)
-      lifted[model.startsWith('qwen-image-3.0') ? 'enable_thinking' : 'thinking_mode'] =
+      lifted[declared.includes('enable_thinking') ? 'enable_thinking' : 'thinking_mode'] =
         flat.thinking
     if (flat.count === undefined && typeof flat.n === 'number') patch.count = flat.n
     patch.mcpParameters = parameters
@@ -87,6 +88,7 @@ export function liftMcpArguments<T extends Json>(capability: string, model: stri
       patch.aspectRatio = flat.ratio
     patch.mcpParameters = parameters
   } else if (capability === 'audio.speech') {
+    lifted = options
     if (flat.instruction === undefined && typeof flat.instructions === 'string')
       patch.instruction = flat.instructions
   } else if (capability === 'audio.music') lifted = options
