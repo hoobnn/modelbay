@@ -6,7 +6,7 @@ export default {
   id: 'happywan',
   title: 'happywan',
   capabilities: ['video.generate'],
-  // 媒体限制核对于 2026-12-22，套餐的分辨率以 Token Plan 文档为准。
+  // 提示词超过上限时任务失败（不再自动截断），2027-01-01 核对；媒体限制核对于 2026-12-22，套餐的分辨率以 Token Plan 文档为准。
   // https://docs.bailian.console.aliyun.com/zh/model-studio/happywan-video-generation-api-reference
   limits: {
     promptMaxLength: 25000,

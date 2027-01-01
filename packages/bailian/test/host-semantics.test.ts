@@ -463,6 +463,16 @@ describe('图片尺寸与预检', () => {
     expect(body(1).parameters).toMatchObject({ prompt_extend: true, enable_thinking: true })
   })
 
+  it('qwen-image-3.5 可带十张参考图，agent 扩写与持续编辑写进请求', async () => {
+    const { ctx, body } = setup([imageResult])
+    await generate(ctx, 'qwen-image-3.5', {
+      references: Array.from({ length: 10 }, () => reference),
+      extra: { prompt_extend_mode: 'agent', consistent_edit: true },
+    })
+    expect(body().input.messages[0].content).toHaveLength(11)
+    expect(body().parameters).toMatchObject({ prompt_extend_mode: 'agent', consistent_edit: true })
+  })
+
   it('Wan 文生图发送 4K 像素尺寸，智能画幅发送原生档位；组图可发送十二张', async () => {
     const { ctx, body } = setup([imageResult, imageResult, imageResult])
     await generate(ctx, 'wan2.7-image-pro', {
@@ -501,6 +511,8 @@ describe('图片尺寸与预检', () => {
     ['qwen-image-3.0-pro', { extra: { prompt_extend_mode: 'agent' }, references: [reference] }],
     ['qwen-image-3.0-pro', { extra: { prompt_extend_mode: 'bogus' } }],
     ['qwen-image-3.0-pro', { width: 1024 }],
+    ['qwen-image-3.5', { negativePrompt: '模糊' }],
+    ['qwen-image-3.5', { extra: { negative_prompt: '模糊' } }],
     ['z-image-turbo', { count: 2 }],
   ] as const)('%s 无效组合不读取素材、不联网：%j', async (model, input) => {
     const { ctx, fetch } = setup()

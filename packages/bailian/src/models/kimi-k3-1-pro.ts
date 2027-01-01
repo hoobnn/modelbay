@@ -6,12 +6,12 @@ export default {
   id: 'kimi-k3.1-pro',
   title: 'kimi-k3.1-pro',
   capabilities: ['text.chat'],
-  // 输入模态文本、图片，看图支持；Function Calling 与结构化输出都支持。
+  // 输入模态文本、图片、视频，看图支持；Function Calling 与结构化输出都支持。
   features: ['tools', 'vision', 'structured'],
-  description: '百炼自营的 Kimi K3.1 Pro，文本与图片输入（不支持视频输入）；支持联网搜索',
+  description: '百炼自营的 Kimi K3.1 Pro，文本、图片、视频输入；支持联网搜索',
   // 上下文与上下限：https://help.aliyun.com/zh/model-studio/kimi-k3-1-pro
   // 「上下文限制」表：上下文长度 1048576、最大输入长度 1048576、最大输出长度 1048576，
-  // 2026-11-24 核对原文。
+  // 2027-01-01 核对原文。
   contextWindow: 1048576,
   maxInputTokens: 1048576,
   maxOutputTokens: 1048576,
@@ -39,11 +39,11 @@ export default {
     status: 'active',
     source: {
       url: 'https://help.aliyun.com/zh/model-studio/kimi-k3-1-pro',
-      checkedAt: '2026-11-24',
+      checkedAt: '2027-01-01',
     },
   },
   source: {
     url: 'https://help.aliyun.com/zh/model-studio/kimi-k3-1-pro',
-    checkedAt: '2026-11-24',
+    checkedAt: '2027-01-01',
   },
 } satisfies ModelDeclaration

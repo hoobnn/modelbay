@@ -1,7 +1,7 @@
 /**
  * 千问非实时语音识别（HTTP）。协议由声明里渠道的 endpoint 和 protocol 决定：
  * - `/compatible-mode/v1/chat/completions`：Qwen3-ASR-Flash（OpenAI 兼容，asr_options）；
- * - `/api/v1/services/aigc/multimodal-generation/generation`：Qwen-Audio-ASR 3.1（DashScope 原生，
+ * - `/api/v1/services/aigc/multimodal-generation/generation`：Qwen-Audio-ASR 3.1 / 4（DashScope 原生，
  *   parameters.format 必填，上下文写成音频前面的 input_text 消息）；
  *   同一路径的 understanding 协议将提示词和音频放入同一条消息。
  * - `/api/v1/services/audio/asr/transcription`：文件转写（异步任务），走 native `asr-filetrans`。
@@ -92,7 +92,7 @@ export function checkAsrModel(model: string, models: AsrModels): string | null {
   return null
 }
 
-/** 3.1 原生接口要求的 parameters.format：从 data URI 的 MIME 或 URL 扩展名推出。 */
+/** 原生接口要求的 parameters.format：从 data URI 的 MIME 或 URL 扩展名推出。 */
 function audioFormat(audioData: string): string | undefined {
   const mime = /^data:audio\/([\w.+-]+)[;,]/i.exec(audioData)?.[1]?.toLowerCase()
   if (mime) {
@@ -133,7 +133,7 @@ export function buildAsrRequest(
 }
 
 /**
- * Qwen-Audio-ASR 3.1 的原生请求体。来源（2026-11-11 核对）：
+ * Qwen-Audio-ASR 3.1 / 4 的原生请求体。来源（2027-01-01 核对）：
  * https://help.aliyun.com/zh/model-studio/qwen-audio-asr-http-api
  * 「format（必选）」「language_hints」「上下文消息…包含 input_audio 的 user 消息必须放在 messages 数组的最后」；
  * 该接口没有 itn 开关（「支持原生文本润色」）。
@@ -189,18 +189,20 @@ export interface AsrResult {
   text: string
   language?: string
   emotion?: string
-  /** 3.1 原生接口返回的句子（带时间戳，开启说话人分离时有 speaker_id）。 */
+  /** 原生接口返回的句子（带时间戳，开启说话人分离时有 speaker_id）。 */
   sentences?: Json[]
   usage?: Json
 }
 
 /**
  * 解析识别结果：OpenAI 兼容接口读 `choices[0].message` 和 `audio_info` 标注；
- * 3.1 原生接口读 `output.text` 与 `output.sentence(s)`（实测 2026-11-11 响应里 output 下还嵌了一层同样的 output）。
+ * 3.1 原生接口读 `output.text` 与 `output.sentence(s)`（实测 2026-11-11 响应里 output 下还嵌了一层同样的 output）；
+ * qwen-audio-4-asr 把 `text`、`sentence(s)` 放在响应顶层。
  */
 export function parseAsrResponse(data: Json): AsrResult {
-  if (data.output !== undefined && data.choices === undefined) {
-    const output = asJson(data.output)
+  const topLevel = typeof data.text === 'string' || data.sentence !== undefined
+  if ((data.output !== undefined || topLevel) && data.choices === undefined) {
+    const output = topLevel ? data : asJson(data.output)
     if (Array.isArray(output.choices)) {
       const message = asJson(asJson(output.choices[0]).message)
       const text = arr(message.content)

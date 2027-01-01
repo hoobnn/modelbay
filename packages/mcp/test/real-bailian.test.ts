@@ -407,6 +407,25 @@ describe('bailian 图片 / 视频 / 语音经 submit', () => {
     expect(tts?.description ?? '').toContain('aliyun/minimax-speech-2.8-hd')
   })
 
+  it('text_to_speech：平铺的模型专属参数写进请求', async () => {
+    const qwen = await call('text_to_speech', {
+      text: '你好',
+      model: 'bailian:qwen-audio-4-tts',
+      voice: 'longanhuan_v4',
+      duration: 2,
+    })
+    expect(qwen.captured[0]!.body.input).toMatchObject({ voice: 'longanhuan_v4', duration: 2 })
+    const minimax = await call('text_to_speech', {
+      text: '你好',
+      model: 'bailian:MiniMax/speech-2.8-hd',
+      voice: 'male-qn-qingse',
+      emotion: 'happy',
+    })
+    expect(minimax.captured[0]!.body.input).toMatchObject({
+      voice_setting: { voice_id: 'male-qn-qingse', emotion: 'happy' },
+    })
+  })
+
   it('text_to_speech：MiniMax 语音模型用 voice_setting，hex 音频回成 audio 块', async () => {
     const { captured, result, error } = await call(
       'text_to_speech',

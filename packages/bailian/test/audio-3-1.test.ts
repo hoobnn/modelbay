@@ -80,6 +80,40 @@ describe('Qwen-Audio-ASR 3.1 同步识别', () => {
   })
 })
 
+describe('Qwen-Audio-ASR 4 同步识别', () => {
+  it('识别结果在响应顶层，说话人分离参数原样写进 parameters', async () => {
+    // 响应节选自 https://help.aliyun.com/zh/model-studio/qwen-audio-asr-http-api（2027-01-01）
+    const sentence = {
+      sentence_id: 1,
+      begin_time: 0,
+      end_time: 6000,
+      text: '请把漆原项目的报告发给罗柯。',
+      speaker_id: 0,
+    }
+    const { ctx, body } = fakeContext([
+      { sentence, text: sentence.text, sentences: [sentence], usage: { duration: 6 } },
+    ])
+    const result = await native(
+      'asr',
+      {
+        audio: 'https://example.com/a.wav',
+        model: 'qwen-audio-4-asr',
+        parameters: { diarization_enabled: true, acoustic_scene: 'near_field' },
+      },
+      ctx,
+    )
+    expect(body(0)).toMatchObject({
+      model: 'qwen-audio-4-asr',
+      parameters: { format: 'wav', diarization_enabled: true, acoustic_scene: 'near_field' },
+    })
+    expect(result).toEqual({
+      text: sentence.text,
+      sentences: [sentence],
+      usage: { duration: 6 },
+    })
+  })
+})
+
 describe('录音文件转写', () => {
   it('提交异步任务：file_urls 只放一个，parameters 至少是空对象', async () => {
     const { ctx, calls, body } = fakeContext([{ output: { task_id: 't1' }, request_id: 'r' }])

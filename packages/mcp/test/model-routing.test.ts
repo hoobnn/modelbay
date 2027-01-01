@@ -84,6 +84,16 @@ describe('百炼默认模型不带渠道前缀', () => {
     expect(body.parameters).not.toHaveProperty('thinking_mode')
   })
 
+  it('qwen-image-3.5 的 thinking 也走 enable_thinking', async () => {
+    const { handlers, bodyOf } = setup('bailian', bailianAdapter, [imageReply()])
+    await handlers.callTool('generate_image', {
+      prompt: '一只猫',
+      thinking: true,
+      model: 'bailian:qwen-image-3.5',
+    })
+    expect(bodyOf().parameters).toMatchObject({ enable_thinking: true })
+  })
+
   it('显式传 bailian:qwen-image-3.0-pro 与不传效果一致', async () => {
     const { handlers, bodyOf } = setup('bailian', bailianAdapter, [imageReply()])
     await handlers.callTool('generate_image', {

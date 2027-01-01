@@ -163,9 +163,9 @@ export function instructionLength(text: string): number {
   return total
 }
 
-/** 语言提示的两种形态：语种代码（zh、en、ja）或官方的 `other`。 */
+/** 语言提示的两种形态：语种或方言代码（zh、en、zh-sh、zh-cmn-tw）或官方的 `other`。 */
 function isLanguageHint(language: string): boolean {
-  return /^[a-z]{2,3}(-[A-Za-z]{2,4})?$/.test(language) || language === 'other'
+  return /^[a-z]{2,3}(-[A-Za-z]{2,4}){0,2}$/.test(language) || language === 'other'
 }
 
 /** 一次合成请求里与选模型有关的参数。 */
@@ -338,8 +338,8 @@ export function checkTts(
     }
     if (opts.language === 'other') {
       if (!known.otherLanguage) return `language=other 仅适用于 ${model}`
-    } else if (opts.language && !/^[a-z]{2,3}$/.test(opts.language))
-      return '语言须为 zh、en、ja 这类语言代码'
+    } else if (opts.language && !/^[a-z]{2,3}(-[a-z]{2,4}){0,2}$/.test(opts.language))
+      return '语言须为 zh、en、ja 或 zh-sh 这类语言代码'
     if (Object.keys(extra).some((key) => ['text', 'voice', 'model'].includes(key)))
       return 'parameters 不能覆盖 text / voice / model'
     if (mode === 'local' && (extra.format ?? 'wav') !== 'wav')

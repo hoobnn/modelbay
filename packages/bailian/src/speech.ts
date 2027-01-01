@@ -45,6 +45,13 @@ export async function synthesizeSpeech(
       `${model} 是音频生成模型，请用 native 操作 audio-generation（MCP 工具 generate_audio）`,
     )
   if (known?.protocol === 'synthesizer') {
+    // 官方的语速字段是 rate；parameters 里直接写了 rate 时以它为准
+    const parameters = {
+      ...(input.speed !== undefined ? { rate: input.speed } : {}),
+      ...asJson(input.extra),
+    }
+    if (optionsProblem(known.declaration.optionsSchema, parameters))
+      throw new ProviderError('invalid_input', `${model} 语音参数不符合声明`)
     const result = await synthesizeQwenAudioTts(
       ctx,
       {
@@ -52,7 +59,7 @@ export async function synthesizeSpeech(
         model,
         voice: input.voice,
         instructions: input.instruction,
-        parameters: asJson(input.extra),
+        parameters,
       },
       tts,
     )

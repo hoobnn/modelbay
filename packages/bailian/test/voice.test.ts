@@ -50,6 +50,11 @@ describe('validation helpers', () => {
     expect(targets.languages['cosyvoice-v3-plus']).toContain('zh')
     expect(targets.preprocess['cosyvoice-v3-plus']).toBe(false)
     expect(targets.preprocess['qwen-audio-3.1-tts-flash']).toBe(true)
+    // qwen-audio-4-tts 能复刻、不能设计，也不在这几个参数的适用范围内。
+    expect(targets.clone).toContain('qwen-audio-4-tts')
+    expect(targets.design).not.toContain('qwen-audio-4-tts')
+    expect(targets.languages['qwen-audio-4-tts']).toBeUndefined()
+    expect(targets.preprocess['qwen-audio-4-tts']).toBe(false)
   })
 })
 

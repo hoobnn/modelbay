@@ -266,10 +266,12 @@ export const SOURCES: PlatformSources[] = [
       'qwen3.8-omni-flash-realtime',
       'qwen3-tts-flash-realtime',
       'qwen3-asr-flash-realtime',
+      'qwen-audio-4-asr-streaming',
       'qwen-audio-3.1-asr-flash-streaming',
       'qwen-audio-3.0-asr-flash-streaming',
       'qwen-audio-3.1-asr-flash-message',
       // 实时双工语音对话（端到端语音转语音，支持委派后台任务），与 realtime 系列同类
+      'qwen-audio-4-live',
       'qwen-audio-3.1-live',
       // 音频打标：输出带时间标记的语音 / 音效 / 背景声标注与场景描述，是音频理解而非转写；
       // 现有能力里没有对应项，请求体（input.file_url）与结果（text 内嵌标注 JSON）也和 audio.transcribe 不同
@@ -332,6 +334,8 @@ export const SOURCES: PlatformSources[] = [
       // 不是模型 ID：系列名（小标题），下面的具体型号才是模型 ID
       'Qwen3-TTS',
       'Qwen3-ASR',
+      'qwen-audio-3.1-tts',
+      'qwen-audio-3.0-tts',
       // 3D 模型生成：modelbay 没有 3D 能力（厂商前缀写法与不带前缀的写法都在列表页上）
       'Tripo/Tripo-H3.1',
       'Tripo/Tripo-P1.0',
